@@ -71,6 +71,7 @@ export class ParkingStepsComponent {
     const p : any = this.parking
     if(!p || p.deviceStatus != true) return 'Not attached'
     const count = p.deviceCount ? Number(p.deviceCount) : null
-    return count ? 'Attached: ' + count + (count === 1 ? ' device' : ' devices') : 'Attached'
+    const text = count ? 'Attached: ' + count + (count === 1 ? ' device' : ' devices') : 'Attached'
+    return p.deviceReference ? text + ' · Ref: ' + p.deviceReference : text
   }
 }

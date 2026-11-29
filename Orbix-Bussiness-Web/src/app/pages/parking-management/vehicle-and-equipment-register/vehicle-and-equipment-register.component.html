@@ -621,6 +621,12 @@
                                         <input class="form-control" type="number" min="1" [(ngModel)]="deviceCount" placeholder="How many">
                                     </div>
                                 </div>
+                                <div class="col-lg-6 col-md-12" *ngIf="currentService === 'Parking' && deviceStatus === 'ATTACHED'">
+                                    <div class="form-group">
+                                        <label>Device Reference<span class="req">*</span></label>
+                                        <input class="form-control" type="text" maxlength="255" [(ngModel)]="deviceReference" placeholder="e.g. ECTS-44821, ECTS-44822" autocomplete="nope">
+                                    </div>
+                                </div>
                             </div>
                         </div>
 

@@ -199,6 +199,8 @@ export class VehicleEquipmentRegisterComponent {
   bodyCondition: string = ''
   // How many tracking devices are attached, when Device Status is ATTACHED
   deviceCount: number | null = null
+  // The attached tracking devices' reference numbers (several separated by commas)
+  deviceReference: string = ''
   inspectorSignature: string | null = null
   driverSignature: string | null = null
   // Shown under the inspector's signature once signed; the driver's name comes later, from the registrar
@@ -709,6 +711,7 @@ export class VehicleEquipmentRegisterComponent {
     this.inspectorSignature = null
     this.driverSignature = null
     this.deviceCount = data!.deviceCount ? Number(data!.deviceCount) : null
+    this.deviceReference = data!.deviceReference ?? ''
     this.getInspection(data!.id)
   }
 
@@ -768,6 +771,7 @@ export class VehicleEquipmentRegisterComponent {
     if (this.vehicleEquipmentCategory !== 'IN-TRANSIT' && this.vehicleEquipmentCategory !== 'LOCAL') return 'Select the category'
     if (!this.bodyCondition?.trim()) return 'Body condition is required'
     if (this.deviceStatus === 'ATTACHED' && !(this.deviceCount && this.deviceCount >= 1)) return 'Enter the number of tracking devices attached'
+    if (this.deviceStatus === 'ATTACHED' && this.isNewInspection() && !this.deviceReference.trim()) return 'Enter the device reference'
     if (this.isNewInspection()) {
       if (!this.inspectorSignature) return 'Inspector signature is required'
       if (!this.driverSignature) return 'Driver signature is required'
@@ -913,6 +917,7 @@ export class VehicleEquipmentRegisterComponent {
     this.interiorDetails = ''
     this.bodyCondition = ''
     this.deviceCount = null
+    this.deviceReference = ''
     this.inspectorSignature = null
     this.driverSignature = null
     this.inspectionSignatures = []
@@ -1090,6 +1095,7 @@ export class VehicleEquipmentRegisterComponent {
       interiorDetails: this.interiorDetails,
       bodyCondition: this.bodyCondition,
       deviceCount: this.deviceStatus === 'ATTACHED' ? this.deviceCount : null,
+      deviceReference: this.deviceStatus === 'ATTACHED' ? this.deviceReference : null,
       // Signatures are given once, when the inspection is first submitted
       inspectorSignature: this.isNewInspection() ? this.inspectorSignature : null,
       driverSignature: this.isNewInspection() ? this.driverSignature : null

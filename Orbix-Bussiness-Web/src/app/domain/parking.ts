@@ -47,6 +47,8 @@ export interface IParking {
     hasKeys: boolean
     deviceStatus: boolean
     deviceCount: string // how many tracking devices are attached; '' when none or not recorded
+    deviceReference: string // the attached tracking devices' reference numbers; '' when none or not recorded
+    inspectedOn: string // the day of the inspection (yyyy-MM-dd): billing cannot start before it
     //image: Byte[]
 
     comments : string
