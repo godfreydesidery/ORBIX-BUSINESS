@@ -142,6 +142,10 @@ export class VehicleRegisterComponent {
   bodyCondition : string = ''
   // How many tracking devices are attached, when Device Status is ATTACHED
   deviceCount : number | null = null
+  // The attached tracking devices' reference numbers (several separated by commas)
+  deviceReference : string = ''
+  // The day of the inspection (yyyy-MM-dd): billing cannot start before it, nor after today
+  inspectedOn : string = ''
   signatures : IParkingSignature[] = []
   inspectionLoaded : boolean = false
 
@@ -296,7 +300,8 @@ export class VehicleRegisterComponent {
 
   deviceText() : string {
     if(this.deviceStatus !== 'ATTACHED') return 'Not attached'
-    return this.deviceCount ? 'Attached: ' + this.deviceCount + (this.deviceCount === 1 ? ' device' : ' devices') : 'Attached'
+    const text = this.deviceCount ? 'Attached: ' + this.deviceCount + (this.deviceCount === 1 ? ' device' : ' devices') : 'Attached'
+    return this.deviceReference ? text + ' · Ref: ' + this.deviceReference : text
   }
 
   // Opens an inspected (PENDING) vehicle for registration, with the zones that still have space
@@ -330,6 +335,30 @@ export class VehicleRegisterComponent {
   checkInProblem() : string {
     if(!this.parkingZoneName) return 'Select the parking zone'
     if(this.checkInNeedsZone && this.slotOptions().length > 0 && !this.parkingSlotNo) return 'Select the parking slot'
+    return this.billingDayProblem()
+  }
+
+  // Today as yyyy-MM-dd, in local time
+  todayDay() : string {
+    const today = new Date()
+    return today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0')
+  }
+
+  // A billing date (yyyy-MM-dd text or a Date) as the yyyy-MM-dd day picked, in local time
+  billingDay(value : any) : string {
+    if(!value) return ''
+    if(typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.substring(0, 10)
+    const d = new Date(value)
+    if(isNaN(d.getTime())) return ''
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+  }
+
+  // Billing may be back-dated to the inspection day, but never set after today
+  billingDayProblem() : string {
+    const day = this.billingDay(this.startBillingAt)
+    if(!day) return 'Select the billing start date'
+    if(day > this.todayDay()) return 'Billing cannot start after today'
+    if(this.inspectedOn && day < this.inspectedOn) return 'Billing cannot start before the inspection day (' + this.inspectedOn.split('-').reverse().join('-') + ')'
     return ''
   }
 
@@ -403,6 +432,7 @@ export class VehicleRegisterComponent {
   }
 
   modifyProblem() : string {
+    if(this.billingDayProblem()) return this.billingDayProblem()
     if(this.deviceStatus === 'ATTACHED' && this.deviceCount !== null && this.deviceCount < 1) return 'The number of devices must be at least 1'
     const moved = this.parkingZoneName !== this.originalZoneName || this.parkingSlotNo !== this.originalSlotNo
     if(moved && this.modifySlotOptions().length > 0 && !this.parkingSlotNo) return 'Select the parking slot'
@@ -530,7 +560,8 @@ export class VehicleRegisterComponent {
 
       interiorDetails : this.interiorDetails,
       bodyCondition : this.bodyCondition,
-      deviceCount : this.deviceStatus === 'ATTACHED' ? this.deviceCount : null
+      deviceCount : this.deviceStatus === 'ATTACHED' ? this.deviceCount : null,
+      deviceReference : this.deviceStatus === 'ATTACHED' ? this.deviceReference : null
     }
 
     console.log(parking)
@@ -589,7 +620,7 @@ export class VehicleRegisterComponent {
       headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
     }
 
-    var startBillingAt = this.startBillingAt ? new Date(this.startBillingAt).toISOString().split('T')[0] : '';
+    var startBillingAt = this.billingDay(this.startBillingAt)
   
   
 
@@ -660,6 +691,7 @@ export class VehicleRegisterComponent {
       interiorDetails : this.interiorDetails,
       bodyCondition : this.bodyCondition,
       deviceCount : this.deviceStatus === 'ATTACHED' ? this.deviceCount : null,
+      deviceReference : this.deviceStatus === 'ATTACHED' ? this.deviceReference : null,
       driverName : this.driverName,
       driverPhoneNo : this.driverPhoneNo,
       driverIdType : this.driverIdType,
@@ -942,6 +974,8 @@ export class VehicleRegisterComponent {
 
     this.status = data!.status
     this.deviceCount = data!.deviceCount ? Number(data!.deviceCount) : null
+    this.deviceReference = data!.deviceReference ?? ''
+    this.inspectedOn = data!.inspectedOn ?? ''
     this.parkingSlotNo = data!.parkingSlotNo ? Number(data!.parkingSlotNo) : null
     this.interiorDetails = data!.interiorDetails ?? ''
     this.bodyCondition = data!.bodyCondition ?? ''

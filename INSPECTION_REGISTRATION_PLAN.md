@@ -168,6 +168,18 @@ Reception   Parking (awaiting check-in + checked in; never awaiting registration
   1. Inspection, 2. Registration, 3. Check-in and 4. Modifications sections (with signatures) as the Parking page,
   through the shared `app-parking-steps` component, reloaded each time a View opens.
 
+## Device reference and billing start limits (client, 29-11-2026)
+
+- **Device reference.** When a tracking device is attached, the inspection asks for one *Device Reference* box (several
+  references separated by commas). It is stored in a new nullable column `parkings.device_reference` (255
+  characters), required by the form and the API for a new inspection only, editable with Open / Edit and Modify
+  (recorded in the modification history), and shown in every View as "Attached: 2 devices · Ref: …".
+- **Billing start date** may be back-dated to the inspection day (`parkings.created_date_time`), but never set after
+  today, at Check In and at Modify. The date picker is limited to that range and the API refuses anything outside it.
+  Responses carry `inspectedOn` (yyyy-MM-dd) for the picker.
+- **Modify** stored the billing date one day later than picked when the date was changed (the web sent a UTC date and
+  the API added a day). Both now use the day exactly as picked.
+
 ## Found while building
 
 - "Register Parking" (`/vehicle_equipments/create` with service PARKING) used to create a PENDING parking straight

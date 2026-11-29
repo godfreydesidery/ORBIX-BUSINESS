@@ -490,6 +490,12 @@
                             <input class="form-control" type="number" min="1" [(ngModel)]="deviceCount">
                         </div>
                     </div>
+                    <div class="col-lg-6" *ngIf="deviceStatus === 'ATTACHED'">
+                        <div class="form-group">
+                            <label>Device Reference</label>
+                            <input class="form-control" type="text" maxlength="255" [(ngModel)]="deviceReference" placeholder="e.g. ECTS-44821, ECTS-44822" autocomplete="nope">
+                        </div>
+                    </div>
                     <div class="col-lg-6">
                         <label>Signatures</label>
                         <div *ngFor="let signature of signaturesOf('INSPECTION')" style="margin-bottom: 6px;">
@@ -1090,7 +1096,8 @@
                     <div class="col-lg-4">
                         <div class="form-group">
                             <label>Billing Start Date</label>
-                            <input type="date" class="form-control" [(ngModel)]="startBillingAt">
+                            <input type="date" class="form-control" [(ngModel)]="startBillingAt" [min]="inspectedOn" [max]="todayDay()">
+                            <small class="text-muted">From the inspection day<span *ngIf="inspectedOn"> ({{ inspectedOn | date:'dd-MM-yyyy' }})</span> up to today</small>
                         </div>
                     </div>
                 </div>
@@ -1577,9 +1584,11 @@
                         <div class="form-group">
                             <label>Select Billing Start Date</label>
                             <!-- <input type="date" class="form-control" [(ngModel)]="startBillingAt"> -->
-                            <input type="date" class="form-control" 
-                                [ngModel]="startBillingAt | date:'yyyy-MM-dd'"
-                                (ngModelChange)="startBillingAt = $event">
+                            <input type="date" class="form-control"
+                                [ngModel]="billingDay(startBillingAt)"
+                                (ngModelChange)="startBillingAt = $event"
+                                [min]="inspectedOn" [max]="todayDay()">
+                            <small class="text-muted">From the inspection day<span *ngIf="inspectedOn"> ({{ inspectedOn | date:'dd-MM-yyyy' }})</span> up to today</small>
                         </div>
                     </div>
                 </div>
@@ -1603,6 +1612,12 @@
                         <div class="form-group">
                             <label>Number of Devices</label>
                             <input class="form-control" type="number" min="1" [(ngModel)]="deviceCount">
+                        </div>
+                    </div>
+                    <div class="col-lg-6" *ngIf="deviceStatus === 'ATTACHED'">
+                        <div class="form-group">
+                            <label>Device Reference</label>
+                            <input class="form-control" type="text" maxlength="255" [(ngModel)]="deviceReference" placeholder="e.g. ECTS-44821, ECTS-44822" autocomplete="nope">
                         </div>
                     </div>
                 </div>

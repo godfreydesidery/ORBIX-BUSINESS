@@ -90,6 +90,9 @@ public class Parking {
 	private boolean deviceStatus = true;
 	/** How many tracking devices are attached when deviceStatus says attached; empty for older records */
 	private Integer deviceCount;
+	/** The attached tracking devices' reference numbers, as entered (several separated by commas); empty for older records */
+	@Column(length = 255)
+	private String deviceReference;
 	private Byte[] image;
 	private String cardNo;
 	

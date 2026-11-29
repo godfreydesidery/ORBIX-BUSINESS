@@ -55,6 +55,10 @@ public class ParkingResponseDTO {
 	String deviceStatus;
 	/** How many tracking devices are attached; empty when none or not recorded */
 	String deviceCount;
+	/** The attached tracking devices' reference numbers; empty when none or not recorded */
+	String deviceReference;
+	/** The day the vehicle was inspected (yyyy-MM-dd): billing cannot start before it */
+	String inspectedOn;
 	String keyStatus;
 	Byte[] image;
 	

@@ -104,6 +104,8 @@ public class ParkingRequestDTO {
     String bodyCondition;
     /** How many tracking devices are attached, when deviceStatus says attached */
     Integer deviceCount;
+    /** The attached tracking devices' reference numbers, when deviceStatus says attached */
+    String deviceReference;
 
     /**Driver*/
     String driverName;

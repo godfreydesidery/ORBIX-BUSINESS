@@ -1,6 +1,8 @@
 package com.orbix.api.api.vehicleandequipmentparking;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -435,6 +437,7 @@ public class ParkingServiceController implements ParkingService {
 		byte[] inspectorSignature = SignatureImages.decode(parkingRequest.getInspectorSignature(), "Inspector");
 		byte[] driverSignature = SignatureImages.decode(parkingRequest.getDriverSignature(), "Driver");
 		Integer deviceCount = deviceCount(parkingRequest, true);
+		String deviceReference = deviceReference(parkingRequest, true);
 		
 		Optional<Company> company_ = companyRepository.findById(userService.getUserCompany(request).getId());
 		if(company_.isEmpty()) {
@@ -527,6 +530,7 @@ public class ParkingServiceController implements ParkingService {
 		/**Create  parking no*/
 		parking.setNo("PKN/"+ parking.getId().toString());
 		parking.setDeviceCount(deviceCount);
+		parking.setDeviceReference(deviceReference);
 		parking = parkingRepository.save(parking);
 
 		sign(parking, ParkingSignature.INSPECTION, ParkingSignature.INSPECTOR, user, nameOf(user), inspectorSignature, null);
@@ -632,6 +636,7 @@ public class ParkingServiceController implements ParkingService {
 		parking.setInteriorDetails(text(parkingRequest.getInteriorDetails()));
 		parking.setBodyCondition(text(parkingRequest.getBodyCondition()));
 		parking.setDeviceCount(deviceCount(parkingRequest, false));
+		parking.setDeviceReference(deviceReference(parkingRequest, false));
 
 		if(parkingRequest.getBillingType() != null) parking.setBillingType(parkingRequest.getBillingType());
 
@@ -733,16 +738,8 @@ public class ParkingServiceController implements ParkingService {
 		
 		parking.setComments(parkingRequest.getComments());
 		
-		if(parkingRequest.startBillingAt == null) {
-			parking.setStartBillingAt(dayService.getTimeStamp().toLocalDate().atStartOfDay()); // You can change this depending on user billing preferences
-		}else {
-			
-			//String dateString = "2024-10-26 15:30:45" ;
-			String dateString = parkingRequest.getStartBillingAt() + " 00:00:00";
-			DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-			LocalDateTime dateTime = LocalDateTime.parse(dateString, formatter);
-			parking.setStartBillingAt(dateTime.plusDays(1));
-		}	
+		// Billing may start on any day from the inspection up to today, stored exactly as picked
+		parking.setStartBillingAt(billingStart(parkingRequest.getStartBillingAt(), parking));	
 		
 		
 		
@@ -760,6 +757,7 @@ public class ParkingServiceController implements ParkingService {
 		parking.setDriverIdType(text(parkingRequest.getDriverIdType()));
 		parking.setDriverIdNo(text(parkingRequest.getDriverIdNo()));
 		parking.setDeviceCount(deviceCount(parkingRequest, false));
+		parking.setDeviceReference(deviceReference(parkingRequest, false));
 
 		parking = parkingRepository.save(parking);
 
@@ -820,6 +818,8 @@ public class ParkingServiceController implements ParkingService {
 		parkingResponse.setHasKeys(parking.isHasKeys() ? "1" : "0");
 		parkingResponse.setDeviceStatus(parking.isDeviceStatus() ? "1" : "0");
 		parkingResponse.setDeviceCount(parking.getDeviceCount() == null ? "" : String.valueOf(parking.getDeviceCount()));
+		parkingResponse.setDeviceReference(parking.getDeviceReference() == null ? "" : parking.getDeviceReference());
+		parkingResponse.setInspectedOn(parking.getCreatedDateTime() == null ? "" : parking.getCreatedDateTime().toLocalDate().toString());
 		parkingResponse.setParkingSlotNo(parking.getParkingSlotNo() == null ? "" : String.valueOf(parking.getParkingSlotNo()));
 		parkingResponse.setVehicleEquipmentId(parking.getVehicleEquipment() == null ? "" : String.valueOf(parking.getVehicleEquipment().getId()));
 		parkingResponse.setVehicleEquipmentCategory(parking.getVehicleEquipmentCategory());
@@ -997,6 +997,41 @@ public class ParkingServiceController implements ParkingService {
 		return count;
 	}
 
+	/**
+	 * The attached tracking devices' reference numbers: none when no device is attached. Required for a new
+	 * inspection; older records may have none recorded, so editing them accepts a blank one.
+	 */
+	private static String deviceReference(ParkingRequestDTO parkingRequest, boolean required) {
+		if(!parkingRequest.isDeviceStatus()) return null;
+		String reference = text(parkingRequest.getDeviceReference());
+		if(reference == null && required) throw new InvalidEntryException("Enter the reference of the tracking devices attached");
+		if(reference != null && reference.length() > 255) throw new InvalidEntryException("Device reference is too long (255 characters at most)");
+		return reference;
+	}
+
+	/**
+	 * The day billing starts (yyyy-MM-dd), today when none is given. It may be back-dated as far as the day the vehicle
+	 * was inspected, but never set after today.
+	 */
+	private LocalDateTime billingStart(String day, Parking parking) {
+		LocalDate today = dayService.getTimeStamp().toLocalDate();
+		if(day == null || day.isBlank()) return today.atStartOfDay();
+		String value = day.trim();
+		LocalDate start;
+		try {
+			start = LocalDate.parse(value.length() > 10 ? value.substring(0, 10) : value);
+		}catch(DateTimeParseException e) {
+			throw new InvalidEntryException("Enter a valid billing start date");
+		}
+		LocalDate inspectedOn = parking.getCreatedDateTime() == null ? null : parking.getCreatedDateTime().toLocalDate();
+		DateTimeFormatter shown = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+		if(start.isAfter(today))
+			throw new InvalidEntryException("Billing cannot start after today (" + today.format(shown) + ")");
+		if(inspectedOn != null && start.isBefore(inspectedOn))
+			throw new InvalidEntryException("Billing cannot start before the inspection day (" + inspectedOn.format(shown) + ")");
+		return start.atStartOfDay();
+	}
+
 	/** The values a modification can change, by the label people see, to tell what a modification changed */
 	private static Map<String, String> snapshot(Parking parking) {
 		Map<String, String> values = new LinkedHashMap<>();
@@ -1045,6 +1080,7 @@ public class ParkingServiceController implements ParkingService {
 		values.put("Body condition", parking.getBodyCondition());
 		values.put("Device status", parking.isDeviceStatus() ? "Attached" : "Not attached");
 		values.put("Number of devices", parking.getDeviceCount() == null ? null : String.valueOf(parking.getDeviceCount()));
+		values.put("Device reference", parking.getDeviceReference());
 		values.put("Driver name", parking.getDriverName());
 		values.put("Driver phone", parking.getDriverPhoneNo());
 		values.put("Driver ID type", parking.getDriverIdType());
@@ -1202,16 +1238,8 @@ public class ParkingServiceController implements ParkingService {
 		parking.setCheckedInByUser(user);
 		parking.setCheckedInDateTime(dayService.getTimeStamp());
 
-		if(parkingRequest.startBillingAt == null) {
-			parking.setStartBillingAt(dayService.getTimeStamp().toLocalDate().atStartOfDay()); // You can change this depending on user billing preferences
-		}else {
-
-			//String dateString = "2024-10-26 15:30:45" ;
-			String dateString = parkingRequest.getStartBillingAt() + " 00:00:00";
-			DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-			LocalDateTime dateTime = LocalDateTime.parse(dateString, formatter);
-			parking.setStartBillingAt(dateTime);
-		}
+		// Billing may start on any day from the inspection up to today (back-dated, never ahead)
+		parking.setStartBillingAt(billingStart(parkingRequest.getStartBillingAt(), parking));
 		parking = parkingRepository.save(parking);
 		if(checkInSignature != null) {
 			sign(parking, ParkingSignature.CHECK_IN, ParkingSignature.CHECK_IN_OFFICER, user, nameOf(user), checkInSignature, null);
