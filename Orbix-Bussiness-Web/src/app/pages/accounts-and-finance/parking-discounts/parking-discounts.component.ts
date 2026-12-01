@@ -1,9 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { Component, ViewChild } from '@angular/core';
+import { ParkingStepsComponent } from 'src/app/common/components/parking-steps/parking-steps.component';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from 'src/app/auth.service';
-import { SearchFilterPipe } from 'src/app/custom-pipes/search-filter';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { IParking } from 'src/app/domain/parking';
 import { IParkingZone } from 'src/app/domain/parking-zone';
@@ -15,6 +15,9 @@ import { BrowserModule } from '@angular/platform-browser';
 import { Router, RouterModule } from '@angular/router';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { IBillView } from 'src/app/domain/bill-view';
+import { trackById } from 'src/app/common/utils/track-by-id';
+import { IPage } from 'src/app/domain/page';
+import { pageParams } from 'src/app/common/utils/page-params';
 
 const API_URL = environment.apiUrl;
 @Component({
@@ -22,8 +25,8 @@ const API_URL = environment.apiUrl;
   standalone: true,
   imports: [
     FormsModule,
+    ParkingStepsComponent,
     CommonModule,
-    SearchFilterPipe,
     NgxPaginationModule,
     RouterModule
   ],
@@ -31,7 +34,10 @@ const API_URL = environment.apiUrl;
   styleUrl: './parking-discounts.component.scss'
 })
 export class ParkingDiscountsComponent {
+  trackById = trackById
   page: number = 1; // Initialize the current page to 1
+  pageSize : number = 10
+  listSearchTimer : any = null
 
   filterRecords: string = ''
 
@@ -169,6 +175,8 @@ export class ParkingDiscountsComponent {
 
   /**Collections */
   parkings: IParking[] = []
+  totalParkings : number = 0
+  parkingsRequest : number = 0 // number of the latest list request; answers to older ones are ignored
   // parkingBillReceivables : IParkingBillReceivable[] = []
 
   constructor(
@@ -183,26 +191,52 @@ export class ParkingDiscountsComponent {
     this.getAllCheckedInParkings()
   }
 
-  async getAllCheckedInParkings() {
+  async getAllCheckedInParkings(){
     let options = {
-      headers: new HttpHeaders().set('Authorization', 'Bearer ' + this.auth.user.access_token)
+      headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
     }
-    this.parkings = []
+    // One page at a time, searched on the server against the shown columns
+    var page = this.page
+    var request = ++this.parkingsRequest
 
-    await this.http.get<IParking[]>(API_URL + '/parkings/get_all_with_discounts', options)
-      .toPromise()
-      .then(
-        data => {
-          data?.reverse()
-          var sn = 1
-          data?.forEach(element => {
-            element.sn = sn
-            this.parkings.push(element)
-            sn = sn + 1
-          })
-          console.log(data)
+    await this.http.get<IPage<IParking>>(API_URL + '/parkings/get_all_with_discounts_page?' + pageParams(page, this.pageSize, this.filterRecords), options)
+    .toPromise()
+    .then(
+      data => {
+        // An answer to an older request (another page or search) is ignored
+        if(request != this.parkingsRequest){
+          return
         }
-      )
+        // Past the last page (rows were removed meanwhile): show the last page instead
+        var lastPage = Math.max(1, Math.ceil(data!.totalElements / this.pageSize))
+        if(page > lastPage){
+          this.page = lastPage
+          this.getAllCheckedInParkings()
+          return
+        }
+        var sn = (page - 1) * this.pageSize + 1
+        data!.content.forEach(element => {
+          element.sn = sn
+          sn = sn + 1
+        })
+        this.parkings = data!.content
+        this.totalParkings = data!.totalElements
+      }
+    )
+  }
+
+  pageChanged(page : number){
+    this.page = page
+    this.getAllCheckedInParkings()
+  }
+
+  searchList(){
+    // Search on the server once the user pauses typing, from the first page
+    clearTimeout(this.listSearchTimer)
+    this.listSearchTimer = setTimeout(() => {
+      this.page = 1
+      this.getAllCheckedInParkings()
+    }, 300)
   }
 
   async getParkingBillReceivables(parkingId: any) {
@@ -318,7 +352,11 @@ export class ParkingDiscountsComponent {
 
   }
 
+  // The View's inspection, registration and check-in steps, with their signatures
+  @ViewChild(ParkingStepsComponent) steps? : ParkingStepsComponent
+
   async get(id: any) {
+    this.steps?.load(id)
 
     let options = {
       headers: new HttpHeaders().set('Authorization', 'Bearer ' + this.auth.user.access_token)

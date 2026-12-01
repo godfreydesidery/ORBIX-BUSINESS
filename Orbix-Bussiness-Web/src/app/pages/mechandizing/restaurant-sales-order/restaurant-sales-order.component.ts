@@ -8,7 +8,6 @@ import { MsgBoxService } from '@services/custom/msg-box.service';
 import { PosReceiptPrinterService } from '@services/custom/pos-receipt-printer.service';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { AuthService } from 'src/app/auth.service';
-import { SearchFilterPipe } from 'src/app/custom-pipes/search-filter';
 import { IRestaurant } from 'src/app/domain/restaurant';
 import { environment } from 'src/environments/environment';
 import { HttpHeaders } from '@angular/common/http';
@@ -20,9 +19,11 @@ import { IDineable } from 'src/app/domain/dineable';
 import { IRestaurantSalesOrder, IRestaurantSalesOrderDetail } from 'src/app/domain/restaurant-sales-order';
 import { IRestaurantAgent } from 'src/app/domain/restaurant-agent';
 import { error } from 'src/custom-packages/util';
+import { trackById } from 'src/app/common/utils/track-by-id';
+import { IPage } from 'src/app/domain/page';
+import { pageParams } from 'src/app/common/utils/page-params';
 
 
-var pdfFonts = require('pdfmake/build/vfs_fonts.js');
 
 const API_URL = environment.apiUrl;
 @Component({
@@ -31,7 +32,6 @@ const API_URL = environment.apiUrl;
   imports: [
     FormsModule,
     CommonModule,
-    SearchFilterPipe,
     NgxPaginationModule,
     RouterModule
   ],
@@ -39,6 +39,7 @@ const API_URL = environment.apiUrl;
   styleUrl: './restaurant-sales-order.component.scss'
 })
 export class RestaurantSalesOrderComponent {
+  trackById = trackById
   restaurantId: number;
 
   restaurantDineables: IRestaurantDineable[] = []
@@ -64,12 +65,16 @@ export class RestaurantSalesOrderComponent {
   importDineables: IDineable[] = []
 
   restaurantSalesOrders: IRestaurantSalesOrder[] = []
+  totalRestaurantSalesOrders : number = 0
+  restaurantSalesOrdersRequest : number = 0 // number of the latest list request; answers to older ones are ignored
 
   restaurantSalesOrderId: any = null
 
   customerName: string = ''
 
   page: number = 1; // Initialize the current page to 1
+  pageSize : number = 15
+  listSearchTimer : any = null
   filterRecords: string = ''
   selectedOption: string = '';
 
@@ -111,26 +116,33 @@ export class RestaurantSalesOrderComponent {
   filteredDineables: any[] = [];
   selectedDineable: any | null = null;
   isDropdownOpen: boolean = false;
+  searchTimer: any = null
+
   searchDineables(): void {
     const options = {
       headers: new HttpHeaders().set('Authorization', 'Bearer ' + this.auth.user.access_token)
 
     }
     this.filteredDineables = [];
+    clearTimeout(this.searchTimer)
     if (this.searchTerm.trim().length >= 2) {
-      this.http
-        //await this.http.get<IDineable[]>(API_URL+'/restaurant_dineables/get_dineables_by_restaurant_containing?dineable_name_like=' + searchKey + '&restaurant_id=' + this.restaurantId , options)
-        .get<IDineable[]>(API_URL + '/restaurant_dineables/get_dineables_by_restaurant_containing?dineable_name_like=' + this.searchTerm + '&restaurant_id=' + this.restaurantId, options)
-        .subscribe(
-          (data) => (this.filteredDineables = data),
-          (error) => console.error('Error fetching dineables:', error)
-        );
+      // Wait for a short pause in typing before asking the server (each keystroke restarts the wait)
+      this.searchTimer = setTimeout(() => {
+        this.http
+          //await this.http.get<IDineable[]>(API_URL+'/restaurant_dineables/get_dineables_by_restaurant_containing?dineable_name_like=' + searchKey + '&restaurant_id=' + this.restaurantId , options)
+          .get<IDineable[]>(API_URL + '/restaurant_dineables/get_dineables_by_restaurant_containing?dineable_name_like=' + this.searchTerm + '&restaurant_id=' + this.restaurantId, options)
+          .subscribe(
+            (data) => (this.filteredDineables = data),
+            (error) => console.error('Error fetching dineables:', error)
+          );
+      }, 300)
     } else {
       this.filteredDineables = [];
     }
   }
 
   selectDineable(dineable: any): void {
+    clearTimeout(this.searchTimer) // a search still waiting would refill the list after the selection
     this.selectedDineable = dineable;
     this.searchTerm = dineable.name;
     this.isDropdownOpen = false;
@@ -196,25 +208,52 @@ export class RestaurantSalesOrderComponent {
 
 
 
-  async getAllPendingOrders() {
+  async getAllPendingOrders(){
     let options = {
-      headers: new HttpHeaders().set('Authorization', 'Bearer ' + this.auth.user.access_token)
+      headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
     }
-    this.restaurantSalesOrders = []
+    // One page at a time, searched on the server against the shown columns
+    var page = this.page
+    var request = ++this.restaurantSalesOrdersRequest
 
-    await this.http.get<IRestaurantSalesOrder[]>(API_URL + '/restaurant_sales_orders/get_all_pending_by_restaurant?restaurant_id=' + this.restaurantId, options)
-      .toPromise()
-      .then(
-        data => {
-          var sn = 1
-          data?.forEach(element => {
-            element.sn = sn
-            this.restaurantSalesOrders.push(element)
-            sn = sn + 1
-          })
-          console.log(data)
+    await this.http.get<IPage<IRestaurantSalesOrder>>(API_URL + '/restaurant_sales_orders/get_all_pending_by_restaurant_page?restaurant_id=' + this.restaurantId + '&' + pageParams(page, this.pageSize, this.filterRecords), options)
+    .toPromise()
+    .then(
+      data => {
+        // An answer to an older request (another page or search) is ignored
+        if(request != this.restaurantSalesOrdersRequest){
+          return
         }
-      )
+        // Past the last page (rows were removed meanwhile): show the last page instead
+        var lastPage = Math.max(1, Math.ceil(data!.totalElements / this.pageSize))
+        if(page > lastPage){
+          this.page = lastPage
+          this.getAllPendingOrders()
+          return
+        }
+        var sn = (page - 1) * this.pageSize + 1
+        data!.content.forEach(element => {
+          element.sn = sn
+          sn = sn + 1
+        })
+        this.restaurantSalesOrders = data!.content
+        this.totalRestaurantSalesOrders = data!.totalElements
+      }
+    )
+  }
+
+  pageChanged(page : number){
+    this.page = page
+    this.getAllPendingOrders()
+  }
+
+  searchList(){
+    // Search on the server once the user pauses typing, from the first page
+    clearTimeout(this.listSearchTimer)
+    this.listSearchTimer = setTimeout(() => {
+      this.page = 1
+      this.getAllPendingOrders()
+    }, 300)
   }
 
   restaurantSalesOrder!: IRestaurantSalesOrder

@@ -4,6 +4,10 @@ import { DataService } from "@services/custom/data.service";
 
 import { AuthService } from "src/app/auth.service";
 
+// Declared before menuItems, which calls grant() while this module loads
+let cachedAccessToken: string = '';
+let cachedDecodedToken: any = null;
+
 export const menuItems = [
     /*{
         title: 'Dashboard',
@@ -293,6 +297,11 @@ export const menuItems = [
                 routerLink: '/app/parking-management/parking'
             },
             {
+                title: 'Vehicle Outside Yard',
+                show: true,
+                routerLink: '/app/parking-management/outside-yard'
+            },
+            {
                 title: 'Reports',
                 url: '#',
                 show: true,
@@ -302,6 +311,12 @@ export const menuItems = [
                         routerLink: '/app/management/vehicle-registration-report'
                     }
                 ],
+            },
+            {
+                // A direct entry, not under Reports: the menu applies "show" only one level down
+                title: 'Vehicle Trips Report',
+                show: grant(['PKNG-TRIPS']),
+                routerLink: '/app/parking-management/reports/vehicle-trip-report'
             },
             {
                 title: 'Archives',
@@ -803,6 +818,10 @@ export const menuItems = [
                     {
                         title: 'Vehicle Archive Report',
                         routerLink: '/app/parking-management/reports/vehicle-removed-report'
+                    },
+                    {
+                        title: 'Vehicle Trips Report',
+                        routerLink: '/app/parking-management/reports/vehicle-trip-report'
                     }
                 ]
             }
@@ -854,6 +873,26 @@ export const menuItems = [
     //         // }
     //     ]
     // },
+    {
+        title: 'Audit',
+        icon: 'fa-history',
+        selected: false,
+        expanded: false,
+        show: grant(['AUDIT-ACCESS', 'AUDIT-READ', 'AUDIT-UPDATE']),
+        order: 710,
+        subMenu: [
+            {
+                title: 'Audit Log',
+                show: true,
+                routerLink: '/app/identity-and-access/audit-log'
+            },
+            {
+                title: 'Login History',
+                show: true,
+                routerLink: '/app/identity-and-access/login-history'
+            }
+        ]
+    },
     {
         title: 'Admin',
         icon: 'fa-cogs',
@@ -1119,6 +1158,15 @@ export const menuItems = [
 
 
 
+// The token is decoded only when it changes, instead of on every grant() call
+function decodeAccessToken(accessToken: string): any {
+    if (cachedDecodedToken === null || cachedAccessToken !== accessToken) {
+        cachedDecodedToken = new JwtHelperService().decodeToken(accessToken);
+        cachedAccessToken = accessToken;
+    }
+    return cachedDecodedToken;
+}
+
 export function grant(privileges: string[]): boolean {
     /** Allow user to perform an action if the user has that privilege */
 
@@ -1128,7 +1176,7 @@ export function grant(privileges: string[]): boolean {
         return false;
     }
 
-    const decodedToken = new JwtHelperService().decodeToken(currentUser.access_token);
+    const decodedToken = decodeAccessToken(currentUser.access_token);
     if (!decodedToken || !decodedToken.privileges) {
         console.error('No privileges found in the token.');
         return false;

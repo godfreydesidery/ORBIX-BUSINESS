@@ -21,7 +21,7 @@ public class Object_ {
 	public static String ROLE = "ROLE-ALL CREATE READ UPDATE";
 	
 	public static String RCPTN = "RCPTN-ACCESS";
-	public static String PKNG = "PKNG-ACCESS MODIFY ARCHIVE";
+	public static String PKNG = "PKNG-ACCESS MODIFY ARCHIVE SENDOUT SENDIN TRIPS INSPECT REGISTER"; // SENDOUT/SENDIN: temporary trips out of the yard; TRIPS: trip report; INSPECT: inspect arriving vehicles; REGISTER: register and check them in
 	public static String BND = "BND-MODIFY ARCHIVE";
 	public static String MTNC = "MTNC-ACCESS";
 	public static String TCHN = "TCHN-ACCESS";
@@ -48,6 +48,7 @@ public class Object_ {
 	public static String MNGNT = "MNGNT-ACCESS"; 
 	public static String SHPSTK = "SHPSTK-ALL UPDATE";
 	public static String SHPPRDCT = "SHPPRDCT-ALL CREATE UPDATE DELETE";
+	public static String AUDIT = "AUDIT-ACCESS READ UPDATE"; // audit log: view entries; UPDATE turns recording on and off
 	
 	
 //	public static String BILL = "BILL-ALL CREATE";

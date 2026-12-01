@@ -3,7 +3,6 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from 'src/app/auth.service';
-import { SearchFilterPipe } from 'src/app/custom-pipes/search-filter';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { IStorage } from 'src/app/domain/storage';
 import { Byte } from 'src/custom-packages/util';
@@ -15,9 +14,12 @@ import { IStorageBillReceivable } from 'src/app/domain/bill-receivable';
 import { IBillView } from 'src/app/domain/bill-view';
 import { DataService } from '@services/custom/data.service';
 import { IServiceBillItem } from 'src/app/domain/maintenance';
-import * as pdfMake from 'pdfmake/build/pdfmake';
+import { trackById } from 'src/app/common/utils/track-by-id';
+import { IPage } from 'src/app/domain/page';
+import { pageParams } from 'src/app/common/utils/page-params';
+// pdfmake and its fonts are loaded globally (angular.json scripts); use that instance instead of bundling a second copy
+declare var pdfMake: any;
 
-var pdfFonts = require('pdfmake/build/vfs_fonts.js');
 
 const API_URL = environment.apiUrl;
 
@@ -28,7 +30,6 @@ const API_URL = environment.apiUrl;
   imports: [
     FormsModule,
     CommonModule,
-    SearchFilterPipe,
     NgxPaginationModule,
     RouterModule
   ],
@@ -36,7 +37,10 @@ const API_URL = environment.apiUrl;
   styleUrl: './storage-discounts.component.scss'
 })
 export class StorageDiscountsComponent {
+  trackById = trackById
   page: number = 1; // Initialize the current page to 1
+  pageSize : number = 10
+  listSearchTimer : any = null
 
   filterRecords: string = ''
 
@@ -151,6 +155,8 @@ export class StorageDiscountsComponent {
 
   /**Collections */
   storages: IStorage[] = []
+  totalStorages : number = 0
+  storagesRequest : number = 0 // number of the latest list request; answers to older ones are ignored
   // storageBillReceivables : IStorageBillReceivable[] = []
 
   constructor(
@@ -166,26 +172,52 @@ export class StorageDiscountsComponent {
     this.getAllCheckedInStorages()
   }
 
-  async getAllCheckedInStorages() {
+  async getAllCheckedInStorages(){
     let options = {
-      headers: new HttpHeaders().set('Authorization', 'Bearer ' + this.auth.user.access_token)
+      headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
     }
-    this.storages = []
+    // One page at a time, searched on the server against the shown columns
+    var page = this.page
+    var request = ++this.storagesRequest
 
-    await this.http.get<IStorage[]>(API_URL + '/storages/get_all_with_discounts', options)
-      .toPromise()
-      .then(
-        data => {
-          data?.reverse()
-          var sn = 1
-          data?.forEach(element => {
-            element.sn = sn
-            this.storages.push(element)
-            sn = sn + 1
-          })
-          console.log(data)
+    await this.http.get<IPage<IStorage>>(API_URL + '/storages/get_all_with_discounts_page?' + pageParams(page, this.pageSize, this.filterRecords), options)
+    .toPromise()
+    .then(
+      data => {
+        // An answer to an older request (another page or search) is ignored
+        if(request != this.storagesRequest){
+          return
         }
-      )
+        // Past the last page (rows were removed meanwhile): show the last page instead
+        var lastPage = Math.max(1, Math.ceil(data!.totalElements / this.pageSize))
+        if(page > lastPage){
+          this.page = lastPage
+          this.getAllCheckedInStorages()
+          return
+        }
+        var sn = (page - 1) * this.pageSize + 1
+        data!.content.forEach(element => {
+          element.sn = sn
+          sn = sn + 1
+        })
+        this.storages = data!.content
+        this.totalStorages = data!.totalElements
+      }
+    )
+  }
+
+  pageChanged(page : number){
+    this.page = page
+    this.getAllCheckedInStorages()
+  }
+
+  searchList(){
+    // Search on the server once the user pauses typing, from the first page
+    clearTimeout(this.listSearchTimer)
+    this.listSearchTimer = setTimeout(() => {
+      this.page = 1
+      this.getAllCheckedInStorages()
+    }, 300)
   }
 
   async discounts(serviceId: any, serviceName: string) {
@@ -527,6 +559,9 @@ export class StorageDiscountsComponent {
 
           this.msg.showSuccessMessage('Checked out Successifully')
 
+          // The checked out item leaves the list: reload the current page so it fills up again
+          this.getAllCheckedInStorages()
+
           this.printGatePassRcpt(data!.serviceBillItems, '', 0);
         }
       )
@@ -534,9 +569,9 @@ export class StorageDiscountsComponent {
         error => {
           console.log(error)
           this.msg.showErrorMessage(error, 'Error')
+          this.getAllCheckedInStorages()
         }
       )
-    this.getAllCheckedInStorages()
   }
 
   lastBillingDate: string = ''
@@ -568,8 +603,8 @@ export class StorageDiscountsComponent {
 
   printGatePassRcpt = async (billItems: IServiceBillItem[], receiptNo: string, cash: number) => {
 
-    await this.get(this.storageId)
-    await this.getLastBillingDate(this.storageId)
+    // The record and its last billing date are independent, so they are loaded together
+    await Promise.all([this.get(this.storageId), this.getLastBillingDate(this.storageId)])
 
     var companyName = localStorage.getItem('company-name')!
 
@@ -583,20 +618,6 @@ export class StorageDiscountsComponent {
     // var address : any = await this.data.getReceiptHeader(receiptNo)
     var address: any = await this.data.getBranchReceiptHeaderWithNoTinAndVrn(receiptNo)
 
-    // Set up VFS for pdfMake - try different approaches
-    try {
-      const vfsFonts = require('pdfmake/build/vfs_fonts.js');
-      // Try different possible structures
-      if (vfsFonts.pdfMake && vfsFonts.pdfMake.vfs) {
-        (window as any).pdfMake.vfs = vfsFonts.pdfMake.vfs;
-      } else if (vfsFonts.vfs) {
-        (window as any).pdfMake.vfs = vfsFonts.vfs;
-      } else {
-        (window as any).pdfMake.vfs = vfsFonts;
-      }
-    } catch (error) {
-      console.log('VFS setup failed, continuing without custom fonts:', error);
-    }
 
     var receipt = [
       [

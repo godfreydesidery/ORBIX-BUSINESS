@@ -17,7 +17,7 @@
                                 <select class="form-control" [(ngModel)]="selectedBondZoneId"
                                     (change)="onBondZoneChange($event)">
                                     <option value=''></option>
-                                    <option *ngFor="let bondZone of availableBondZones" [value]="bondZone.id"
+                                    <option *ngFor="let bondZone of availableBondZones; trackBy: trackById" [value]="bondZone.id"
                                         style="font-size: larger;"><b>{{bondZone.name}}</b></option>
                                 </select>
                             </div>
@@ -42,7 +42,7 @@
                             </div>
                             <div class="col-sm-4"></div>
                             <div class="col-sm-4">
-                                <input type="text" class="form-control pull-right" [(ngModel)]="filterRecords"
+                                <input type="text" class="form-control pull-right" [(ngModel)]="filterRecords" (ngModelChange)="searchList()"
                                     placeholder="Search..." style="max-width: 8cm;">
                             </div>
                         </div>
@@ -69,7 +69,7 @@
                                 </thead>
                                 <tbody>
                                     <tr
-                                        *ngFor="let bondItem of bondItems | searchFilter : filterRecords | paginate: { itemsPerPage: 10, currentPage: page }">
+                                        *ngFor="let bondItem of $any(bondItems) | paginate: { itemsPerPage: pageSize, currentPage: page, totalItems: totalBondItems }; trackBy: trackById">
                                         <td>{{bondItem.sn}}</td>
                                         <td>{{bondItem.no}}</td>
                                         <td>{{bondItem.bondItemTypeName}}</td>
@@ -121,7 +121,7 @@
                             <div class="row">
                                 <div class="col-sm-12">
                                     <pagination-controls class="pull-right"
-                                        (pageChange)="page = $event"></pagination-controls>
+                                        (pageChange)="pageChanged($event)"></pagination-controls>
                                 </div>
                             </div>
                         </div>
@@ -228,7 +228,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr *ngFor="let p of bondItemBillReceivables">
+                            <tr *ngFor="let p of bondItemBillReceivables; trackBy: trackById">
                                 <td>{{p.sn}}</td>
                                 <td>{{p.startedAt}}</td>
                                 <td>{{p.endedAt}}</td>

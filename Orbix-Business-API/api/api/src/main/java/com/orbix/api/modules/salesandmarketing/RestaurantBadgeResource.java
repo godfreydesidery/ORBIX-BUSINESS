@@ -23,6 +23,8 @@ import com.orbix.api.modules.identityandaccess.UserRepository;
 import com.orbix.api.modules.identityandaccess.UserService;
 import com.orbix.api.modules.inventoryandprocurement.ProductRequestDTO;
 import com.orbix.api.modules.inventoryandprocurement.ProductResponseDTO;
+import com.orbix.api.api.commons.PageResponseDTO;
+import com.orbix.api.modules.audit.Audited;
 
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +44,17 @@ public class RestaurantBadgeResource {
 		return ResponseEntity.ok()
 				.body(restaurantBadgeService.getAllRestaurantBadgesByRestaurantId(restaurantId, request));
 	}
+
+	@GetMapping("/restaurants/get_all_badges_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<RestaurantBadgeResponseDTO>>getAllBadgesPage(
+			@RequestParam(name = "restaurant_id") Long restaurantId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(restaurantBadgeService.getRestaurantBadgePageByRestaurantId(restaurantId, page, size, search, request));
+	}
 	
 	@GetMapping("/restaurants/generate_badge_code")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
@@ -55,6 +68,7 @@ public class RestaurantBadgeResource {
 	}
 	
 	@PostMapping("/restaurants/create_badge")
+	@Audited(category = "SETTINGS", action = "RECORD_CREATED", entityType = "RestaurantBadge", summary = "Created restaurant badge {ref}")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<RestaurantBadgeResponseDTO>create(
 			@RequestBody RestaurantBadgeRequestDTO restaurantBadgeRequest,
@@ -64,6 +78,7 @@ public class RestaurantBadgeResource {
 	}
 	
 	@PostMapping("/restaurant-badges/activate")
+	@Audited(category = "SETTINGS", action = "RECORD_ACTIVATED", entityType = "RestaurantBadge", entityId = "restaurantBadgeRequest.id", summary = "Activated restaurant badge {ref}", changeOf = RestaurantBadge.class, changeId = "restaurantBadgeRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>activate(
 			@RequestBody RestaurantBadgeRequestDTO restaurantBadgeRequest,
@@ -73,6 +88,7 @@ public class RestaurantBadgeResource {
 	}
 	
 	@PostMapping("/restaurant-badges/deactivate")
+	@Audited(category = "SETTINGS", action = "RECORD_DEACTIVATED", entityType = "RestaurantBadge", entityId = "restaurantBadgeRequest.id", summary = "Deactivated restaurant badge {ref}", changeOf = RestaurantBadge.class, changeId = "restaurantBadgeRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>deactivate(
 			@RequestBody RestaurantBadgeRequestDTO restaurantBadgeRequest,

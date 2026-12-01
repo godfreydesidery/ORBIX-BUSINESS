@@ -2,6 +2,7 @@ package com.orbix.api.modules.weighbridge;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,6 +28,7 @@ import com.orbix.api.modules.finance.BillReceivableRepository;
 import com.orbix.api.modules.identityandaccess.User;
 import com.orbix.api.modules.identityandaccess.UserService;
 import com.orbix.api.modules.warehouse.StorageBillReceivableResponseDTO;
+import com.orbix.api.modules.audit.Audited;
 
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +49,7 @@ public class WeighBillReceivableResource {
 	private final WeighBillReceivableService weighBillReceivableService;
 	
 	@GetMapping("/weigh_bill_receivables/get_all_by_weigh")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<WeighBillReceivableResponseDTO>> getAllByWeigh(
 			@RequestParam(name = "weigh_id") Long weighId,
 			HttpServletRequest request)
@@ -55,6 +58,7 @@ public class WeighBillReceivableResource {
 	}
 	
 	@GetMapping("/weigh_bills/get_by_weigh_id")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<WeighBillReceivableResponseDTO>>getAllByWeighId(@RequestParam(name = "weigh_id") Long weighId, HttpServletRequest request){
 		
 		Optional<Weigh> weigh_ = weighRepository.findById(weighId);
@@ -62,7 +66,7 @@ public class WeighBillReceivableResource {
 			throw new NotFoundException("Weigh not found");
 		}
 		
-		List<WeighBillReceivable> bills = weighBillReceivableRepository.findByWeigh(weigh_.get());
+		List<WeighBillReceivable> bills = weighBillReceivableRepository.findAllByWeighIn(Collections.singletonList(weigh_.get()));
 		
 		List<WeighBillReceivableResponseDTO> list = new ArrayList<>();
 		
@@ -76,6 +80,7 @@ public class WeighBillReceivableResource {
 	
 	
 	@PostMapping("/weigh_bills/add_bill")
+	@Audited(category = "FINANCE", action = "BILL_CREATED", entityType = "WeighBillReceivable", entityId = "", entityRef = "b.weighId", summary = "Added a bill to weigh {b.weighId}: {b.description}, {b.amount}", details = {"weighId=b.weighId", "description=b.description", "amount=b.amount", "weighStatus=b.weighStatus"})
 	public void addBill(@RequestBody Bill b, HttpServletRequest request) {
 		
 		Optional<Weigh> weigh_ = weighRepository.findById(b.getWeighId());
@@ -124,6 +129,7 @@ public class WeighBillReceivableResource {
 	}
 	
 	@PostMapping("/weigh_bills/remove")
+	@Audited(category = "FINANCE", action = "BILL_DELETED", entityType = "WeighBillReceivable", entityId = "removeBill.billId", entityRef = "removeBill.weighNo", summary = "Removed bill {removeBill.billId} from weigh {removeBill.weighNo}", details = {"weighId=removeBill.weighId", "weighNo=removeBill.weighNo"})
 	public void addBill(@RequestBody RemoveBill removeBill, HttpServletRequest request) {
 		
 		Optional<Weigh> weigh_ = weighRepository.findById(removeBill.getWeighId());

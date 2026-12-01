@@ -18,6 +18,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 
 import com.orbix.api.api.commons.ApiCustomResponse;
 import com.orbix.api.exceptions.DuplicateEntryException;
@@ -38,6 +40,8 @@ import com.orbix.api.modules.utilities.Shortcut;
 import com.orbix.api.modules.utilities.ShortcutRepository;
 import com.orbix.api.security.Object_;
 import com.orbix.api.security.Operation;
+import com.orbix.api.api.commons.PageRequests;
+import com.orbix.api.api.commons.PageResponseDTO;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -385,6 +389,17 @@ public class UserServiceController implements UserService, UserDetailsService {
 	}
 
 	@Override
+	public PageResponseDTO<UserResponseDTO> getUserPage(int page, int size, String search) {
+		// One page, in the order of the full list (by id), searched on the shown columns
+		Page<User> users = userRepository.getPageBySearch(PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by("id")));
+		List<UserResponseDTO> userList = new ArrayList<>();
+		for(User user : users) {
+			userList.add(userResponseDTOMapper(user));
+		}
+		return new PageResponseDTO<>(userList, users.getTotalElements());
+	}
+
+	@Override
 	public List<UserResponseDTO> getUsers() {
 		log.info("Fetching all users");
 		List<UserResponseDTO> userList = new ArrayList<>();
@@ -651,14 +666,28 @@ public class UserServiceController implements UserService, UserDetailsService {
 		}
 	}
 
+	private static final String CURRENT_USER_ATTRIBUTE = UserServiceController.class.getName() + ".currentUser";
+
+	// The logged in user is loaded once per request and reused by later calls in the same request
+	private User getCurrentUser(HttpServletRequest request) {
+		String username = request.getUserPrincipal().getName();
+		Object cached = request.getAttribute(CURRENT_USER_ATTRIBUTE);
+		if(cached instanceof User && username.equals(((User) cached).getUsername())) {
+			return (User) cached;
+		}
+		User user = userRepository.findByUsername(username).get();
+		request.setAttribute(CURRENT_USER_ATTRIBUTE, user);
+		return user;
+	}
+
 	@Override
 	public Long getUserId(HttpServletRequest request) {
-		return userRepository.findByUsername(request.getUserPrincipal().getName()).get().getId();
+		return getCurrentUser(request).getId();
 	}
-	
+
 	@Override
 	public User getUser(HttpServletRequest request) {
-		return userRepository.findByUsername(request.getUserPrincipal().getName()).get();
+		return getCurrentUser(request);
 	}
 	
 	
@@ -734,11 +763,11 @@ public class UserServiceController implements UserService, UserDetailsService {
 
 	@Override
 	public Company getUserCompany(HttpServletRequest request) {
-		return userRepository.findByUsername(request.getUserPrincipal().getName()).get().getCompany();
+		return getCurrentUser(request).getCompany();
 	}
 
 	@Override
 	public Branch getUserBranch(HttpServletRequest request) {
-		return userRepository.findByUsername(request.getUserPrincipal().getName()).get().getBranch();
+		return getCurrentUser(request).getBranch();
 	}
 }

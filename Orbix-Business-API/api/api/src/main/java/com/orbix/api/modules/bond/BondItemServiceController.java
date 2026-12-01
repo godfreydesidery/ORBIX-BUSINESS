@@ -6,8 +6,12 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -15,6 +19,8 @@ import javax.servlet.http.HttpServletRequest;
 import javax.transaction.Transactional;
 
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 
 import com.orbix.api.api.commons.PayStatus;
 import com.orbix.api.api.commons.WorkFlowStatus;
@@ -39,6 +45,8 @@ import com.orbix.api.modules.finance.InvoiceReceivableDetail;
 import com.orbix.api.modules.finance.InvoiceReceivableDetailRepository;
 import com.orbix.api.modules.finance.InvoiceReceivableRepository;
 import com.orbix.api.modules.identityandaccess.UserService;
+import com.orbix.api.api.commons.PageRequests;
+import com.orbix.api.api.commons.PageResponseDTO;
 
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -69,13 +77,48 @@ public class BondItemServiceController implements BondItemService {
 	
 	final int CHECKOUT_GRACE_DAYS = 2;
 
+	private static final int IN_CLAUSE_CHUNK_SIZE = 1000;
+
+	// Bills of all the given bond items in a few batched queries, grouped by bond item id (same id order as findAllByBondItem)
+	private Map<Long, List<BondItemBillReceivable>> getBondItemBillReceivablesByBondItem(List<BondItem> bondItems) {
+		Map<Long, List<BondItemBillReceivable>> bondItemBillReceivablesByBondItem = new HashMap<>();
+		for (int i = 0; i < bondItems.size(); i += IN_CLAUSE_CHUNK_SIZE) {
+			List<BondItem> chunk = bondItems.subList(i, Math.min(i + IN_CLAUSE_CHUNK_SIZE, bondItems.size()));
+			for (BondItemBillReceivable bondItemBillReceivable : bondItemBillReceivableRepository.findAllByBondItemIn(chunk)) {
+				bondItemBillReceivablesByBondItem.computeIfAbsent(bondItemBillReceivable.getBondItem().getId(), k -> new ArrayList<>()).add(bondItemBillReceivable);
+			}
+		}
+		return bondItemBillReceivablesByBondItem;
+	}
+
+	// Cleared when every bill of the bond item is PAID (a bond item without bills is cleared)
+	private boolean isCleared(List<BondItemBillReceivable> bondItemBillReceivables) {
+		boolean cleared = true;
+		if (!bondItemBillReceivables.isEmpty() && cleared == true) {
+			for (BondItemBillReceivable bondItemBillReceivable : bondItemBillReceivables) {
+				if (!bondItemBillReceivable.getBillReceivable().getPayStatus().equals(PayStatus.PAID)) {
+					cleared = false;
+					break;
+				}
+			}
+		}
+		return cleared;
+	}
+
 	@Override
 	public List<BondItemResponseDTO> getAllBondItems(HttpServletRequest request) {
 		List<BondItem> bondItems = bondItemRepository.findAll();
-		List<BondItemResponseDTO> bondItemResponses = new ArrayList<>();
 
+		// The mapper lists the bills of checked out items; load them for all such items at once
+		List<BondItem> checkedOutBondItems = new ArrayList<>();
 		for (BondItem bondItem : bondItems) {
-			bondItemResponses.add(bondItemResponseDTOMapper(bondItem));
+			if ("CHECKED-OUT".equals(bondItem.getStatus())) checkedOutBondItems.add(bondItem);
+		}
+		Map<Long, List<BondItemBillReceivable>> bondItemBillReceivablesByBondItem = getBondItemBillReceivablesByBondItem(checkedOutBondItems);
+
+		List<BondItemResponseDTO> bondItemResponses = new ArrayList<>();
+		for (BondItem bondItem : bondItems) {
+			bondItemResponses.add(bondItemResponseDTOMapper(bondItem, bondItemBillReceivablesByBondItem));
 		}
 		return bondItemResponses;
 	}
@@ -140,18 +183,18 @@ public class BondItemServiceController implements BondItemService {
 		List<String> statuses = new ArrayList<>();
 		statuses.add("CHECKED-IN");
 
-		List<BondItem> bondItems = bondItemRepository.findAllByStatusIn(statuses);
-		List<BondItemResponseDTO> bondItemResponses = new ArrayList<>();
-
-		for (BondItem bondItem : bondItems) {
-
-			List<BondItemBillReceivable> sbrs = bondItemBillReceivableRepository.findByBondItem(bondItem);
-			for (BondItemBillReceivable sbr : sbrs) {
-				if (sbr.getDiscountStatus() != null && sbr.getDiscountStatus().equals("Requested")) {
-					bondItemResponses.add(bondItemResponseDTOMapper(bondItem));
-					break;
-				}
+		// Load only the bills with a requested discount, instead of every bill of every checked-in bond item
+		List<BondItemBillReceivable> bondItemBillReceivables = bondItemBillReceivableRepository.findAllByDiscountStatusAndBondItem_StatusIn("Requested", statuses);
+		Map<Long, BondItem> bondItems = new LinkedHashMap<>();
+		for (BondItemBillReceivable sbr : bondItemBillReceivables) {
+			if (sbr.getDiscountStatus() != null && sbr.getDiscountStatus().equals("Requested")) {
+				bondItems.putIfAbsent(sbr.getBondItem().getId(), sbr.getBondItem());
 			}
+		}
+
+		List<BondItemResponseDTO> bondItemResponses = new ArrayList<>();
+		for (BondItem bondItem : bondItems.values()) {
+			bondItemResponses.add(bondItemResponseDTOMapper(bondItem));
 		}
 		return bondItemResponses;
 	}
@@ -169,11 +212,12 @@ public class BondItemServiceController implements BondItemService {
 		LocalDateTime yesterday = LocalDateTime.now().minusHours(24);
 		List<BondItem> bondItems = bondItemRepository.findAllByBondZoneAndStatusInAndCheckedOutDateTimeAfter(bondZone,
 				statuses, yesterday);
+		Map<Long, List<BondItemBillReceivable>> bondItemBillReceivablesByBondItem = getBondItemBillReceivablesByBondItem(bondItems);
 
 		List<BondItemResponseDTO> bondItemResponses = new ArrayList<>();
 
 		for (BondItem bondItem : bondItems) {
-			bondItemResponses.add(bondItemResponseDTOMapper(bondItem));
+			bondItemResponses.add(bondItemResponseDTOMapper(bondItem, bondItemBillReceivablesByBondItem));
 		}
 		return bondItemResponses;
 	}
@@ -185,26 +229,14 @@ public class BondItemServiceController implements BondItemService {
 		statuses.add("CHECKED-IN");
 
 		List<BondItem> bondItems = bondItemRepository.findAllByStatusIn(statuses);
+		Map<Long, List<BondItemBillReceivable>> bondItemBillReceivablesByBondItem = getBondItemBillReceivablesByBondItem(bondItems);
 		List<BondItemResponseDTO> bondItemResponses = new ArrayList<>();
 
 		for (BondItem bondItem : bondItems) {
-
-			boolean cleared = true;
-
-			List<BondItemBillReceivable> bondItemBillReceivables = bondItemBillReceivableRepository
-					.findAllByBondItem(bondItem);
-			if (!bondItemBillReceivables.isEmpty() && cleared == true) {
-				for (BondItemBillReceivable bondItemBillReceivable : bondItemBillReceivables) {
-					if (!bondItemBillReceivable.getBillReceivable().getPayStatus().equals(PayStatus.PAID)) {
-						cleared = false;
-						break;
-					}
-				}
-			}
+			boolean cleared = isCleared(bondItemBillReceivablesByBondItem.getOrDefault(bondItem.getId(), Collections.emptyList()));
 
 			if (cleared)
-				bondItemResponses.add(bondItemResponseDTOMapper(bondItem));
-
+				bondItemResponses.add(bondItemResponseDTOMapper(bondItem, bondItemBillReceivablesByBondItem));
 		}
 		return bondItemResponses;
 	}
@@ -225,28 +257,93 @@ public class BondItemServiceController implements BondItemService {
 		// List<BondItem> bondItems =
 		// bondItemRepository.findAllByStatusInAndCheckedOutBetween(statuses,
 		// LocalDateTime.now().);
+		Map<Long, List<BondItemBillReceivable>> bondItemBillReceivablesByBondItem = getBondItemBillReceivablesByBondItem(bondItems);
 		List<BondItemResponseDTO> bondItemResponses = new ArrayList<>();
 
 		for (BondItem bondItem : bondItems) {
-
-			boolean cleared = true;
-
-			List<BondItemBillReceivable> bondItemBillReceivables = bondItemBillReceivableRepository
-					.findAllByBondItem(bondItem);
-			if (!bondItemBillReceivables.isEmpty() && cleared == true) {
-				for (BondItemBillReceivable bondItemBillReceivable : bondItemBillReceivables) {
-					if (!bondItemBillReceivable.getBillReceivable().getPayStatus().equals(PayStatus.PAID)) {
-						cleared = false;
-						break;
-					}
-				}
-			}
+			boolean cleared = isCleared(bondItemBillReceivablesByBondItem.getOrDefault(bondItem.getId(), Collections.emptyList()));
 
 			if (cleared)
-				bondItemResponses.add(bondItemResponseDTOMapper(bondItem));
-
+				bondItemResponses.add(bondItemResponseDTOMapper(bondItem, bondItemBillReceivablesByBondItem));
 		}
 		return bondItemResponses;
+	}
+
+	@Override
+	public PageResponseDTO<BondItemResponseDTO> getCheckedInBondItemPage(Long bondZoneId, int page, int size, String search, HttpServletRequest request) {
+
+		BondZone bondZone = bondZoneRepository.findById(bondZoneId)
+				.orElseThrow(() -> new NotFoundException("BondZone not found"));
+
+		List<String> statuses = new ArrayList<>();
+		statuses.add("CHECKED-IN");
+
+		// One page, newest first (the screen showed the full list reversed), searched on the shown columns
+		Page<BondItem> bondItems = bondItemRepository.getPageByBondZoneAndStatusIn(bondZone, statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		List<BondItemResponseDTO> bondItemResponses = new ArrayList<>();
+
+		for (BondItem bondItem : bondItems) {
+			bondItemResponses.add(bondItemResponseDTOMapper(bondItem));
+		}
+		return new PageResponseDTO<>(bondItemResponses, bondItems.getTotalElements());
+	}
+
+	@Override
+	public PageResponseDTO<BondItemResponseDTO> getWithDiscountsBondItemPage(int page, int size, String search, HttpServletRequest request) {
+
+		List<String> statuses = new ArrayList<>();
+		statuses.add("CHECKED-IN");
+
+		// Checked-in bond items with a requested discount; one page, newest first, searched on the shown columns
+		Page<BondItem> bondItems = bondItemRepository.getPageByStatusInAndDiscountStatus(statuses, "Requested", PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		List<BondItemResponseDTO> bondItemResponses = new ArrayList<>();
+
+		for (BondItem bondItem : bondItems) {
+			bondItemResponses.add(bondItemResponseDTOMapper(bondItem));
+		}
+		return new PageResponseDTO<>(bondItemResponses, bondItems.getTotalElements());
+	}
+
+	@Override
+	public PageResponseDTO<BondItemResponseDTO> getPendingOrCheckedInBondItemPageByBondZone(Long bondZoneId, int page, int size, String search, HttpServletRequest request) {
+
+		List<String> statuses = new ArrayList<>();
+		statuses.add("PENDING");
+		statuses.add("CHECKED-IN");
+
+		BondZone bondZone = bondZoneRepository.findById(bondZoneId)
+				.orElseThrow(() -> new NotFoundException("BondZone not found"));
+
+		// One page, newest first (the screen showed the full list reversed), searched on the shown columns
+		Page<BondItem> bondItems = bondItemRepository.getPageByBondZoneAndStatusIn(bondZone, statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		List<BondItemResponseDTO> bondItemResponses = new ArrayList<>();
+
+		for (BondItem bondItem : bondItems) {
+			bondItemResponses.add(bondItemResponseDTOMapper(bondItem));
+		}
+		return new PageResponseDTO<>(bondItemResponses, bondItems.getTotalElements());
+	}
+
+	@Override
+	public PageResponseDTO<BondItemResponseDTO> getRecentCheckedOutBondItemPageByBondZone(Long bondZoneId, int page, int size, String search, HttpServletRequest request) {
+
+		List<String> statuses = new ArrayList<>();
+		statuses.add("CHECKED-OUT");
+
+		BondZone bondZone = bondZoneRepository.findById(bondZoneId)
+				.orElseThrow(() -> new NotFoundException("BondZone not found"));
+
+		// Same 24 hour window as the full list; one page, newest first, searched on the shown columns
+		LocalDateTime yesterday = LocalDateTime.now().minusHours(24);
+		Page<BondItem> bondItems = bondItemRepository.getPageByBondZoneAndStatusInAndCheckedOutDateTimeAfter(bondZone, statuses, yesterday, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		Map<Long, List<BondItemBillReceivable>> bondItemBillReceivablesByBondItem = getBondItemBillReceivablesByBondItem(bondItems.getContent());
+
+		List<BondItemResponseDTO> bondItemResponses = new ArrayList<>();
+
+		for (BondItem bondItem : bondItems) {
+			bondItemResponses.add(bondItemResponseDTOMapper(bondItem, bondItemBillReceivablesByBondItem));
+		}
+		return new PageResponseDTO<>(bondItemResponses, bondItems.getTotalElements());
 	}
 
 	@Override
@@ -587,6 +684,12 @@ public class BondItemServiceController implements BondItemService {
 	}
 
 	private BondItemResponseDTO bondItemResponseDTOMapper(BondItem bondItem) {
+		return bondItemResponseDTOMapper(bondItem, null);
+	}
+
+	// Takes the bills from the preloaded map when given, otherwise queries them for this bond item
+	private BondItemResponseDTO bondItemResponseDTOMapper(BondItem bondItem,
+			Map<Long, List<BondItemBillReceivable>> bondItemBillReceivablesByBondItem) {
 		BondItemResponseDTO bondItemResponse = new BondItemResponseDTO();
 
 		bondItemResponse.setId(String.valueOf(bondItem.getId()));
@@ -673,7 +776,9 @@ public class BondItemServiceController implements BondItemService {
 		if (bondItem.getStatus().equals("CHECKED-OUT")) {
 			List<ServiceBillItem> items = new ArrayList<>();
 
-			List<BondItemBillReceivable> pbs = bondItemBillReceivableRepository.findAllByBondItem(bondItem);
+			List<BondItemBillReceivable> pbs = bondItemBillReceivablesByBondItem != null
+					? bondItemBillReceivablesByBondItem.getOrDefault(bondItem.getId(), Collections.emptyList())
+					: bondItemBillReceivableRepository.findAllByBondItemIn(Collections.singletonList(bondItem));
 			int sn = 1;
 			for (BondItemBillReceivable pbr : pbs) {
 				ServiceBillItem sbi = new ServiceBillItem();
@@ -730,7 +835,7 @@ public class BondItemServiceController implements BondItemService {
 //		Optional<BondZone> bondZone_ = bondZoneRepository.findByNameAndBranch(bondItemRequest.getBondZoneName(), branch_.get());
 //		if(bondZone_.isEmpty())throw new NotFoundException("Bond Zone not found");
 		
-		List<BondItemBillReceivable> bondItemBillReceivables = bondItemBillReceivableRepository.findAllByBondItem(bondItem_.get());
+		List<BondItemBillReceivable> bondItemBillReceivables = bondItemBillReceivableRepository.findAllByBondItemIn(Collections.singletonList(bondItem_.get()));
 		
 		if(!bondItemBillReceivables.isEmpty()) {
 			throw new InvalidOperationException("Cannot proceed with modification as there are already existing bills.");
@@ -905,7 +1010,7 @@ public class BondItemServiceController implements BondItemService {
 		// Sort by endedAt ascending so the last element is the furthest coverage.
 		// Nulls first, so a malformed (null endedAt) row surfaces at index 0.
 		bondItemBillReceivables.sort(
-		    Comparator.comparing(BondItemBillReceivable::getEndedAt,
+		    Comparator.comparing(BondItemBillReceivable::getId,
 		                         Comparator.nullsFirst(Comparator.naturalOrder())));
 
 		for (BondItemBillReceivable item : bondItemBillReceivables) {

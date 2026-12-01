@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.orbix.api.api.commons.PayCode;
+import com.orbix.api.modules.audit.Audited;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,6 +29,7 @@ public class BillReceivableResource {
 	private final BillReceivableService billReceivableService;
 	
 	@PostMapping("/bill_receivables/confirm_bills_payment")
+	@Audited(category = "FINANCE", action = "PAYMENT_CONFIRMED", entityType = "BillReceivable", entityId = "", entityRef = "payRefNo", summary = "Confirmed payment of {totalAmount} for {billReceivableRequests.size} bill(s) ({payCode}, ref {payRefNo})", details = {"totalAmount", "payCode", "payRefNo", "billIds=billReceivableRequests.id", "billNos=billReceivableRequests.no"})
 	//@PreAuthorize("hasAnyAuthority('BILL-A')")
 	public ResponseEntity<List<BillReceivableResponseDTO>> confirmBillPayment(
 			@RequestBody List<BillReceivableRequestDTO> billReceivableRequests,
@@ -40,6 +42,7 @@ public class BillReceivableResource {
 	
 	
 	@GetMapping("/bill_receivables/get_all_by_parking")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BillReceivableResponseDTO>>getAllByParking(
 			@RequestParam(name = "parking_id") Long parkingId,
 			HttpServletRequest request){
@@ -47,6 +50,7 @@ public class BillReceivableResource {
 	}
 	
 	@GetMapping("/bill_receivables/get_all_by_maintenance")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BillReceivableResponseDTO>>getAllByMaintenance(
 			@RequestParam(name = "maintenance_id") Long maintenanceId,
 			HttpServletRequest request){
@@ -54,6 +58,7 @@ public class BillReceivableResource {
 	}
 	
 	@GetMapping("/bill_receivables/get_all_by_storage")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BillReceivableResponseDTO>>getAllByStorage(
 			@RequestParam(name = "storage_id") Long storageId,
 			HttpServletRequest request){
@@ -61,6 +66,7 @@ public class BillReceivableResource {
 	}
 	
 	@GetMapping("/bill_receivables/get_all_by_bond_item")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BillReceivableResponseDTO>>getAllByBondItem(
 			@RequestParam(name = "bond_item_id") Long bondItemId,
 			HttpServletRequest request){
@@ -68,6 +74,7 @@ public class BillReceivableResource {
 	}
 	
 	@GetMapping("/bill_receivables/get_all_by_weigh")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BillReceivableResponseDTO>>getAllByWeigh(
 			@RequestParam(name = "weigh_id") Long weighId,
 			HttpServletRequest request){
@@ -75,6 +82,7 @@ public class BillReceivableResource {
 	}
 	
 	@GetMapping("/bill_receivables/get_all_by_machine")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BillReceivableResponseDTO>>getAllByMachine(
 			@RequestParam(name = "machine_id") Long machineId,
 			HttpServletRequest request){

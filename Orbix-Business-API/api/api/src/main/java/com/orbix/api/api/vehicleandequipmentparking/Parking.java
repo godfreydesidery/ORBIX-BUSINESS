@@ -8,6 +8,7 @@ import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.Index;
 import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.Table;
@@ -31,7 +32,14 @@ import lombok.ToString;
 @Data 
 @NoArgsConstructor 
 @AllArgsConstructor
-@Table(name = "parkings")
+@Table(name = "parkings", indexes = {
+		@Index(name = "ix_parkings_status_checked_out", columnList = "status, checkedOutDateTime"),
+		@Index(name = "ix_parkings_checked_in_status", columnList = "checkedInDateTime, status"),
+		@Index(name = "ix_parkings_chasis_no_status", columnList = "chasisNo, status"),
+		@Index(name = "ix_parkings_created_status", columnList = "createdDateTime, status"),
+		@Index(name = "ix_parkings_created_by_created", columnList = "created_by_user_id, createdDateTime"),
+		@Index(name = "ix_parkings_checked_in_by_checked_in", columnList = "checked_in_by_user_id, checkedInDateTime")
+})
 public class Parking {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -80,6 +88,11 @@ public class Parking {
 	private boolean tireIndicator = true;
 	private boolean hasKeys = true;
 	private boolean deviceStatus = true;
+	/** How many tracking devices are attached when deviceStatus says attached; empty for older records */
+	private Integer deviceCount;
+	/** The attached tracking devices' reference numbers, as entered (several separated by commas); empty for older records */
+	@Column(length = 255)
+	private String deviceReference;
 	private Byte[] image;
 	private String cardNo;
 	
@@ -88,16 +101,66 @@ public class Parking {
 	private String vehicleEquipmentCategory;
 	private String vehicleEquipmentName;
 	private String vehicleEquipmentColor;
-	
+
+	/**Inspection (all optional in the database; required ones are checked when the inspection is submitted)*/
+	@Column(length = 1000)
+	private String interiorDetails;
+	@Column(length = 1000)
+	private String bodyCondition;
+
+	/**Driver who brought the vehicle in, recorded at registration*/
+	private String driverName;
+	private String driverPhoneNo;
+	private String driverIdType;
+	private String driverIdNo;
+
 	private LocalDateTime startBillingAt = LocalDateTime.now();
 	
 	@NotBlank
 	private String status = "PENDING";
-	
+
+	/**
+	 * The owner's names are entered by the registrar, but the owner name columns are required (NOT NULL) and the
+	 * record is created at inspection. Until registration the owner is therefore "PENDING REGISTRATION".
+	 */
+	public static final String OWNER_PENDING_FIRST_NAME = "PENDING";
+	public static final String OWNER_PENDING_LAST_NAME = "REGISTRATION";
+
+	/** The given name, or the placeholder when it is empty */
+	public static String ownerFirstNameOrPending(String name) {
+		return name == null || name.trim().isEmpty() ? OWNER_PENDING_FIRST_NAME : name.trim();
+	}
+
+	public static String ownerLastNameOrPending(String name) {
+		return name == null || name.trim().isEmpty() ? OWNER_PENDING_LAST_NAME : name.trim();
+	}
+
+	/** Whether the owner is still the placeholder, waiting for the registrar */
+	public static boolean isOwnerPending(String firstName, String lastName) {
+		return OWNER_PENDING_FIRST_NAME.equals(firstName) && OWNER_PENDING_LAST_NAME.equals(lastName);
+	}
+
+	public static final String INSIDE = "INSIDE";
+	public static final String OUTSIDE = "OUTSIDE";
+
+	/**
+	 * Where a checked-in vehicle physically is: INSIDE the yard, or OUTSIDE on a temporary trip (see ParkingTrip).
+	 * Declared with a database default so the column is added filled in for existing parkings.
+	 */
+	@Column(columnDefinition = "VARCHAR(10) NOT NULL DEFAULT 'INSIDE'")
+	private String custody = INSIDE;
+
+	public boolean isOutside() {
+		return OUTSIDE.equals(custody);
+	}
+
 	/**Billing*/
 	private String billingType;
 	private double billingAmount;
 	
+	/** The slot within the parking zone, numbered 1 to the zone's no of slots; empty for zones without a limit and older records */
+	private Integer parkingSlotNo;
+
 	@ManyToOne(targetEntity = ParkingZone.class, fetch = FetchType.EAGER,  optional = true)
     @JoinColumn(name = "parking_zone_id", nullable = true , updatable = true)
     @OnDelete(action = OnDeleteAction.NO_ACTION)

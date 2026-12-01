@@ -53,6 +53,12 @@ public class ParkingResponseDTO {
 	String tireIndicator;
 	String hasKeys;
 	String deviceStatus;
+	/** How many tracking devices are attached; empty when none or not recorded */
+	String deviceCount;
+	/** The attached tracking devices' reference numbers; empty when none or not recorded */
+	String deviceReference;
+	/** The day the vehicle was inspected (yyyy-MM-dd): billing cannot start before it */
+	String inspectedOn;
 	String keyStatus;
 	Byte[] image;
 	
@@ -63,9 +69,15 @@ public class ParkingResponseDTO {
 	String vehicleEquipmentCategory;
 
 	String status;
+	/** INSIDE the yard, or OUTSIDE on a temporary trip */
+	String custody;
 
     String parkingZoneId;
     String parkingZoneName;
+    /** The slot within the zone; empty when the zone has no slots or none was recorded */
+    String parkingSlotNo;
+    /** The registered vehicle, so its inspection can be opened again */
+    String vehicleEquipmentId;
     
     String vehicleEquipmentName;
 	String vehicleEquipmentColor;
@@ -93,4 +105,12 @@ public class ParkingResponseDTO {
     String paidAmount;
     
     List<ServiceBillItem> serviceBillItems;
+
+    /**Inspection and driver; the signatures come from /parkings/get_inspection*/
+    String interiorDetails;
+    String bodyCondition;
+    String driverName;
+    String driverPhoneNo;
+    String driverIdType;
+    String driverIdNo;
 }

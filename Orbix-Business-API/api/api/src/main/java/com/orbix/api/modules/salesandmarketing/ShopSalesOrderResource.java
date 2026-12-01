@@ -21,6 +21,8 @@ import com.orbix.api.modules.inventoryandprocurement.ProductResponseDTO;
 import com.orbix.api.modules.inventoryandprocurement.UomRequestDTO;
 import com.orbix.api.modules.inventoryandprocurement.UomResponseDTO;
 import com.orbix.api.modules.inventoryandprocurement.UomService;
+import com.orbix.api.api.commons.PageResponseDTO;
+import com.orbix.api.modules.audit.Audited;
 
 import lombok.RequiredArgsConstructor;
 
@@ -39,6 +41,17 @@ public class ShopSalesOrderResource {
 			@RequestParam(name = "shop_id") Long shopId,
 			HttpServletRequest request){
 		return ResponseEntity.ok().body(shopSalesOrderService.getAllPendingShopSalesOrders(shopId, request));
+	}
+
+	@GetMapping("/shop_sales_orders/get_all_pending_by_shop_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<ShopSalesOrderResponseDTO>>getAllPendingByShopPage(
+			@RequestParam(name = "shop_id") Long shopId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(shopSalesOrderService.getPendingShopSalesOrderPage(shopId, page, size, search, request));
 	}
 	
 	@GetMapping("/shop_sales_orders/get")
@@ -76,6 +89,7 @@ public class ShopSalesOrderResource {
 	}
 	
 	@PostMapping("/shop_sales_orders/confirm")
+	@Audited(category = "SALES", action = "SALES_ORDER_CONFIRMED", entityType = "ShopSalesOrder", entityId = "shopOrderId", summary = "Confirmed shop sales order {ref} ({payCode}, ref {payRefNo})", details = {"payCode", "payRefNo"}, changeOf = ShopSalesOrder.class, changeId = "shopOrderId")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public boolean confirm(
 			@RequestParam(name = "shop_sales_order_id") Long shopOrderId,
@@ -86,6 +100,7 @@ public class ShopSalesOrderResource {
 	}
 	
 	@PostMapping("/shop_sales_orders/cancel")
+	@Audited(category = "SALES", action = "SALES_ORDER_CANCELLED", entityType = "ShopSalesOrder", entityId = "shopOrderId", summary = "Cancelled shop sales order {ref}", changeOf = ShopSalesOrder.class, changeId = "shopOrderId")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public boolean cancel(
 			@RequestParam(name = "shop_sales_order_id") Long shopOrderId,

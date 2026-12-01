@@ -22,6 +22,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import com.orbix.api.api.vehicleandequipmentparking.MonthlyParkingStatusResponseDTO;
 import com.orbix.api.api.vehicleandequipmentparking.ParkingRequestDTO;
 import com.orbix.api.api.vehicleandequipmentparking.ParkingResponseDTO;
+import com.orbix.api.api.commons.PageResponseDTO;
+import com.orbix.api.modules.audit.Audited;
 
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -40,21 +42,25 @@ public class BondItemResource {
 	private final BondItemRepository bondItemRepository;
 	
 	@GetMapping("/bond_items")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BondItemResponseDTO>>getAll(HttpServletRequest request){
 		return ResponseEntity.ok().body(bondItemService.getAllBondItems(request));
 	}
 	
 	@GetMapping("/bond_items/get_all_pending_or_checked_in")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BondItemResponseDTO>>getAllPendingAndCheckedIn(HttpServletRequest request){
 		return ResponseEntity.ok().body(bondItemService.getAllPendingOrCheckedInBondItems(request));
 	}
 	
 	@GetMapping("/bond_items/get_all_with_discounts")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BondItemResponseDTO>>getAllWithDiscounts(HttpServletRequest request){
 		return ResponseEntity.ok().body(bondItemService.getAllWithDiscounts(request));
 	}
 	
 	@GetMapping("/bond_items/get_all_pending_or_checked_in_by_bond_zone")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BondItemResponseDTO>>getAllPendingAndCheckedInByBondZone(
 			@RequestParam(name = "bond_zone_id") Long bondZoneId,
 			HttpServletRequest request){
@@ -62,6 +68,7 @@ public class BondItemResource {
 	}
 	
 	@GetMapping("/bond_items/get_all_checked_in_by_bond_zone")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BondItemResponseDTO>>getAllCheckedInByBondZone(
 			@RequestParam(name = "bond_zone_id") Long bondZoneId,
 			HttpServletRequest request){
@@ -69,6 +76,7 @@ public class BondItemResource {
 	}
 	
 	@GetMapping("/bond_items/get_all_recent_checked_out_by_bond_zone")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BondItemResponseDTO>>getAllRecentCheckedOutByBondZone(
 			@RequestParam(name = "bond_zone_id") Long bondZoneId,
 			HttpServletRequest request){
@@ -76,18 +84,64 @@ public class BondItemResource {
 	}
 	
 	@GetMapping("/bond_items/get_all_checked_in")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BondItemResponseDTO>>getAllCheckedIn(
 			@RequestParam(name = "bond_zone_id") Long bondZoneId,
 			HttpServletRequest request){
 		return ResponseEntity.ok().body(bondItemService.getAllCheckedInBondItems(bondZoneId, request));
 	}
+
+	@GetMapping("/bond_items/get_all_checked_in_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<BondItemResponseDTO>>getCheckedInPage(
+			@RequestParam(name = "bond_zone_id") Long bondZoneId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(bondItemService.getCheckedInBondItemPage(bondZoneId, page, size, search, request));
+	}
+
+	@GetMapping("/bond_items/get_all_with_discounts_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<BondItemResponseDTO>>getWithDiscountsPage(
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(bondItemService.getWithDiscountsBondItemPage(page, size, search, request));
+	}
+
+	@GetMapping("/bond_items/get_all_pending_or_checked_in_by_bond_zone_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<BondItemResponseDTO>>getPendingAndCheckedInByBondZonePage(
+			@RequestParam(name = "bond_zone_id") Long bondZoneId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(bondItemService.getPendingOrCheckedInBondItemPageByBondZone(bondZoneId, page, size, search, request));
+	}
+
+	@GetMapping("/bond_items/get_all_recent_checked_out_by_bond_zone_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<BondItemResponseDTO>>getRecentCheckedOutByBondZonePage(
+			@RequestParam(name = "bond_zone_id") Long bondZoneId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(bondItemService.getRecentCheckedOutBondItemPageByBondZone(bondZoneId, page, size, search, request));
+	}
 	
 	@GetMapping("/bond_items/get_all_cleared")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BondItemResponseDTO>>getAllCleared(HttpServletRequest request){
 		return ResponseEntity.ok().body(bondItemService.getAllCleared(request));
 	}
 	
 	@GetMapping("/bond_items/get_today_checked_out")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BondItemResponseDTO>>getTodayCheckedOut(HttpServletRequest request){
 		return ResponseEntity.ok().body(bondItemService.getTodayCheckedOut(request));
 	}
@@ -101,6 +155,7 @@ public class BondItemResource {
 	}
 	
 	@GetMapping("/bond_items/get_bond_item_bill_receivables")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BondItemBillReceivableResponseDTO>>getBondItemBillReceivables(
 			@RequestParam(name = "bond_item_id") Long id,
 			HttpServletRequest request){		
@@ -126,6 +181,7 @@ public class BondItemResource {
 	}
 	
 	@PostMapping("/bond_items/check_in")
+	@Audited(category = "OPERATIONS", action = "CHECKED_IN", entityType = "BondItem", entityRef = "result.no", summary = "Checked in bond item {result.no} ({result.bondItemName})", details = {"result.bondItemName"})
 	public ResponseEntity<BondItemResponseDTO>checkIn(
 			@RequestBody BondItemRequestDTO bondItemRequest,
 			HttpServletRequest request){		
@@ -133,6 +189,7 @@ public class BondItemResource {
 	}
 	
 	@PostMapping("/bond_items/check_out")
+	@Audited(category = "OPERATIONS", action = "CHECKED_OUT", entityType = "BondItem", entityRef = "result.no", summary = "Checked out bond item {result.no} ({result.bondItemName})", details = {"result.bondItemName"})
 	public ResponseEntity<BondItemResponseDTO>checkOut(
 			@RequestBody BondItemRequestDTO bondItemRequest,
 			HttpServletRequest request){		
@@ -140,6 +197,7 @@ public class BondItemResource {
 	}
 	
 	@PostMapping("/bond_items/archive")
+	@Audited(category = "OPERATIONS", action = "BOND_ITEM_ARCHIVED", entityType = "BondItem", entityRef = "result.no", summary = "Archived bond item {ref}", changeOf = BondItem.class, changeId = "bondItemRequest.id")
 	public ResponseEntity<BondItemResponseDTO>archive(
 			@RequestBody BondItemRequestDTO bondItemRequest,
 			HttpServletRequest request){		
@@ -157,8 +215,9 @@ public class BondItemResource {
 		Optional<BondItem> p = bondItemRepository.findById(id);
 		
 		try {
-			List<BondItemBillReceivable> rcs = bondItemBillReceivableRepository.findAllByBondItem(p.get());
-			model.setStringData((rcs.get(rcs.size() - 1).getEndedAt().minusDays(1)).toString());
+			// Only the last bill is needed
+			BondItemBillReceivable lastBondItemBillReceivable = bondItemBillReceivableRepository.findFirstByBondItemOrderByIdDesc(p.get()).get();
+			model.setStringData((lastBondItemBillReceivable.getEndedAt().minusDays(1)).toString());
 		}catch(Exception e) {
 			model.setStringData("");
 		}
@@ -167,6 +226,7 @@ public class BondItemResource {
 	}
 	
 	@PostMapping("/bond_items/create_bond_item_bill_receivable")
+	@Audited(category = "FINANCE", action = "BILL_CREATED", entityType = "BondItemBillReceivable", entityRef = "result.bondItemId", summary = "Created bond item bill {result.id} for bond item {result.bondItemId}: {result.qty} x {result.price}, discount {result.discount}", details = {"result.bondItemId", "result.qty", "result.price", "result.discount", "result.amount", "result.startedAt", "result.endedAt"})
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<BondItemBillReceivableResponseDTO>createBondItemBillReceivable(
 			@RequestBody BondItemBillReceivableRequestDTO bondItemBillReceivableRequest,
@@ -184,6 +244,7 @@ public class BondItemResource {
 	}
 	
 	@PostMapping("/bond_items/create_bond_item_custom_bill_receivable")
+	@Audited(category = "FINANCE", action = "BILL_CREATED", entityType = "BondItemBillReceivable", entityRef = "result.bondItemId", summary = "Created custom bond item bill {result.id} for bond item {result.bondItemId}: {result.qty} x {result.price}, discount {result.discount}", details = {"result.bondItemId", "result.qty", "result.price", "result.discount", "result.amount", "result.startedAt", "result.endedAt"})
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<BondItemBillReceivableResponseDTO>createBondItemCustomBillReceivable(
 			@RequestBody BondItemBillReceivableRequestDTO bondItemBillReceivableRequest,
@@ -212,6 +273,7 @@ public class BondItemResource {
 	}
 	
 	@GetMapping("/bond_items/get_bond_item_summary")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<MonthlyBondItemStatusResponseDTO>>getBondItemSummary(
 			@RequestParam(name = "year") int year,
 			HttpServletRequest request){
@@ -219,6 +281,7 @@ public class BondItemResource {
 	}
 	
 	@PostMapping("/bond_items/modify")
+	@Audited(category = "OPERATIONS", action = "RECORD_MODIFIED", entityType = "BondItem", entityRef = "result.no", summary = "Modified bond item {ref}", changeOf = BondItem.class, changeId = "bondItemRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<BondItemResponseDTO>modify(
 			@RequestBody BondItemRequestDTO bondItemRequest,

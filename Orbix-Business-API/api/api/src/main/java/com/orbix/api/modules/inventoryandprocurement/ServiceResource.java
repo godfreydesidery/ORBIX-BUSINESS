@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.orbix.api.api.commons.ApiCustomResponse;
+import com.orbix.api.api.commons.PageResponseDTO;
+import com.orbix.api.modules.audit.Audited;
 
 import lombok.RequiredArgsConstructor;
 
@@ -33,6 +35,16 @@ public class ServiceResource {
 	public ResponseEntity<List<ServiceResponseDTO>>getAll(HttpServletRequest request){
 		return ResponseEntity.ok().body(serviceService.getAllServicels(request));
 	}
+	
+	@GetMapping("/services/get_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<ServiceResponseDTO>>getPage(
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(serviceService.getServicePage(page, size, search, request));
+	}
 	@GetMapping("/services/get")
 	public ResponseEntity<ServiceResponseDTO>get(
 			@RequestParam(name = "id")Long id,
@@ -48,6 +60,7 @@ public class ServiceResource {
 	}
 	
 	@PostMapping("/services/create")
+	@Audited(category = "INVENTORY", action = "RECORD_CREATED", entityType = "Servicel", summary = "Created service {ref}")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ServiceResponseDTO>create(
 			@RequestBody ServiceRequestDTO serviceRequest,
@@ -57,6 +70,7 @@ public class ServiceResource {
 	}
 	
 	@PostMapping("/services/update")
+	@Audited(category = "INVENTORY", action = "RECORD_UPDATED", entityType = "Servicel", summary = "Updated service {ref}", changeOf = Servicel.class, changeId = "serviceRequest.id", changedFieldPattern = "(?i).*price.*", changedAction = "PRICE_CHANGED")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ServiceResponseDTO>update(
 			@RequestBody ServiceRequestDTO serviceRequest,
@@ -66,6 +80,7 @@ public class ServiceResource {
 	}
 	
 	@PostMapping("/services/activate")
+	@Audited(category = "INVENTORY", action = "RECORD_ACTIVATED", entityType = "Servicel", entityId = "serviceRequest.id", summary = "Activated service {ref}", changeOf = Servicel.class, changeId = "serviceRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>activate(
 			@RequestBody ServiceRequestDTO serviceRequest,
@@ -75,6 +90,7 @@ public class ServiceResource {
 	}
 	
 	@PostMapping("/services/deactivate")
+	@Audited(category = "INVENTORY", action = "RECORD_DEACTIVATED", entityType = "Servicel", entityId = "serviceRequest.id", summary = "Deactivated service {ref}", changeOf = Servicel.class, changeId = "serviceRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>deactivate(
 			@RequestBody ServiceRequestDTO serviceRequest,

@@ -1,0 +1,8 @@
+{
+  "id": "sighman",
+  "appName": "Sighman Haulage",
+  "company": "Sighman Safari Haulage",
+  "mark": "S",
+  "color": "#13421C",
+  "server": "http://13.51.26.114:8080"
+}

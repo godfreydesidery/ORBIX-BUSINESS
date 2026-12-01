@@ -52,6 +52,18 @@ export const routes: Routes = [
         data : { breadcrumb : 'Identity and Acces/Role Access'},
         canActivate : [AuthGuard]
       },
+      {
+        path : 'identity-and-access/audit-log',
+        loadComponent : () => import('./identity-and-access/audit-log/audit-log.component').then(c => c.AuditLogComponent),
+        data : { breadcrumb : 'Identity and Acces/Audit Log'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'identity-and-access/login-history',
+        loadComponent : () => import('./identity-and-access/audit-log/audit-log.component').then(c => c.AuditLogComponent),
+        data : { breadcrumb : 'Identity and Acces/Login History', loginHistory : true},
+        canActivate : [AuthGuard]
+      },
 
 
 // Refactor later
@@ -363,6 +375,18 @@ export const routes: Routes = [
         path : 'parking-management/reports/vehicle-removed-report',
         loadComponent: () => import('./parking-management/reports/vehicle-equipment-removed-report/vehicle-equipment-removed-report.component').then(c => c.VehicleEquipmentRemovedReportComponent),
         data : { breadcrumb : 'Parking Management/Reports/Vehicle Archived Report'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'parking-management/outside-yard',
+        loadComponent: () => import('./parking-management/outside-yard/outside-yard.component').then(c => c.OutsideYardComponent),
+        data : { breadcrumb : 'Parking Management/Outside Yard'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'parking-management/reports/vehicle-trip-report',
+        loadComponent: () => import('./parking-management/reports/vehicle-trip-report/vehicle-trip-report.component').then(c => c.VehicleTripReportComponent),
+        data : { breadcrumb : 'Parking Management/Reports/Vehicle Trips Report'},
         canActivate : [AuthGuard]
       },
 

@@ -5,12 +5,14 @@ import { FormsModule } from '@angular/forms';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { AuthService } from 'src/app/auth.service';
-import { SearchFilterPipe } from 'src/app/custom-pipes/search-filter';
 
 import { ICompany } from 'src/app/domain/company';
 import { IDineable } from 'src/app/domain/dineable';
+import { IPage } from 'src/app/domain/page';
+import { pageParams } from 'src/app/common/utils/page-params';
 import { Byte } from 'src/custom-packages/util';
 import { environment } from 'src/environments/environment';
+import { trackById } from 'src/app/common/utils/track-by-id';
 
 const API_URL = environment.apiUrl;
 
@@ -20,13 +22,13 @@ const API_URL = environment.apiUrl;
   imports: [
     FormsModule,
     CommonModule,
-    SearchFilterPipe,
     NgxPaginationModule
   ],
   templateUrl: './dineable.component.html',
   styleUrl: './dineable.component.scss'
 })
 export class DineableComponent {
+  trackById = trackById
 /**Data */
   id: any = null
   code: string = ''
@@ -46,6 +48,11 @@ export class DineableComponent {
 
 
   page: number = 1; // Initialize the current page to 1
+  pageSize: number = 15
+  totalDineables: number = 0
+  // The list is loaded a page at a time and searched on the server
+  dineablesRequest: number = 0 // number of the latest list request; answers to older ones are ignored
+  searchTimer: any = null
   filterRecords: string = ''
   selectedOption: string = '';
 
@@ -56,28 +63,53 @@ export class DineableComponent {
   ) { }
 
   ngOnInit() {
-    this.getAllDineables()
+    this.getDineablePage(1)
   }
 
-  async getAllDineables() {
+  async getDineablePage(page: number) {
     let options = {
       headers: new HttpHeaders().set('Authorization', 'Bearer ' + this.auth.user.access_token)
     }
-    this.dineables = []
+    var request = ++this.dineablesRequest
 
-    await this.http.get<IDineable[]>(API_URL + '/dineables', options)
+    await this.http.get<IPage<IDineable>>(API_URL + '/dineables/get_page?' + pageParams(page, this.pageSize, this.filterRecords), options)
       .toPromise()
       .then(
         data => {
-          var sn = 1
-          data?.forEach(element => {
+          if (request != this.dineablesRequest) {
+            return
+          }
+          // The page no longer exists (rows were removed): show the one before it
+          if (data!.content.length == 0 && page > 1) {
+            this.getDineablePage(page - 1)
+            return
+          }
+          var sn = (page - 1) * this.pageSize + 1
+          data!.content.forEach(element => {
             element.sn = sn
-            this.dineables.push(element)
             sn = sn + 1
           })
-          console.log(data)
+          this.dineables = data!.content
+          this.totalDineables = data!.totalElements
+          this.page = page
         }
       )
+  }
+
+  pageChanged(page: number) {
+    this.getDineablePage(page)
+  }
+
+  searchDineables() {
+    // Search on the server once the user pauses typing, starting again from the first page
+    clearTimeout(this.searchTimer)
+    this.searchTimer = setTimeout(() => {
+      this.getDineablePage(1)
+    }, 300)
+  }
+
+  refreshDineables() {
+    this.getDineablePage(this.page)
   }
 
 
@@ -121,7 +153,7 @@ export class DineableComponent {
 
             console.log(data)
 
-            this.getAllDineables()
+            this.refreshDineables()
 
             this.msg.showSuccessMessage('Dineable created successifully')
 
@@ -144,7 +176,7 @@ export class DineableComponent {
 
             console.log(data)
 
-            this.getAllDineables()
+            this.refreshDineables()
 
             this.msg.showSuccessMessage('Dineable updated successifully')
           }
@@ -175,7 +207,7 @@ export class DineableComponent {
 
           console.log(data)
 
-          this.getAllDineables()
+          this.refreshDineables()
 
           this.msg.showSuccessMessage('Dineable activated successifully')
 
@@ -206,7 +238,7 @@ export class DineableComponent {
 
           console.log(data)
 
-          this.getAllDineables()
+          this.refreshDineables()
           this.msg.showSuccessMessage('Dineable deactivated successifully')
 
 

@@ -136,7 +136,7 @@
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            <tr *ngFor="let item of shopSalesOrder.shopSalesOrderDetails">
+                                            <tr *ngFor="let item of shopSalesOrder.shopSalesOrderDetails; trackBy: trackById">
                                                 <td>{{item.sn}}</td>
                                                 <td>{{item.productCode}}</td>
                                                 <td>{{item.productName}}</td>
@@ -280,7 +280,7 @@
                       >
                         <button
                           class="dropdown-item form-control"
-                          *ngFor="let product of filteredProducts"
+                          *ngFor="let product of filteredProducts; trackBy: trackById"
                           (click)="selectProduct(product)"
                         >
                           {{ product.name }}
@@ -413,7 +413,7 @@
                     <div class="col-sm-4"></div>
                     <div class="col-sm-4"></div>
                     <div class="col-sm-4">
-                        <input type="text" class="form-control pull-right" [(ngModel)]="filterRecords" placeholder="Search..." style="max-width: 8cm;">
+                        <input type="text" class="form-control pull-right" [(ngModel)]="filterRecords" (ngModelChange)="searchList()" placeholder="Search..." style="max-width: 8cm;">
                     </div>
                 </div>
                 <br>
@@ -431,7 +431,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr *ngFor="let shopSalesOrder of shopSalesOrders | searchFilter : filterRecords | paginate: { itemsPerPage: 15, currentPage: page }">
+                                <tr *ngFor="let shopSalesOrder of $any(shopSalesOrders) | paginate: { itemsPerPage: pageSize, currentPage: page, totalItems: totalShopSalesOrders }; trackBy: trackById">
                                     <td>{{shopSalesOrder.no}}</td>
                                     <td>{{shopSalesOrder.customerName}}</td>
                                     <td>{{shopSalesOrder.status}}</td>
@@ -442,7 +442,7 @@
                         </table>
                         <div class="row">
                             <div class="col-sm-12" style="text-align: right;">
-                                <pagination-controls (pageChange)="page = $event"></pagination-controls>
+                                <pagination-controls (pageChange)="pageChanged($event)"></pagination-controls>
                             </div>
                         </div>
                     </div>

@@ -47,7 +47,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*", allowedHeaders = "*")
 public class CustomAuthorizationFilter extends OncePerRequestFilter {
-	
+
 	private final UserRepository userRepository;
 
 	@Override
@@ -64,9 +64,7 @@ public class CustomAuthorizationFilter extends OncePerRequestFilter {
 			if(authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
 				try {
 					String token = authorizationHeader.substring("Bearer ".length());
-					Algorithm algorithm = Algorithm.HMAC256("secret".getBytes());
-					JWTVerifier verifier = JWT.require(algorithm).build();
-					DecodedJWT decodedJWT = verifier.verify(token);
+					DecodedJWT decodedJWT = JwtKey.VERIFIER.verify(token);
 					String username = decodedJWT.getSubject();
 					String[] roles = decodedJWT.getClaim("privileges").asArray(String.class);
 					Collection<SimpleGrantedAuthority> authorities = new ArrayList<>();

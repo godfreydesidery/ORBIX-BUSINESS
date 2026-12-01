@@ -8,8 +8,13 @@ import java.util.stream.Collectors;
 import javax.servlet.http.HttpServletRequest;
 import javax.transaction.Transactional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import com.orbix.api.api.commons.PageRequests;
+import com.orbix.api.api.commons.PageResponseDTO;
 import com.orbix.api.api.commons.ApiCustomResponse;
 import com.orbix.api.exceptions.InvalidEntryException;
 import com.orbix.api.exceptions.InvalidOperationException;
@@ -42,13 +47,26 @@ public class ServiceServiceController implements ServiceService {
 	 */
 	@Override
 	public List<ServiceResponseDTO> getAllServicels(HttpServletRequest request) {
-		List<Servicel> services = serviceRepository.findAll();
+		List<Servicel> services = serviceRepository.findAll(Sort.by("id")); // same order as the paged list
 		List<ServiceResponseDTO> serviceResponses = new ArrayList<>();
 
 		for(Servicel service : services) {
 			serviceResponses.add(serviceResponseDTOMapper(service));					
 		}		
 		return serviceResponses;
+	}
+
+	@Override
+	public PageResponseDTO<ServiceResponseDTO> getServicePage(int page, int size, String search, HttpServletRequest request) {
+		// One page of the list, in the same order as the full list (by id), searched on the shown columns
+		PageRequest pageRequest = PageRequests.of(page, size, Sort.by("id"));
+		Page<Servicel> services = serviceRepository.getPageBySearch(PageRequests.searchPattern(search), pageRequest);
+		List<ServiceResponseDTO> serviceResponses = new ArrayList<>();
+
+		for(Servicel service : services) {
+			serviceResponses.add(serviceResponseDTOMapper(service));
+		}
+		return new PageResponseDTO<>(serviceResponses, services.getTotalElements());
 	}
 
 	/**

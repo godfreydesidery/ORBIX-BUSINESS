@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.orbix.api.api.commons.ApiCustomResponse;
+import com.orbix.api.api.commons.PageResponseDTO;
+import com.orbix.api.modules.audit.Audited;
 
 import lombok.RequiredArgsConstructor;
 
@@ -31,6 +33,16 @@ public class DineableResource {
 	@GetMapping("/dineables")
 	public ResponseEntity<List<DineableResponseDTO>>getAll(HttpServletRequest request){
 		return ResponseEntity.ok().body(dineableService.getAllDineablees(request));
+	}
+	
+	@GetMapping("/dineables/get_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<DineableResponseDTO>>getPage(
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(dineableService.getDineablePage(page, size, search, request));
 	}
 	@GetMapping("/dineables/get")
 	public ResponseEntity<DineableResponseDTO>get(
@@ -47,6 +59,7 @@ public class DineableResource {
 	}
 	
 	@PostMapping("/dineables/create")
+	@Audited(category = "INVENTORY", action = "RECORD_CREATED", entityType = "Dineable", summary = "Created dineable {ref}")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<DineableResponseDTO>create(
 			@RequestBody DineableRequestDTO dineableRequest,
@@ -56,6 +69,7 @@ public class DineableResource {
 	}
 	
 	@PostMapping("/dineables/update")
+	@Audited(category = "INVENTORY", action = "RECORD_UPDATED", entityType = "Dineable", summary = "Updated dineable {ref}", changeOf = Dineable.class, changeId = "dineableRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<DineableResponseDTO>update(
 			@RequestBody DineableRequestDTO dineableRequest,
@@ -65,6 +79,7 @@ public class DineableResource {
 	}
 	
 	@PostMapping("/dineables/activate")
+	@Audited(category = "INVENTORY", action = "RECORD_ACTIVATED", entityType = "Dineable", entityId = "dineableRequest.id", summary = "Activated dineable {ref}", changeOf = Dineable.class, changeId = "dineableRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>activate(
 			@RequestBody DineableRequestDTO dineableRequest,
@@ -74,6 +89,7 @@ public class DineableResource {
 	}
 	
 	@PostMapping("/dineables/deactivate")
+	@Audited(category = "INVENTORY", action = "RECORD_DEACTIVATED", entityType = "Dineable", entityId = "dineableRequest.id", summary = "Deactivated dineable {ref}", changeOf = Dineable.class, changeId = "dineableRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>deactivate(
 			@RequestBody DineableRequestDTO dineableRequest,
@@ -106,6 +122,17 @@ public class DineableResource {
 			@RequestParam(name = "restaurant_id") Long restaurantId,
 			HttpServletRequest request){
 		return ResponseEntity.ok().body(dineableService.getCompanySellableDineablesByRestaurant(restaurantId, request));
+	}
+
+	@GetMapping("/dineables/get_company_sellable_dineables_by_restaurant_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<DineableResponseDTO>>getCompanySellableDineablesByRestaurantPage(
+			@RequestParam(name = "restaurant_id") Long restaurantId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(dineableService.getCompanySellableDineablePageByRestaurant(restaurantId, page, size, search, request));
 	}
 	
 	@GetMapping("/dineables/get_dineables_by_company_containing")

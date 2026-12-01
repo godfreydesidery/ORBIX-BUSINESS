@@ -18,6 +18,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.orbix.api.api.commons.ApiCustomResponse;
 import com.orbix.api.modules.inventoryandprocurement.ProductRequestDTO;
+import com.orbix.api.api.commons.PageResponseDTO;
+import com.orbix.api.modules.audit.Audited;
 
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +39,17 @@ public class RestaurantAgentResource {
 		return ResponseEntity.ok()
 				.body(restaurantAgentService.getAllRestaurantAgentsByRestaurantId(restaurantId, request));
 	}
+
+	@GetMapping("/restaurants/get_all_agents_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<RestaurantAgentResponseDTO>>getAllAgentsPage(
+			@RequestParam(name = "restaurant_id") Long restaurantId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(restaurantAgentService.getRestaurantAgentPageByRestaurantId(restaurantId, page, size, search, request));
+	}
 	
 	@GetMapping("/restaurants/get_available_agents")
 	public ResponseEntity<List<RestaurantAgentResponseDTO>> getAvailableAgents(
@@ -47,6 +60,7 @@ public class RestaurantAgentResource {
 	
 	
 	@PostMapping("/restaurants/create_agent")
+	@Audited(category = "SETTINGS", action = "RECORD_CREATED", entityType = "RestaurantAgent", entityRef = "result.name", summary = "Created restaurant agent {result.name}")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<RestaurantAgentResponseDTO>create(
 			@RequestBody RestaurantAgentRequestDTO restaurantAgentRequest,
@@ -63,6 +77,7 @@ public class RestaurantAgentResource {
 	}
 	
 	@PostMapping("/restaurant-agents/assign-badge-to-agent")
+	@Audited(category = "SETTINGS", action = "BADGE_ASSIGNED", entityType = "RestaurantAgent", entityId = "agentBadgeData.restaurantAgentId", summary = "Gave badge {agentBadgeData.restaurantBadgeId} to restaurant agent {ref}", changeOf = RestaurantAgent.class, changeId = "agentBadgeData.restaurantAgentId")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<Boolean>assignBadge(
 			@RequestBody AgentBadgeData agentBadgeData,
@@ -72,6 +87,7 @@ public class RestaurantAgentResource {
 	}
 	
 	@PostMapping("/restaurant-agents/activate")
+	@Audited(category = "SETTINGS", action = "RECORD_ACTIVATED", entityType = "RestaurantAgent", entityId = "restaurantAgentRequest.id", summary = "Activated restaurant agent {ref}", changeOf = RestaurantAgent.class, changeId = "restaurantAgentRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>activate(
 			@RequestBody RestaurantAgentRequestDTO restaurantAgentRequest,
@@ -81,6 +97,7 @@ public class RestaurantAgentResource {
 	}
 	
 	@PostMapping("/restaurant-agents/deactivate")
+	@Audited(category = "SETTINGS", action = "RECORD_DEACTIVATED", entityType = "RestaurantAgent", entityId = "restaurantAgentRequest.id", summary = "Deactivated restaurant agent {ref}", changeOf = RestaurantAgent.class, changeId = "restaurantAgentRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>deactivate(
 			@RequestBody RestaurantAgentRequestDTO restaurantAgentRequest,
@@ -90,6 +107,7 @@ public class RestaurantAgentResource {
 	}
 	
 	@PostMapping("/restaurant-agents/unassign-badge")
+	@Audited(category = "SETTINGS", action = "BADGE_UNASSIGNED", entityType = "RestaurantAgent", entityId = "restaurantAgentRequest.id", summary = "Took the badge from restaurant agent {ref}", changeOf = RestaurantAgent.class, changeId = "restaurantAgentRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>unassignBadge(
 			@RequestBody RestaurantAgentRequestDTO restaurantAgentRequest,

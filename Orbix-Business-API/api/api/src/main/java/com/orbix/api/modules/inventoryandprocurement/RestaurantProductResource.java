@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.orbix.api.api.commons.ApiCustomResponse;
+import com.orbix.api.api.commons.PageResponseDTO;
+import com.orbix.api.modules.audit.Audited;
 
 import lombok.RequiredArgsConstructor;
 
@@ -49,6 +51,7 @@ public class RestaurantProductResource {
 	}
 
 	@PostMapping("/restaurant_products/create")
+	@Audited(category = "INVENTORY", action = "RECORD_CREATED", entityType = "RestaurantProduct", entityRef = "result.productCode", summary = "Created restaurant product {ref}")
 	// @PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<RestaurantProductResponseDTO> create(@RequestBody RestaurantProductRequestDTO restaurantProductRequest,
 			HttpServletRequest request) {
@@ -58,6 +61,7 @@ public class RestaurantProductResource {
 	}
 
 	@PostMapping("/restaurant_products/update")
+	@Audited(category = "INVENTORY", action = "RECORD_UPDATED", entityType = "RestaurantProduct", entityRef = "result.productCode", summary = "Updated restaurant product {ref}", changeOf = RestaurantProduct.class, changeId = "restaurantProductRequest.id", changeQuery = "select p.id from RestaurantProduct p where p.restaurant.id = ?1 and p.product.id = ?2", changeKeys = {"restaurantProductRequest.restaurantId", "restaurantProductRequest.productId"}, changedFieldPattern = "(?i).*price.*", changedAction = "PRICE_CHANGED")
 	// @PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<RestaurantProductResponseDTO> update(@RequestBody RestaurantProductRequestDTO restaurantProductRequest,
 			HttpServletRequest request) {
@@ -67,6 +71,7 @@ public class RestaurantProductResource {
 	}
 
 	@PostMapping("/restaurant_products/adjust_stock")
+	@Audited(category = "INVENTORY", action = "STOCK_ADJUSTED", entityType = "RestaurantProduct", entityRef = "result.productCode", summary = "Adjusted the stock of {result.productCode} {result.productName} to {result.currentStock}", details = {"reason=restaurantProductRequest.reason"}, changeOf = RestaurantProduct.class, changeId = "restaurantProductRequest.id", changeQuery = "select p.id from RestaurantProduct p where p.restaurant.id = ?1 and p.product.id = ?2", changeKeys = {"restaurantProductRequest.restaurantId", "restaurantProductRequest.productId"})
 	// @PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<RestaurantProductResponseDTO> adjustStock(@RequestBody RestaurantProductRequestDTO restaurantProductRequest,
 			HttpServletRequest request) {
@@ -76,6 +81,7 @@ public class RestaurantProductResource {
 	}
 	
 	@PostMapping("/restaurant_products/add_stock")
+	@Audited(category = "INVENTORY", action = "STOCK_ADJUSTED", entityType = "RestaurantProduct", entityRef = "result.productCode", summary = "Added {restaurantProductRequest.qty} to the stock of {result.productCode} {result.productName}", details = {"qty=restaurantProductRequest.qty", "reason=restaurantProductRequest.reason"}, changeOf = RestaurantProduct.class, changeId = "restaurantProductRequest.id", changeQuery = "select p.id from RestaurantProduct p where p.restaurant.id = ?1 and p.product.id = ?2", changeKeys = {"restaurantProductRequest.restaurantId", "restaurantProductRequest.productId"})
 	// @PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<RestaurantProductResponseDTO> addStock(@RequestBody RestaurantProductRequestDTO restaurantProductRequest,
 			HttpServletRequest request) {
@@ -85,6 +91,7 @@ public class RestaurantProductResource {
 	}
 	
 	@PostMapping("/restaurant_products/deduct_stock")
+	@Audited(category = "INVENTORY", action = "STOCK_ADJUSTED", entityType = "RestaurantProduct", entityRef = "result.productCode", summary = "Deducted {restaurantProductRequest.qty} from the stock of {result.productCode} {result.productName}", details = {"qty=restaurantProductRequest.qty", "reason=restaurantProductRequest.reason"}, changeOf = RestaurantProduct.class, changeId = "restaurantProductRequest.id", changeQuery = "select p.id from RestaurantProduct p where p.restaurant.id = ?1 and p.product.id = ?2", changeKeys = {"restaurantProductRequest.restaurantId", "restaurantProductRequest.productId"})
 	// @PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<RestaurantProductResponseDTO> deductStock(@RequestBody RestaurantProductRequestDTO restaurantProductRequest,
 			HttpServletRequest request) {
@@ -94,6 +101,7 @@ public class RestaurantProductResource {
 	}
 
 	@PostMapping("/restaurant_products/activate")
+	@Audited(category = "INVENTORY", action = "RECORD_ACTIVATED", entityType = "RestaurantProduct", entityId = "restaurantProductRequest.id", summary = "Activated restaurant product {ref}", changeOf = RestaurantProduct.class, changeId = "restaurantProductRequest.id")
 	// @PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse> activate(@RequestBody RestaurantProductRequestDTO restaurantProductRequest,
 			HttpServletRequest request) {
@@ -103,6 +111,7 @@ public class RestaurantProductResource {
 	}
 
 	@PostMapping("/restaurant_products/deactivate")
+	@Audited(category = "INVENTORY", action = "RECORD_DEACTIVATED", entityType = "RestaurantProduct", entityId = "restaurantProductRequest.id", summary = "Deactivated restaurant product {ref}", changeOf = RestaurantProduct.class, changeId = "restaurantProductRequest.id")
 	// @PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse> deactivate(@RequestBody RestaurantProductRequestDTO restaurantProductRequest,
 			HttpServletRequest request) {
@@ -116,6 +125,19 @@ public class RestaurantProductResource {
 			@RequestParam(name = "restaurant_id") Long restaurantId, HttpServletRequest request) {
 		return ResponseEntity.ok().body(restaurantProductService.getAllRestaurantProducts(restaurantId, request));
 	}
+
+	@GetMapping("/restaurant_products/get_stock_by_restaurant_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<RestaurantProductResponseDTO>>getStockByRestaurantPage(
+			@RequestParam(name = "restaurant_id") Long restaurantId,
+			@RequestParam(name = "stock", defaultValue = "") String stock,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(restaurantProductService.getRestaurantProductStockPage(restaurantId, stock, page, size, search, request));
+	}
+
 
 	@GetMapping("/restaurant_products/get_under_stock_by_restaurant")
 	public ResponseEntity<List<RestaurantProductResponseDTO>> getUnderstockRestaurantProductsByRestaurant(

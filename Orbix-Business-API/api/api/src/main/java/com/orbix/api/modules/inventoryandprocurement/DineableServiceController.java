@@ -1,15 +1,22 @@
 package com.orbix.api.modules.inventoryandprocurement;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.transaction.Transactional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import com.orbix.api.api.commons.PageRequests;
+import com.orbix.api.api.commons.PageResponseDTO;
 import com.orbix.api.api.commons.ApiCustomResponse;
 import com.orbix.api.exceptions.InvalidEntryException;
 import com.orbix.api.exceptions.InvalidOperationException;
@@ -44,13 +51,26 @@ public class DineableServiceController implements DineableService {
 	 */
 	@Override
 	public List<DineableResponseDTO> getAllDineablees(HttpServletRequest request) {
-		List<Dineable> dineables = dineableRepository.findAll();
+		List<Dineable> dineables = dineableRepository.findAll(Sort.by("id")); // same order as the paged list
 		List<DineableResponseDTO> dineableResponses = new ArrayList<>();
 
 		for(Dineable dineable : dineables) {
 			dineableResponses.add(dineableResponseDTOMapper(dineable));					
 		}		
 		return dineableResponses;
+	}
+
+	@Override
+	public PageResponseDTO<DineableResponseDTO> getDineablePage(int page, int size, String search, HttpServletRequest request) {
+		// One page of the list, in the same order as the full list (by id), searched on the shown columns
+		PageRequest pageRequest = PageRequests.of(page, size, Sort.by("id"));
+		Page<Dineable> dineables = dineableRepository.getPageBySearch(PageRequests.searchPattern(search), pageRequest);
+		List<DineableResponseDTO> dineableResponses = new ArrayList<>();
+
+		for(Dineable dineable : dineables) {
+			dineableResponses.add(dineableResponseDTOMapper(dineable));
+		}
+		return new PageResponseDTO<>(dineableResponses, dineables.getTotalElements());
 	}
 
 	/**
@@ -280,6 +300,20 @@ public class DineableServiceController implements DineableService {
 	}
 	
 	@Override
+	public PageResponseDTO<DineableResponseDTO> getCompanySellableDineablePageByRestaurant(Long restaurantId, int page, int size, String search, HttpServletRequest request) {
+	    Company company = userService.getUserCompany(request);
+	    if (company == null) {
+	        throw new NotFoundException("Company not found for the user");
+	    }
+	    Restaurant restaurant = restaurantRepository.findById(restaurantId)
+	    	    .orElseThrow(() -> new NotFoundException("Restaurant not found"));
+
+	    // One page, by id, searched on the shown columns
+	    Page<Dineable> dineables = dineableRepository.getPageByCompanyAndSellable(company, true, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by("id")));
+	    return new PageResponseDTO<>(dineableResponsesWithRestaurantImportedStatus(dineables.getContent(), restaurant), dineables.getTotalElements());
+	}
+
+	@Override
 	public List<DineableResponseDTO> getCompanySellableDineablesByRestaurant(Long restaurantId, HttpServletRequest request) {
 	    
 
@@ -293,13 +327,30 @@ public class DineableServiceController implements DineableService {
 
 	    // Fetch dineables
 	    List<Dineable> dineables = dineableRepository.findAllByCompanyAndSellable(company, true);
+	    return dineableResponsesWithRestaurantImportedStatus(dineables, restaurant);
+	}
+
+	// The dineables as response DTOs, each marked imported if it is already in the restaurant
+	private List<DineableResponseDTO> dineableResponsesWithRestaurantImportedStatus(List<Dineable> dineables, Restaurant restaurant) {
 	    List<DineableResponseDTO> dineableResponses = new ArrayList<>();
+	    
+	    // How many times each dineable is already in the restaurant, loaded once instead of one look-up per dineable
+	    Map<Long, Integer> restaurantDineableCounts = new HashMap<>();
+	    for(Long dineableId : restaurantDineableRepository.getDineableIdsByRestaurant(restaurant)) {
+	    	restaurantDineableCounts.merge(dineableId, 1, Integer::sum);
+	    }
 	    
 	    for(Dineable dineable : dineables) {
 	    	boolean imported = false;
-	    	Optional<RestaurantDineable> restaurantDineable_ = restaurantDineableRepository.findByDineableAndRestaurant(dineable, restaurant);
-	    	if(restaurantDineable_.isPresent()) {
+	    	int restaurantDineableCount = restaurantDineableCounts.getOrDefault(dineable.getId(), 0);
+	    	if(restaurantDineableCount == 1) {
 	    		imported = true;
+	    	}else if(restaurantDineableCount > 1) {
+	    		// Not expected; keep the original look-up so the outcome stays the same
+	    		Optional<RestaurantDineable> restaurantDineable_ = restaurantDineableRepository.findByDineableAndRestaurant(dineable, restaurant);
+	    		if(restaurantDineable_.isPresent()) {
+	    			imported = true;
+	    		}
 	    	}	    	
 	    	dineableResponses.add(dineableResponseDTOMapperWithImportedStatus(dineable, imported));
 	    	
@@ -308,6 +359,7 @@ public class DineableServiceController implements DineableService {
 	    // Map to DTOs
 	    return dineableResponses;
 	}
+
 	
 	@Override
 	public List<DineableResponseDTO> getDineablesByCompanyAndName(String dineableName, HttpServletRequest request) {
