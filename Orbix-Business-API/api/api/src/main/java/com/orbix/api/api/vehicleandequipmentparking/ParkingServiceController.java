@@ -761,7 +761,7 @@ public class ParkingServiceController implements ParkingService {
 		parking.setComments(parkingRequest.getComments());
 		
 		// Billing may start on any day from the inspection up to today, stored exactly as picked
-		parking.setStartBillingAt(billingStart(parkingRequest.getStartBillingAt(), parking));	
+		parking.setStartBillingAt(billingStart(parkingRequest.getStartBillingAt()));	
 		
 		
 		
@@ -1036,10 +1036,9 @@ public class ParkingServiceController implements ParkingService {
 	}
 
 	/**
-	 * The day billing starts (yyyy-MM-dd), today when none is given. It may be back-dated as far as the day the vehicle
-	 * was inspected, but never set after today.
+	 * The day billing starts (yyyy-MM-dd), today when none is given. It may be today or an earlier day, never after today.
 	 */
-	private LocalDateTime billingStart(String day, Parking parking) {
+	private LocalDateTime billingStart(String day) {
 		LocalDate today = dayService.getTimeStamp().toLocalDate();
 		if(day == null || day.isBlank()) return today.atStartOfDay();
 		String value = day.trim();
@@ -1049,12 +1048,9 @@ public class ParkingServiceController implements ParkingService {
 		}catch(DateTimeParseException e) {
 			throw new InvalidEntryException("Enter a valid billing start date");
 		}
-		LocalDate inspectedOn = parking.getCreatedDateTime() == null ? null : parking.getCreatedDateTime().toLocalDate();
 		DateTimeFormatter shown = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 		if(start.isAfter(today))
 			throw new InvalidEntryException("Billing cannot start after today (" + today.format(shown) + ")");
-		if(inspectedOn != null && start.isBefore(inspectedOn))
-			throw new InvalidEntryException("Billing cannot start before the inspection day (" + inspectedOn.format(shown) + ")");
 		return start.atStartOfDay();
 	}
 
@@ -1297,7 +1293,7 @@ public class ParkingServiceController implements ParkingService {
 		parking.setCheckedInDateTime(dayService.getTimeStamp());
 
 		// Billing may start on any day from the inspection up to today (back-dated, never ahead)
-		parking.setStartBillingAt(billingStart(parkingRequest.getStartBillingAt(), parking));
+		parking.setStartBillingAt(billingStart(parkingRequest.getStartBillingAt()));
 		parking = parkingRepository.save(parking);
 		if(checkInSignature != null) {
 			sign(parking, ParkingSignature.CHECK_IN, ParkingSignature.CHECK_IN_OFFICER, user, nameOf(user), checkInSignature, null);

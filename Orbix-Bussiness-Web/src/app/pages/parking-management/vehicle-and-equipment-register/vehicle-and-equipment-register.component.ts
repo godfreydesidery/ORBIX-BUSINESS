@@ -735,9 +735,9 @@ export class VehicleEquipmentRegisterComponent {
     return this.colourItemsCache
   }
 
-  // Cancel leaves the form: back to the list the vehicle is on (a new one goes to the Vehicle List)
+  // Cancel leaves the form for the Vehicle List
   cancelParkingForm() {
-    this.setListMode(this.parkingStatus === 'PENDING' ? 'PENDING' : 'REGISTERED')
+    this.setListMode()
   }
 
   missingCount(): number {
@@ -771,14 +771,12 @@ export class VehicleEquipmentRegisterComponent {
   vehicleListSize: number = 10
   vehicleListSearch: string = ''
   vehicleListTimer: any = null
-  // REGISTERED for the vehicles awaiting check-in (Vehicle List), PENDING for those awaiting registration
-  vehicleListStatus: string = 'REGISTERED'
 
-  setListMode(status: string) {
+  // The Vehicle List: registered vehicles awaiting check-in
+  setListMode() {
     this.clearParkingData()
     this.clear()
     this.mode = 'list'
-    this.vehicleListStatus = status
     this.vehicleListPage = 1
     this.loadVehicleList()
   }
@@ -788,7 +786,7 @@ export class VehicleEquipmentRegisterComponent {
       headers: new HttpHeaders().set('Authorization', 'Bearer ' + this.auth.user.access_token)
     }
     await this.http.get<IPage<IParking>>(API_URL + '/parkings/get_all_pending_or_checked_in_page?'
-        + pageParams(this.vehicleListPage, this.vehicleListSize, this.vehicleListSearch) + '&status=' + this.vehicleListStatus, options)
+        + pageParams(this.vehicleListPage, this.vehicleListSize, this.vehicleListSearch) + '&status=REGISTERED', options)
       .toPromise()
       .then(data => {
         this.vehicleList = data?.content ?? []
@@ -819,8 +817,7 @@ export class VehicleEquipmentRegisterComponent {
     return isOwnerPending(parking.ownerFirstName, parking.ownerLastName)
   }
 
-  // Opens a vehicle in the form below, to view or edit its inspection and registration (a vehicle inspected under
-  // the old flow, still awaiting registration, is registered from here)
+  // Opens a vehicle from the Vehicle List in the form below, to view or edit its inspection and registration
   async openFromVehicleList(parking: IParking) {
     this.clearParkingData()
     this.clear()
