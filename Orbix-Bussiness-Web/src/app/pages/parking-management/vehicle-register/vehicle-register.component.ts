@@ -2,10 +2,9 @@ import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from 'src/app/auth.service';
 import { NgxPaginationModule } from 'ngx-pagination';
-import { IParking, IParkingInspection, IParkingSignature, isOwnerPending } from 'src/app/domain/parking';
+import { IParking, IParkingInspection, IParkingSignature, isOwnerPending, inspectionChoiceLabel } from 'src/app/domain/parking';
 import { SignaturePadComponent } from 'src/app/common/components/signature-pad/signature-pad.component';
 import { IParkingZone } from 'src/app/domain/parking-zone';
 import { IVehicleEquipmentType } from 'src/app/domain/vehicle-equipment-type';
@@ -17,6 +16,7 @@ declare var pdfMake: any;
 import { DataService } from '@services/custom/data.service';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { trackById } from 'src/app/common/utils/track-by-id';
+import { colourLabel, colourSwatch } from 'src/app/common/utils/vehicle-colours';
 import { IPage } from 'src/app/domain/page';
 import { pageParams } from 'src/app/common/utils/page-params';
 
@@ -134,17 +134,21 @@ export class VehicleRegisterComponent {
 
   parkingZones : IParkingZone[] = []
 
-  // The list shows vehicles awaiting check-in and checked-in vehicles; those awaiting registration are on Vehicle Register
+  // The list shows vehicles awaiting check-in and checked-in vehicles
   statusFilter : string = 'REGISTERED,CHECKED-IN'
 
   // Inspection, recorded by the inspector
   interiorDetails : string = ''
+  // Shown only: this page's edits leave them out, so the saved values stay
+  tyreCondition : string | null = null
+  accessories : string | null = null
+  choiceLabel = inspectionChoiceLabel
   bodyCondition : string = ''
   // How many tracking devices are attached, when Device Status is ATTACHED
   deviceCount : number | null = null
   // The attached tracking devices' reference numbers (several separated by commas)
   deviceReference : string = ''
-  // The day of the inspection (yyyy-MM-dd): billing cannot start before it, nor after today
+  // The day of the inspection (yyyy-MM-dd)
   inspectedOn : string = ''
   signatures : IParkingSignature[] = []
   inspectionLoaded : boolean = false
@@ -155,7 +159,6 @@ export class VehicleRegisterComponent {
   driverIdType : string = ''
   driverIdNo : string = ''
 
-  registrarSignature : string | null = null
   // Shown under the registrar's or modifier's signature once signed
   userName : string = localStorage.getItem('user-name') ?? ''
 
@@ -176,22 +179,13 @@ export class VehicleRegisterComponent {
     private http :HttpClient,
     private auth : AuthService,
     private data : DataService,
-    private msg : MsgBoxService,
-    private route : ActivatedRoute,
-    private router : Router
+    private msg : MsgBoxService
   ) {}
 
   ngOnInit(){
     this.getAllPendingOrCheckedInParkings()
     this.getAllCompanyActiveVehicleAndEquipmentTypes()
     this.getAllBranchActiveParkingZones();
-    // Vehicle Register › Awaiting Registration › Register opens the registration of that vehicle here
-    const registerId = this.route.snapshot.queryParamMap.get('register')
-    if(registerId){
-      // Opened through a hidden data-toggle button: the page's second copy of jQuery has no Bootstrap modal()
-      this.open(registerId).then(() => document.getElementById('open-registration')?.click())
-      this.router.navigate([], { relativeTo : this.route, queryParams : {}, replaceUrl : true })
-    }
   }
 
   async getAllPendingOrCheckedInParkings(){
@@ -287,6 +281,11 @@ export class VehicleRegisterComponent {
     return this.signatures.filter(s => s.stage === stage)
   }
 
+  // When a step was signed: its first signature's time, if it has one
+  stageSignedAt(stage : string) : any {
+    return this.signaturesOf(stage)[0]?.signedAt ?? null
+  }
+
   roleLabel(role : string) : string {
     switch(role){
       case 'INSPECTOR': return 'Inspector'
@@ -298,20 +297,50 @@ export class VehicleRegisterComponent {
     }
   }
 
+  colourLabel = colourLabel
+  colourSwatch = colourSwatch
+
+  // A parking's status in words, for the list and the View dialog
+  statusLabel(status : string | null | undefined) : string {
+    switch(status){
+      case 'PENDING': return 'Awaiting registration'
+      case 'REGISTERED': return 'Awaiting check-in'
+      case 'CHECKED-IN': return 'Checked in'
+      case 'CHECKED-OUT': return 'Checked out'
+      default: return status ?? ''
+    }
+  }
+
+  ownerFullName() : string {
+    return [this.ownerFirstName, this.ownerMiddleName, this.ownerLastName].filter(n => n && n.trim()).join(' ')
+  }
+
+  // The checklist of the parking on view, as tiles: one value, or left and right
+  checklist() : { name : string, sides : { side : string, value : string }[] }[] {
+    const pair = (name : string, left : string, right : string) => ({ name, sides : [{ side : 'L', value : left }, { side : 'R', value : right }] })
+    const one = (name : string, value : string) => ({ name, sides : [{ side : '', value }] })
+    return [
+      pair('Front Lamps', this.leftFrontLamp, this.rightFrontLamp),
+      pair('Rear Lamps', this.leftRearLamp, this.rightRearLamp),
+      pair('Side Mirrors', this.leftSideMirror, this.rightSideMirror),
+      pair('Wipers', this.leftWiper, this.rightWiper),
+      one('Back Wiper', this.backWiper), one('Fuel Cap', this.fuelCap), one('Spare Tyre', this.spareTire),
+      one('Battery', this.battery), one('Starter', this.starter), one('Aerial', this.aerial),
+      one('Wheel Cap', this.wheelCap), one('Round Mirror', this.roundMirror), one('Tyre Indicator', this.tireIndicator)
+    ]
+  }
+
+  trackByName = (_ : number, item : { name : string }) => item.name
+  trackBySide = (_ : number, item : { side : string }) => item.side
+
+  missingItems() : number {
+    return this.checklist().reduce((n, item) => n + item.sides.filter(s => s.value !== 'YES').length, 0)
+  }
+
   deviceText() : string {
     if(this.deviceStatus !== 'ATTACHED') return 'Not attached'
     const text = this.deviceCount ? 'Attached: ' + this.deviceCount + (this.deviceCount === 1 ? ' device' : ' devices') : 'Attached'
     return this.deviceReference ? text + ' · Ref: ' + this.deviceReference : text
-  }
-
-  // Opens an inspected (PENDING) vehicle for registration, with the zones that still have space
-  async open(id : any){
-    this.registrarSignature = null
-    this.availableZones = []
-    await this.get(id)
-    this.parkingZoneName = ''
-    this.parkingSlotNo = null
-    await this.getAvailableZones()
   }
 
   // Opens a registered vehicle for check-in: keys, card and the day billing starts. The zone and slot come from
@@ -353,12 +382,11 @@ export class VehicleRegisterComponent {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
   }
 
-  // Billing may be back-dated to the inspection day, but never set after today
+  // Billing starts today or on an earlier day, never after today
   billingDayProblem() : string {
     const day = this.billingDay(this.startBillingAt)
     if(!day) return 'Select the billing start date'
     if(day > this.todayDay()) return 'Billing cannot start after today'
-    if(this.inspectedOn && day < this.inspectedOn) return 'Billing cannot start before the inspection day (' + this.inspectedOn.split('-').reverse().join('-') + ')'
     return ''
   }
 
@@ -391,26 +419,6 @@ export class VehicleRegisterComponent {
       slots.push(this.originalSlotNo)
     }
     return slots.sort((a, b) => a - b)
-  }
-
-  // What registration still lacks, or '' when the vehicle can be registered
-  registrationProblem() : string {
-    if(!this.ownerFirstName?.trim() || !this.ownerLastName?.trim()) return "Owner's first and last name are required"
-    if(!this.driverName?.trim()) return 'Driver name is required'
-    if(this.vehicleEquipmentCategory !== 'IN-TRANSIT' && this.vehicleEquipmentCategory !== 'LOCAL') return 'The category is missing: edit the inspection and choose it there'
-    if(!this.parkingZoneName) return 'Select the parking zone'
-    if(this.slotOptions().length > 0 && !this.parkingSlotNo) return 'Select the parking slot'
-    if(!this.registrarSignature) return 'Registrar signature is required'
-    return ''
-  }
-
-  // Editing an inspection that is waiting for registration
-  inspectionEditProblem() : string {
-    if(!this.chasisNo?.trim()) return 'Chassis number is required'
-    if(!this.bodyCondition?.trim()) return 'Body condition is required'
-    if(this.vehicleEquipmentCategory !== 'IN-TRANSIT' && this.vehicleEquipmentCategory !== 'LOCAL') return 'Select the category'
-    if(this.deviceStatus === 'ATTACHED' && this.deviceCount !== null && this.deviceCount < 1) return 'The number of devices must be at least 1'
-    return ''
   }
 
   async openModify(id : any){
@@ -490,129 +498,6 @@ export class VehicleRegisterComponent {
 
   selectedOption: string = '';
   options: string[] = ['Option 1', 'Option 2', 'Option 3'];
-
-  public async save(){
-    let options = {
-      headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
-    }
-
-    var parking = {
-      id: this.parkingId,
-      no: this.parkingNo,
-      ownerFirstName: this.ownerFirstName,
-      ownerMiddleName: this.ownerMiddleName,
-      ownerLastName: this.ownerLastName,
-      ownerCompanyName: this.ownerCompanyName,
-      ownerIdNo: this.ownerIdNo,
-      ownerIdType: this.ownerIdType,
-      ownerPhoneNo: this.ownerPhoneNo,
-      ownerEmail: this.ownerEmail,
-      ownerAddress: this.ownerAddress,
-
-      // Agent Information
-      agentName: this.agentName,
-      agentAddress: this.agentAddress,
-      agentPhoneNo: this.agentPhoneNo,
-      agentEmail: this.agentEmail,
-      tformNumber: this.tformNumber,
-
-      billingType : this.billingType,
-
-      comments : this.comments,
-
-      billingAmount : this.billingAmount,
-
-      // Vehicle or Equipment Information
-      registrationNo: this.registrationNo,
-      chasisNo: this.chasisNo,
-
-      leftFrontLamp: this.leftFrontLamp === 'YES' ? 1 : 0,
-      rightFrontLamp: this.rightFrontLamp === 'YES' ? 1 : 0,
-      leftRearLamp: this.leftRearLamp === 'YES' ? 1 : 0,
-      rightRearLamp: this.rightRearLamp === 'YES' ? 1 : 0,
-      leftSideMirror: this.leftSideMirror === 'YES' ? 1 : 0,
-      rightSideMirror: this.rightSideMirror === 'YES' ? 1 : 0,
-      leftWiper: this.leftWiper === 'YES' ? 1 : 0,
-      rightWiper: this.rightWiper === 'YES' ? 1 : 0,
-      backWiper: this.backWiper === 'YES' ? 1 : 0,
-      fuelCap: this.fuelCap === 'YES' ? 1 : 0,
-      spareTire: this.spareTire === 'YES' ? 1 : 0,
-      battery: this.battery === 'YES' ? 1 : 0,
-      starter: this.starter === 'YES' ? 1 : 0,
-      aerial: this.aerial === 'YES' ? 1 : 0,
-      wheelCap: this.wheelCap === 'YES' ? 1 : 0,
-      roundMirror: this.roundMirror === 'YES' ? 1 : 0,
-      tireIndicator: this.tireIndicator === 'YES' ? 1 : 0,
-      hasKeys : this.hasKeys === 'YES' ? 1 : 0,
-      vehicleEquipmentTypeName : this.vehicleEquipmentTypeName,
-
-      deviceStatus : this.deviceStatus === 'ATTACHED' ? 1 : 0,
-
-      vehicleEquipmentCategory : this.vehicleEquipmentCategory,
-
-      vehicleEquipmentColor : this.vehicleEquipmentColor,
-
-      cardNo : this.cardNo,
-
-      billintType : this.billingType,
-
-      parkingZoneName : this.parkingZoneName,
-
-      interiorDetails : this.interiorDetails,
-      bodyCondition : this.bodyCondition,
-      deviceCount : this.deviceStatus === 'ATTACHED' ? this.deviceCount : null,
-      deviceReference : this.deviceStatus === 'ATTACHED' ? this.deviceReference : null
-    }
-
-    console.log(parking)
-
-    if(parking.id === null){
-      /**Create new parking */
-      await this.http.post<IParking>(API_URL+'/parkings/create', parking, options)
-      .toPromise()
-      .then(
-        data => {
-          this.showParkingData(data!)
-
-          console.log(data)
-
-          this.getAllPendingOrCheckedInParkings()
-
-          this.msg.showSuccessMessage('Parking created successifully')
-        }
-
-      )
-      .catch(
-        error => {
-          console.log(error)
-          this.msg.showErrorMessage(error, 'Error')
-        }
-      )
-    }else{
-      /**Update an exiisting parking */
-      await this.http.post<IParking>(API_URL+'/parkings/update', parking, options)
-      .toPromise()
-      .then(
-        data => {
-          this.showParkingData(data!)
-
-          console.log(data)
-
-          this.getAllPendingOrCheckedInParkings()
-
-          this.msg.showSuccessMessage('Parking updated successifully')
-
-        }
-
-      )
-      .catch(
-        error => {
-          console.log(error)
-          this.msg.showErrorMessage(error, 'Error')
-        }
-      )
-    }
-  }
 
 
   public async modify(){
@@ -753,51 +638,6 @@ export class VehicleRegisterComponent {
 
         }
 
-      )
-      .catch(
-        error => {
-          console.log(error)
-          this.msg.showErrorMessage(error, 'Error')
-        }
-      )
-  }
-
-  // Registers the vehicle: owner, agent, Sub T1 and driver, signed by the registrar; it then waits for check-in
-  async register(){
-    let options = {
-      headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
-    }
-
-    var parking = {
-      id : this.parkingId,
-
-      ownerFirstName : this.ownerFirstName,
-      ownerLastName : this.ownerLastName,
-      ownerIdType : this.ownerIdType,
-      ownerIdNo : this.ownerIdNo,
-      ownerPhoneNo : this.ownerPhoneNo,
-      agentName : this.agentName,
-      agentPhoneNo : this.agentPhoneNo,
-      tformNumber : this.tformNumber,
-
-      driverName : this.driverName,
-      driverPhoneNo : this.driverPhoneNo,
-      driverIdType : this.driverIdType,
-      driverIdNo : this.driverIdNo,
-
-      parkingZoneName : this.parkingZoneName,
-      parkingSlotNo : this.parkingSlotNo,
-
-      registrarSignature : this.registrarSignature
-    }
-
-    await this.http.post<IParking>(API_URL+'/parkings/register', parking, options)
-      .toPromise()
-      .then(
-        data => {
-          this.getAllPendingOrCheckedInParkings()
-          this.msg.showSuccessMessage('Registered. ' + data!.no + ' is waiting for check-in.')
-        }
       )
       .catch(
         error => {
@@ -978,6 +818,8 @@ export class VehicleRegisterComponent {
     this.inspectedOn = data!.inspectedOn ?? ''
     this.parkingSlotNo = data!.parkingSlotNo ? Number(data!.parkingSlotNo) : null
     this.interiorDetails = data!.interiorDetails ?? ''
+    this.tyreCondition = data!.tyreCondition ?? null
+    this.accessories = data!.accessories ?? null
     this.bodyCondition = data!.bodyCondition ?? ''
     this.driverName = data!.driverName ?? ''
     this.driverPhoneNo = data!.driverPhoneNo ?? ''

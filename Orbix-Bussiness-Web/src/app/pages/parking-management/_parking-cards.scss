@@ -1,0 +1,51 @@
+/* Shared by Vehicle Register and Parking: cards with a numbered header, card lists, status pills */
+
+.step { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #1f7a4d; color: #fff; font-size: 12px; font-weight: 700; }
+.step.step-warning { background: #f0a500; }
+
+.form-card { background: #fff; border: 1px solid #e3e7ec; border-radius: 10px; margin: 12px 0; box-shadow: 0 2px 6px rgba(35, 50, 74, .05); }
+/* No overflow: hidden on the card, or the dropdowns (Vehicle Type, Colour) are cut off at its edge; the header rounds its own corners */
+.form-card-header { border-radius: 10px 10px 0 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 11px 16px; background: linear-gradient(180deg, #f9fbfa, #f3f6f5); border-bottom: 1px solid #e8ecef; }
+.form-card-header .step { width: 26px; height: 26px; font-size: 13px; flex: 0 0 auto; }
+.form-card-title { font-weight: 600; font-size: 15px; color: #23324a; line-height: 1.2; }
+.form-card-sub { font-size: 12px; color: #8592a0; }
+
+/* Lists: the same card header as the forms, a search box on the right */
+.icon-field { position: relative; }
+.icon-field > .fa { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #a3aeb9; font-size: 14px; pointer-events: none; width: 14px; text-align: center; }
+.icon-field > .form-control { padding-left: 34px; }
+.icon-field:focus-within > .fa { color: #1f7a4d; }
+.list-card .form-card-header { flex-wrap: nowrap; align-items: flex-start; }
+.list-card .list-title { flex: 1 1 auto; min-width: 0; }
+.list-card .form-card-sub { line-height: 1.4; margin-top: 2px; }
+.list-card .list-search { flex: 0 0 300px; margin-left: 12px; }
+.list-card .list-search .form-control { height: 38px; border-color: #d5dbe1; border-radius: 6px; }
+.list-card .list-search .form-control:focus { border-color: #1f7a4d; box-shadow: 0 0 0 3px rgba(31, 122, 77, .12); }
+.list-card .table-responsive { padding: 4px 12px 8px; }
+/* The pager under the table (not the table's right-aligned cells) */
+.list-card > .text-right { padding: 0 12px 12px; }
+.list-table th { font-size: 13px; color: #4a5560; border-top: 0; }
+.list-table td { vertical-align: middle; font-size: 13px; }
+.list-table .btn { margin: 0; }
+/* Bordered, striped list in a rounded frame, with rounded buttons */
+.list-card .table-responsive.grid-wrap { padding: 0; margin: 4px 12px 10px; width: auto; border: 1px solid #dde3e9; border-radius: 8px; }
+.grid-table { margin-bottom: 0; border: 0; }
+.grid-table th, .grid-table td { border-color: #dde3e9; vertical-align: middle; }
+.grid-table thead th { background: #f7f9fa; border-top: 0; border-bottom-width: 1px; }
+.grid-table tr > :first-child { border-left: 0; }
+.grid-table tr > :last-child { border-right: 0; }
+.grid-table tbody tr:last-child td { border-bottom: 0; }
+.grid-table tbody tr:nth-of-type(odd) { background: #f1f4f7; }
+.grid-table tbody tr:nth-of-type(even) { background: #fff; }
+.grid-table tbody tr:hover { background: #eef6f1; }
+.list-card .btn { border-radius: 6px; }
+.list-card ::ng-deep .ngx-pagination a, .list-card ::ng-deep .ngx-pagination button, .list-card ::ng-deep .ngx-pagination .current { border-radius: 6px; }
+@media (max-width: 767px) { .list-card .form-card-header { flex-wrap: wrap; } .list-card .list-search { flex: 1 1 100%; margin: 8px 0 0; } }
+
+/* Status pills */
+.status-pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 12px; padding: 2px 10px; white-space: nowrap; }
+.status-pill.st-PENDING { color: #8a5a00; background: #fff4dc; }
+.status-pill.st-REGISTERED { color: #1f5fa8; background: #e8f1fb; }
+.status-pill.st-CHECKED-IN { color: #1f7a4d; background: #eaf7ee; }
+.status-pill.st-CHECKED-OUT { color: #5a6470; background: #eef0f2; }
+.status-pill.st-OUTSIDE { color: #b02a37; background: #fdecee; }

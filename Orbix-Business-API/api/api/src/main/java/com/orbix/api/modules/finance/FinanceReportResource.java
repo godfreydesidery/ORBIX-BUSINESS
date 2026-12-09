@@ -34,6 +34,7 @@ public class FinanceReportResource {
 	
 	private final CollectionRepository collectionRepository;
 	private final BillReceivableCollectionRepository billReceivableCollectionRepository;
+	private final CashCollectionAccess cashCollectionAccess; // which services and cashiers the caller may see
 	
 	
 	@PostMapping("/finance_reports/get_cash_collections_by_dates")
@@ -48,10 +49,10 @@ public class FinanceReportResource {
 		collections = collectionRepository.findTotalCollectionByDateRangeAndCashier(
                 dateRange.getFrom().atStartOfDay(),
                 dateRange.getTo().atStartOfDay().plusDays(1),
-                nickname
+                cashCollectionAccess.cashier(nickname, request)
         );
 
-	    return ResponseEntity.ok().body(collections);
+	    return ResponseEntity.ok().body(cashCollectionAccess.filterSummary(collections));
 
 	}
 	
@@ -64,10 +65,12 @@ public class FinanceReportResource {
 		
 		List<ICashierCollection> collections;
 		
+		if(!cashCollectionAccess.allowed(CashCollectionAccess.PARKING)) return ResponseEntity.ok().body(new java.util.ArrayList<>());
+		String cashier = cashCollectionAccess.cashier(nickname, request);
 		collections = billReceivableCollectionRepository.getCashierCollectionsByDateAndCashier(
                 dateRange.getFrom().atStartOfDay(),
                 dateRange.getTo().atStartOfDay().plusDays(1),
-                nickname
+                cashier == null ? "" : cashier
         );
 
 	    return ResponseEntity.ok().body(collections);
@@ -88,7 +91,7 @@ public class FinanceReportResource {
 				dateRange.getFrom().atStartOfDay(),
                 dateRange.getTo().atStartOfDay().plusDays(1)
 				);
-	    return ResponseEntity.ok().body(collections);
+	    return ResponseEntity.ok().body(cashCollectionAccess.filter(collections, CashCollectionAccess.PARKING, IParkingCollection::getCashierName, nickname != null ? nickname : dateRange.getNickname(), request));
 
 	}
 	
@@ -105,7 +108,7 @@ public class FinanceReportResource {
 				dateRange.getFrom().atStartOfDay(),
                 dateRange.getTo().atStartOfDay().plusDays(1)
 				);
-	    return ResponseEntity.ok().body(collections);
+	    return ResponseEntity.ok().body(cashCollectionAccess.filter(collections, CashCollectionAccess.PARKING, IParkingServiceCollection::getCashierName, nickname != null ? nickname : dateRange.getNickname(), request));
 	}
 	
 	@PostMapping("/finance_reports/get_sales_detailed_collections_by_dates")
@@ -121,7 +124,7 @@ public class FinanceReportResource {
 				dateRange.getFrom().atStartOfDay(),
                 dateRange.getTo().atStartOfDay().plusDays(1)
 				);
-	    return ResponseEntity.ok().body(collections);
+	    return ResponseEntity.ok().body(cashCollectionAccess.filter(collections, CashCollectionAccess.SALES, ISalesCollection::getCashierName, nickname != null ? nickname : dateRange.getNickname(), request));
 
 	}
 	
@@ -138,7 +141,7 @@ public class FinanceReportResource {
 				dateRange.getFrom().atStartOfDay(),
                 dateRange.getTo().atStartOfDay().plusDays(1)
 				);
-	    return ResponseEntity.ok().body(collections);
+	    return ResponseEntity.ok().body(cashCollectionAccess.filter(collections, CashCollectionAccess.RESTAURANT, IRestaurantSalesCollection::getCashierName, nickname != null ? nickname : dateRange.getNickname(), request));
 
 	}
 	
@@ -155,7 +158,7 @@ public class FinanceReportResource {
 				dateRange.getFrom().atStartOfDay(),
                 dateRange.getTo().atStartOfDay().plusDays(1)
 				);
-	    return ResponseEntity.ok().body(collections);
+	    return ResponseEntity.ok().body(cashCollectionAccess.filter(collections, CashCollectionAccess.STORAGE, IStorageCollection::getCashierName, nickname != null ? nickname : dateRange.getNickname(), request));
 
 	}
 	
@@ -174,7 +177,7 @@ public class FinanceReportResource {
                 dateRange.getTo().atStartOfDay().plusDays(1),
                 bondZoneId
 				);
-	    return ResponseEntity.ok().body(collections);
+	    return ResponseEntity.ok().body(cashCollectionAccess.filter(collections, CashCollectionAccess.BOND, IBondItemCollection::getCashierName, nickname != null ? nickname : dateRange.getNickname(), request));
 
 	}
 	
@@ -191,7 +194,7 @@ public class FinanceReportResource {
 				dateRange.getFrom().atStartOfDay(),
                 dateRange.getTo().atStartOfDay().plusDays(1)
 				);
-	    return ResponseEntity.ok().body(collections);
+	    return ResponseEntity.ok().body(cashCollectionAccess.filter(collections, CashCollectionAccess.MAINTENANCE, IMaintenanceCollection::getCashierName, nickname != null ? nickname : dateRange.getNickname(), request));
 
 	}
 	
@@ -209,7 +212,7 @@ public class FinanceReportResource {
                 dateRange.getTo().atStartOfDay().plusDays(1),
                 dateRange.getNickname()
 				);
-	    return ResponseEntity.ok().body(collections);
+	    return ResponseEntity.ok().body(cashCollectionAccess.filter(collections, CashCollectionAccess.WEIGH, IWeighCollection::getCashierName, nickname != null ? nickname : dateRange.getNickname(), request));
 
 	}
 	
@@ -227,7 +230,7 @@ public class FinanceReportResource {
                 dateRange.getTo().atStartOfDay().plusDays(1),
                 dateRange.getNickname()
 				);
-	    return ResponseEntity.ok().body(collections);
+	    return ResponseEntity.ok().body(cashCollectionAccess.filter(collections, CashCollectionAccess.WORKSHOP, IWorkshopCollection::getCashierName, nickname != null ? nickname : dateRange.getNickname(), request));
 	}
 	
 }

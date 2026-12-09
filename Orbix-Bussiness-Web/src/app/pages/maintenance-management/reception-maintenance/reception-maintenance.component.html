@@ -1,0 +1,508 @@
+<div class="row bottom-30">
+    <div class="col">
+        <div widget class="card">
+            <div class="card-header">
+                <span>Reception Maintenance</span>
+            </div>
+            <div class="card-body widget-body">
+
+                <div *ngIf="!grant(['MTNC-RECEPTION'])" class="alert alert-warning">
+                    You do not have the Reception Maintenance privilege (MTNC-RECEPTION). Ask an administrator to add it to your role.
+                </div>
+
+                <div class="top-actions" *ngIf="grant(['MTNC-RECEPTION'])">
+                    <button type="button" class="btn btn-round-custom action-button" [ngClass]="mode === 'form' && formKind === 'new' ? 'btn-success' : 'btn-outline-success'" (click)="newVehicle()"><i class="fa fa-plus-circle"></i> New Vehicle</button>
+                    <button type="button" class="btn btn-round-custom action-button" [ngClass]="mode === 'form' && formKind === 'existing' ? 'btn-info' : 'btn-outline-info'" (click)="existingVehicle()"><i class="fa fa-search"></i> Existing Vehicle</button>
+                    <button type="button" class="btn btn-round-custom action-button" [ngClass]="mode === 'list' ? 'btn-primary' : 'btn-outline-primary'" (click)="showList()"><i class="fa fa-list-alt"></i> Jobs in the Yard</button>
+                </div>
+
+                <!-- ======================================================= the jobs in the yard -->
+                <div *ngIf="mode === 'list' && grant(['MTNC-RECEPTION'])" class="list-card">
+                    <div class="row mb-2">
+                        <div class="col-md-6"><h5 class="mb-0">Maintenance jobs in the yard</h5></div>
+                        <div class="col-md-6">
+                            <input type="text" class="form-control" placeholder="Search chassis, owner, job no…" [(ngModel)]="filterRecords" (keyup.enter)="searchJobs()" (input)="searchJobs()">
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm table-hover">
+                            <thead>
+                                <tr>
+                                    <td><b>#</b></td>
+                                    <td><b>Job</b></td>
+                                    <td><b>Chassis</b></td>
+                                    <td><b>Reg No</b></td>
+                                    <td><b>Type</b></td>
+                                    <td><b>Owner</b></td>
+                                    <td><b>In since</b></td>
+                                    <td><b>Job card</b></td>
+                                    <td style="text-align: right;"><b>Amount</b></td>
+                                    <td><b>Payment</b></td>
+                                    <td></td>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let j of $any(jobs) | paginate: { itemsPerPage: pageSize, currentPage: page, totalItems: totalJobs }; trackBy: trackById">
+                                    <td>{{ j.sn }}</td>
+                                    <td>{{ j.no }}</td>
+                                    <td>{{ j.chasisNo }}</td>
+                                    <td>{{ j.registrationNo }}</td>
+                                    <td>{{ j.vehicleEquipmentTypeName }}</td>
+                                    <td>{{ j.ownerFirstName }} {{ j.ownerLastName }}</td>
+                                    <td>{{ j.checkedInAt }}</td>
+                                    <td><span class="status-pill" [ngClass]="'card-' + (j.jobCardStatus || 'NONE')">{{ j.jobCardStatus === 'CLOSED' ? 'Closed' : 'Open' }}</span></td>
+                                    <td style="text-align: right;">{{ j.totalAmount | number:'1.2-2' }}</td>
+                                    <td>{{ payLabel(j.payStatus) }}</td>
+                                    <td class="text-nowrap">
+                                        <button class="btn btn-sm btn-outline-success btn-round-custom" (click)="openJob(j.id)"><i class="fa fa-folder-open-o"></i> Open</button>
+                                        <button class="btn btn-sm btn-outline-danger btn-round-custom" *ngIf="j.lines.length > 0 && checkOutProblem(j) === ''" (click)="checkOut(j)" [disabled]="saving"><i class="fa fa-sign-out"></i> Check Out</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="alert alert-info" *ngIf="jobs.length === 0">No maintenance job in the yard.</div>
+                        <pagination-controls *ngIf="totalJobs > pageSize" (pageChange)="pageChanged($event)"></pagination-controls>
+                    </div>
+                </div>
+
+                <!-- ======================================================= the form: new, existing or edit -->
+                <div *ngIf="mode === 'form'">
+                    <div class="form-heading">
+                        <span class="form-heading-icon" [ngClass]="'kind-' + formKind">
+                            <i class="fa" [ngClass]="formKind === 'new' ? 'fa-plus' : formKind === 'existing' ? 'fa-search' : 'fa-pencil'"></i>
+                        </span>
+                        <div>
+                            <div class="form-heading-title">
+                                {{ formKind === 'new' ? 'New Vehicle' : formKind === 'existing' ? 'Existing Vehicle' : 'Edit ' + job?.no }}
+                            </div>
+                            <div class="form-heading-sub">Owner, vehicle and its condition on arrival. Fields marked <span class="req">*</span> are required.</div>
+                        </div>
+                    </div>
+
+                    <!-- Existing Vehicle: choose it first -->
+                    <div class="form-card" *ngIf="formKind === 'existing'">
+                        <div class="form-card-header">
+                            <span class="step"><i class="fa fa-search"></i></span>
+                            <div><div class="form-card-title">Find the vehicle</div><div class="form-card-sub">Search by chassis number</div></div>
+                        </div>
+                        <div class="form-card-body">
+                        <div class="row" *ngIf="!vehicleEquipmentId">
+                            <div class="col-lg-6 search-box">
+                                <input type="text" class="form-control" [(ngModel)]="searchTerm" (input)="searchVehicles()" placeholder="Type at least 3 characters of the chassis number…" autocomplete="off">
+                                <div class="dropdown-menu show mt-1 search-results" *ngIf="searchResults.length > 0">
+                                    <button type="button" class="dropdown-item" *ngFor="let v of searchResults; trackBy: trackById" (click)="chooseVehicle(v)">
+                                        <b>{{ v.chasisNo }}</b> · {{ v.vehicleEquipmentTypeName }} · {{ v.vehicleEquipmentColor }} <span class="text-muted" *ngIf="v.registrationNo">· {{ v.registrationNo }}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div *ngIf="vehicleEquipmentId" class="chosen-vehicle">
+                            <span><i class="fa fa-car"></i> <b>{{ chasisNo }}</b> · {{ vehicleEquipmentTypeName }}<ng-container *ngIf="vehicleEquipmentColor"> · <span class="swatch" [style.background]="colourSwatch(vehicleEquipmentColor)"></span>{{ colourLabel(vehicleEquipmentColor) }}</ng-container></span>
+                            <az-maintenance-history [chasisNo]="chasisNo"></az-maintenance-history>
+                            <button type="button" class="btn btn-outline-success btn-round-custom text-nowrap" (click)="changeVehicle()"><i class="fa fa-exchange"></i> Choose another vehicle</button>
+                        </div>
+                        </div>
+                    </div>
+
+                    <ng-container *ngIf="formReady">
+                        <div class="row form-columns">
+                            <div class="col-xl-7">
+                                <div class="form-card">
+                                    <div class="form-card-header">
+                                        <span class="step">1</span>
+                                        <div><div class="form-card-title">Owner</div><div class="form-card-sub">Who brought the vehicle in</div></div>
+                                    </div>
+                                    <div class="form-card-body row">
+                                        <div class="col-md-4 form-group">
+                                            <label>First Name<span class="req">*</span></label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-user"></i>
+                                                <input type="text" class="form-control" [(ngModel)]="ownerFirstName" placeholder="First name" autocomplete="off">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4 form-group">
+                                            <label>Middle Name</label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-user-o"></i>
+                                                <input type="text" class="form-control" [(ngModel)]="ownerMiddleName" placeholder="Middle name" autocomplete="off">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4 form-group">
+                                            <label>Last Name<span class="req">*</span></label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-user"></i>
+                                                <input type="text" class="form-control" [(ngModel)]="ownerLastName" placeholder="Last name" autocomplete="off">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4 form-group">
+                                            <label>Phone No</label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-phone"></i>
+                                                <input type="text" class="form-control" [(ngModel)]="ownerPhoneNo" placeholder="e.g. 0712 345 678" autocomplete="off">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4 form-group">
+                                            <label>Email</label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-envelope-o"></i>
+                                                <input type="text" class="form-control" [(ngModel)]="ownerEmail" placeholder="name@example.com" autocomplete="off">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4 form-group">
+                                            <label>Company</label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-building-o"></i>
+                                                <input type="text" class="form-control" [(ngModel)]="ownerCompanyName" placeholder="If owned by a company" autocomplete="off">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4 form-group">
+                                            <label>ID Type</label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-id-card-o"></i>
+                                                <select class="form-control" [(ngModel)]="ownerIdType" [class.is-empty]="!ownerIdType">
+                                                    <option value="">Select ID type</option>
+                                                    <option>NIDA</option>
+                                                    <option>PASSPORT</option>
+                                                    <option>DRIVING LICENSE</option>
+                                                    <option>VOTER ID</option>
+                                                    <option>OTHER</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-8 form-group">
+                                            <label>ID No</label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-hashtag"></i>
+                                                <input type="text" class="form-control" [(ngModel)]="ownerIdNo" placeholder="ID number" autocomplete="off">
+                                            </div>
+                                        </div>
+                                        <div class="col-12 form-group">
+                                            <label>Address</label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-map-marker"></i>
+                                                <input type="text" class="form-control" [(ngModel)]="ownerAddress" placeholder="Street, area, town" autocomplete="off">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-xl-5">
+                                <div class="form-card">
+                                    <div class="form-card-header">
+                                        <span class="step">2</span>
+                                        <div><div class="form-card-title">Vehicle</div><div class="form-card-sub">How to identify it</div></div>
+                                    </div>
+                                    <div class="form-card-body row">
+                                        <div class="col-md-6 form-group">
+                                            <label>Chassis No<span class="req">*</span></label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-barcode"></i>
+                                                <input type="text" class="form-control" [(ngModel)]="chasisNo" placeholder="Chassis number" [readonly]="formKind === 'existing'" autocomplete="off">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6 form-group">
+                                            <label>Registration No</label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-car"></i>
+                                                <input type="text" class="form-control" [(ngModel)]="registrationNo" placeholder="e.g. T 123 ABC" autocomplete="off">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6 form-group">
+                                            <label>Vehicle Type<span class="req">*</span></label>
+                                            <ng-select [items]="vehicleEquipmentTypes" bindLabel="name" bindValue="name" placeholder="Select type" [(ngModel)]="vehicleEquipmentTypeName"></ng-select>
+                                        </div>
+                                        <div class="col-md-6 form-group">
+                                            <label>Colour</label>
+                                            <ng-select [items]="colourItems" bindLabel="label" bindValue="value" placeholder="Select colour" [(ngModel)]="vehicleEquipmentColor" class="colour-select" dropdownPosition="bottom">
+                                                <ng-template ng-label-tmp let-item="item">
+                                                    <span class="swatch" [style.background]="item.swatch"></span> {{ item.label }}
+                                                </ng-template>
+                                                <ng-template ng-option-tmp let-item="item">
+                                                    <span class="swatch" [style.background]="item.swatch"></span> {{ item.label }}
+                                                </ng-template>
+                                            </ng-select>
+                                        </div>
+                                        <div class="col-md-6 form-group">
+                                            <label>Card No</label>
+                                            <div class="icon-field">
+                                                <i class="fa fa-credit-card"></i>
+                                                <input type="text" class="form-control" [(ngModel)]="cardNo" placeholder="Card number" autocomplete="off">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6 form-group">
+                                            <label>Tracking Device</label>
+                                            <div class="segmented">
+                                                <button type="button" [class.active]="deviceStatus === 'ATTACHED'" (click)="deviceStatus = 'ATTACHED'"><i class="fa fa-check"></i> Attached</button>
+                                                <button type="button" [class.active]="deviceStatus === 'NOT-ATTACHED'" (click)="deviceStatus = 'NOT-ATTACHED'">Not attached</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-card">
+                            <div class="form-card-header">
+                                <span class="step">3</span>
+                                <div><div class="form-card-title">Condition Checklist</div><div class="form-card-sub">Tap No for anything missing or damaged on arrival</div></div>
+                                <span class="checklist-summary" [class.has-missing]="missingCount() > 0">
+                                    <i class="fa" [ngClass]="missingCount() === 0 ? 'fa-check-circle' : 'fa-exclamation-circle'"></i>
+                                    {{ missingCount() === 0 ? 'All items present' : missingCount() + (missingCount() === 1 ? ' item missing or damaged' : ' items missing or damaged') }}
+                                </span>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-round-custom" *ngIf="missingCount() > 0" (click)="markAllPresent()">Mark all present</button>
+                            </div>
+                            <div class="form-card-body">
+                                <div class="checklist-grid">
+                                    <div class="check-tile" *ngFor="let item of checklistPairs" [class.missing]="flag(item.left) === 'NO' || flag(item.right) === 'NO'">
+                                        <div class="check-name">{{ item.label }}</div>
+                                        <div class="check-sides">
+                                            <div class="check-side" *ngFor="let side of [{ name : 'Left', key : item.left }, { name : 'Right', key : item.right }]">
+                                                <span class="side-name">{{ side.name }}</span>
+                                                <div class="yes-no">
+                                                    <button type="button" [class.yes]="flag(side.key) === 'YES'" (click)="setFlag(side.key, 'YES')">Yes</button>
+                                                    <button type="button" [class.no]="flag(side.key) === 'NO'" (click)="setFlag(side.key, 'NO')">No</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="check-tile single" *ngFor="let item of checklistSingles" [class.missing]="flag(item.key) === 'NO'">
+                                        <div class="check-name">{{ item.label }}</div>
+                                        <div class="yes-no">
+                                            <button type="button" [class.yes]="flag(item.key) === 'YES'" (click)="setFlag(item.key, 'YES')">Yes</button>
+                                            <button type="button" [class.no]="flag(item.key) === 'NO'" (click)="setFlag(item.key, 'NO')">No</button>
+                                        </div>
+                                    </div>
+                                    <div class="check-tile single" [class.missing]="hasKeys === 'NO'">
+                                        <div class="check-name">Keys</div>
+                                        <div class="yes-no">
+                                            <button type="button" [class.yes]="hasKeys === 'YES'" (click)="hasKeys = 'YES'">Yes</button>
+                                            <button type="button" [class.no]="hasKeys === 'NO'" (click)="hasKeys = 'NO'">No</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-card">
+                            <div class="form-card-header">
+                                <span class="step">4</span>
+                                <div><div class="form-card-title">Customer's Report</div><div class="form-card-sub">What the customer says is wrong</div></div>
+                            </div>
+                            <div class="form-card-body">
+                                <textarea class="form-control" rows="3" [(ngModel)]="comments" placeholder="e.g. Brakes are noisy, engine light is on"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Stays in view while scrolling -->
+                        <div class="form-footer">
+                            <span class="form-footer-hint" *ngIf="formProblem()"><i class="fa fa-info-circle"></i> {{ formProblem() }}</span>
+                            <span class="form-footer-hint ok" *ngIf="!formProblem()"><i class="fa fa-check-circle"></i> Ready to save</span>
+                            <button type="button" class="btn btn-outline-secondary btn-round-custom" (click)="cancelForm()">Cancel</button>
+                            <button type="button" class="btn btn-success btn-round-custom" (click)="save()" [disabled]="saving || formProblem() !== ''">
+                                <i class="fa fa-save"></i> {{ formKind === 'edit' ? 'Save Changes' : 'Save' }}
+                            </button>
+                        </div>
+                    </ng-container>
+                </div>
+
+                <!-- ======================================================= one saved job: details left, job card right -->
+                <div *ngIf="mode === 'job' && job" class="row">
+
+                    <!-- Left: Edit and History on top, then the owner, the last visit and the condition checklist -->
+                    <div class="col-lg-5">
+                        <div class="job-actions">
+                            <button type="button" class="btn btn-warning btn-round-custom btn-sm text-nowrap" (click)="editJob()" [disabled]="!jobOpen" [title]="jobOpen ? 'Edit the details' : 'Reopen the job card to edit'">
+                                <i class="fa fa-pencil"></i> Edit
+                            </button>
+                            <az-maintenance-history [chasisNo]="job.chasisNo" [backParams]="{ id: job.id }" [small]="true"></az-maintenance-history>
+                            <button type="button" class="btn btn-outline-danger btn-round-custom btn-sm text-nowrap" (click)="checkOut(job)"
+                                    [disabled]="saving || checkOutProblem(job) !== ''" [title]="checkOutProblem(job) || 'The vehicle leaves the yard'">
+                                <i class="fa fa-sign-out"></i> Check Out
+                            </button>
+                            <span class="checkout-hint" *ngIf="checkOutProblem(job)"><i class="fa fa-info-circle"></i> {{ checkOutProblem(job) }}</span>
+                        </div>
+
+                        <div class="form-section">
+                            <div class="form-section-title">
+                                <i class="fa fa-car"></i> {{ job.no }}
+                                <span class="details-date">In since {{ job.checkedInAt }} · by {{ job.checkedInBy }}</span>
+                            </div>
+
+                            <div class="table-title">Owner</div>
+                            <table class="table table-sm table-bordered info-table">
+                                <tbody>
+                                    <tr><th>First Name</th><td>{{ job.ownerFirstName }}</td></tr>
+                                    <tr><th>Last Name</th><td>{{ job.ownerLastName }}</td></tr>
+                                    <tr><th>Middle Name</th><td>{{ job.ownerMiddleName || '—' }}</td></tr>
+                                    <tr><th>Address</th><td>{{ job.ownerAddress || '—' }}</td></tr>
+                                    <tr><th>ID Type</th><td>{{ job.ownerIdType || '—' }}</td></tr>
+                                    <tr><th>ID No</th><td>{{ job.ownerIdNo || '—' }}</td></tr>
+                                    <tr><th>Phone No</th><td>{{ job.ownerPhoneNo || '—' }}</td></tr>
+                                    <tr *ngIf="job.ownerCompanyName"><th>Company</th><td>{{ job.ownerCompanyName }}</td></tr>
+                                    <tr *ngIf="job.ownerEmail"><th>Email</th><td>{{ job.ownerEmail }}</td></tr>
+                                </tbody>
+                            </table>
+
+                            <div class="last-visit">
+                                <i class="fa fa-history"></i> Last Visit:
+                                <b *ngIf="job.lastVisitAt">{{ job.lastVisitAt }} <span class="text-muted">({{ job.lastVisitNo }})</span></b>
+                                <b *ngIf="!job.lastVisitAt">First visit</b>
+                            </div>
+                        </div>
+
+                        <div class="form-section">
+                            <div class="form-section-title">
+                                <i class="fa fa-check-square-o"></i> Condition Checklist
+                                <span class="checklist-summary" [class.has-missing]="checklistMissing(job) > 0">
+                                    {{ checklistMissing(job) === 0 ? 'All items present' : checklistMissing(job) + (checklistMissing(job) === 1 ? ' item missing or damaged' : ' items missing or damaged') }}
+                                </span>
+                            </div>
+                            <table class="table table-sm table-bordered checklist-table">
+                                <thead><tr><th>Item</th><th class="mark">Left</th><th class="mark">Right</th></tr></thead>
+                                <tbody>
+                                    <ng-container *ngFor="let row of checklistRows(job)">
+                                        <tr *ngIf="row.right !== null">
+                                            <td>{{ row.label }}</td>
+                                            <td class="mark" [class.bad]="!row.left">{{ row.left ? '✓' : '✗' }}</td>
+                                            <td class="mark" [class.bad]="!row.right">{{ row.right ? '✓' : '✗' }}</td>
+                                        </tr>
+                                    </ng-container>
+                                </tbody>
+                            </table>
+                            <table class="table table-sm table-bordered checklist-table">
+                                <tbody>
+                                    <tr *ngFor="let pair of checklistSinglePairs(job)">
+                                        <ng-container *ngFor="let item of pair">
+                                            <td>{{ item.label }}</td>
+                                            <td class="mark" [class.bad]="!item.left">{{ item.left ? '✓' : '✗' }}</td>
+                                        </ng-container>
+                                        <td *ngIf="pair.length === 1" colspan="2"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Right: the vehicle, then the job card -->
+                    <div class="col-lg-7">
+                        <div class="form-section">
+                            <div class="form-section-title"><i class="fa fa-car"></i> Vehicle</div>
+                            <table class="table table-sm table-bordered info-table">
+                                <tbody>
+                                    <tr><th>Registration No</th><td>{{ job.registrationNo || '—' }}</td></tr>
+                                    <tr><th>Chassis No</th><td>{{ job.chasisNo }}</td></tr>
+                                    <tr><th>Vehicle Type</th><td>{{ job.vehicleEquipmentTypeName }}</td></tr>
+                                    <tr *ngIf="job.vehicleEquipmentColor"><th>Colour</th><td><span class="swatch" [style.background]="colourSwatch(job.vehicleEquipmentColor)"></span> {{ colourLabel(job.vehicleEquipmentColor) }}</td></tr>
+                                    <tr *ngIf="job.cardNo"><th>Card No</th><td>{{ job.cardNo }}</td></tr>
+                                    <tr><th>Tracking Device</th><td>{{ job.deviceStatus === '1' ? 'Attached' : 'Not attached' }}</td></tr>
+                                    <tr *ngIf="job.comments"><th>Comments</th><td>{{ job.comments }}</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Open job card: Add saves a draft line, Submit bills them -->
+                        <div class="form-section" *ngIf="jobOpen">
+                            <div class="form-section-title">
+                                <i class="fa fa-wrench"></i> Open Job Card · {{ job.jobCardNo }}
+                                <span class="status-pill card-OPEN">Open</span>
+                            </div>
+                            <div class="entry-row">
+                                <div class="entry-issue">
+                                    <label>Issue<span class="req">*</span></label>
+                                    <ng-select [items]="issueTypes" bindLabel="name" bindValue="name" placeholder="Select issue" [(ngModel)]="entryIssue"></ng-select>
+                                </div>
+                                <div class="entry-cost">
+                                    <label>Cost<span class="req">*</span></label>
+                                    <input type="number" min="0" class="form-control" [(ngModel)]="entryCost">
+                                </div>
+                                <div class="entry-days">
+                                    <label>Days</label>
+                                    <input type="number" min="1" class="form-control" [(ngModel)]="entryDays">
+                                </div>
+                                <div class="entry-tech">
+                                    <label>Tech Name<span class="req">*</span></label>
+                                    <input type="text" class="form-control" [(ngModel)]="entryTechnician" (keyup.enter)="addProblem()" autocomplete="off">
+                                </div>
+                                <div class="entry-add">
+                                    <button type="button" class="btn btn-primary btn-round-custom" (click)="addProblem()" [disabled]="saving || entryProblem() !== ''" [title]="entryProblem()">
+                                        <i class="fa fa-plus"></i> Add
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="alert alert-warning mt-2 mb-2" *ngIf="issueTypes.length === 0">
+                                No issue types yet: add them in Admin › Maintenance Management › Issue Types.
+                            </div>
+
+                            <table class="table table-sm table-bordered lines-table">
+                                <thead>
+                                    <tr><th>SN</th><th>Issue</th><th class="num">Cost</th><th class="num">Days</th><th>Name</th><th></th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr *ngFor="let l of draftLines; let i = index; trackBy: trackById">
+                                        <td>{{ i + 1 }}</td>
+                                        <td>{{ l.maintenanceIssueTypeName }}</td>
+                                        <td class="num">{{ l.price | number:'1.2-2' }}</td>
+                                        <td class="num">{{ l.noOfDays }}</td>
+                                        <td>{{ l.technicianName }}</td>
+                                        <td class="action-cell">
+                                            <button type="button" class="btn btn-sm btn-danger btn-round-custom" (click)="removeProblem(l)" [disabled]="saving"><i class="fa fa-trash"></i> Delete</button>
+                                        </td>
+                                    </tr>
+                                    <tr *ngIf="draftLines.length === 0">
+                                        <td colspan="6" class="text-muted text-center">No problem added yet</td>
+                                    </tr>
+                                    <tr *ngIf="draftLines.length > 0">
+                                        <td colspan="2" class="num"><b>Total</b></td>
+                                        <td class="num"><b>{{ draftTotal | number:'1.2-2' }}</b></td>
+                                        <td colspan="3"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <div class="form-buttons">
+                                <button type="button" class="btn btn-success btn-round-custom" (click)="closeJobCard()" [disabled]="saving || draftLines.length === 0">
+                                    <i class="fa fa-check"></i> Submit
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Submitted: what went to the cashier -->
+                        <div class="form-section" *ngIf="!jobOpen">
+                            <div class="form-section-title">
+                                <i class="fa fa-file-text-o"></i> Job Card {{ job.jobCardNo }}
+                                <span class="status-pill card-CLOSED">Submitted</span>
+                                <span class="details-date">by {{ job.closedBy }} on {{ job.closedAt }}</span>
+                            </div>
+                            <table class="table table-sm table-bordered lines-table">
+                                <thead>
+                                    <tr><th>SN</th><th>Issue</th><th class="num">Cost</th><th class="num">Days</th><th>Name</th><th>Payment</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr *ngFor="let l of job.lines; let i = index; trackBy: trackById">
+                                        <td>{{ i + 1 }}</td>
+                                        <td>{{ l.maintenanceIssueTypeName }}</td>
+                                        <td class="num">{{ l.price | number:'1.2-2' }}</td>
+                                        <td class="num">{{ l.noOfDays }}</td>
+                                        <td>{{ l.technicianName }}</td>
+                                        <td><span class="pay-pill" [ngClass]="'pay-' + l.payStatus">{{ payLabel(l.payStatus) }}</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td colspan="2" class="num"><b>Total</b></td>
+                                        <td class="num"><b>{{ job.totalAmount | number:'1.2-2' }}</b></td>
+                                        <td colspan="2" class="num">Paid {{ job.paidAmount | number:'1.2-2' }}</td>
+                                        <td><span class="pay-pill" [ngClass]="'pay-' + job.payStatus">{{ payLabel(job.payStatus) }}</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <div class="form-buttons" *ngIf="grant(['MTNC-REOPEN']) && job.paidAmount === 0">
+                                <button type="button" class="btn btn-outline-danger btn-round-custom" (click)="reopenJobCard()" [disabled]="saving">
+                                    <i class="fa fa-undo"></i> Reopen Job Card
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>

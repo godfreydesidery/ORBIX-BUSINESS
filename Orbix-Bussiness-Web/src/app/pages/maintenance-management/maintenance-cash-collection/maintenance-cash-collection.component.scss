@@ -1,0 +1,40 @@
+/* Filters */
+.filter-bar { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 16px;
+  border: 1px solid #e3e7ec; border-radius: 10px; background: linear-gradient(180deg, #f9fbfa, #f3f6f5); }
+.filter-field { flex: 1 1 200px; max-width: 280px; }
+.filter-field label { display: block; font-weight: 600; font-size: 13px; color: #34404c; margin-bottom: 4px; }
+.filter-field label .fa { color: #1f7a4d; margin-right: 3px; }
+.filter-field .form-control { height: 38px; border-radius: 6px; }
+.filter-field .form-control:focus { border-color: #1f7a4d; box-shadow: 0 0 0 3px rgba(31, 122, 77, .12); }
+.filter-action { margin-left: auto; }
+.filter-action .btn { margin: 0; height: 38px; }
+
+/* Totals at a glance */
+.stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+.stat { border: 1px solid #e3e7ec; border-left: 4px solid #6c7a89; border-radius: 8px; background: #fff; padding: 8px 14px; display: flex; flex-direction: column; box-shadow: 0 2px 6px rgba(35, 50, 74, .05); }
+.stat span { font-size: 12px; color: #6c7a89; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+.stat b { font-size: 20px; color: #23324a; }
+.stat.total { border-left-color: #28a745; }
+.stat.total b { color: #1f7a4d; }
+.stat.count { border-left-color: #1f5fa8; }
+.stat.vehicles { border-left-color: #f0ad4e; }
+
+/* The list */
+.cc-card { border: 1px solid #e3e7ec; border-radius: 10px; background: #fff; padding: 0 14px 12px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(35, 50, 74, .05); color: #23324a; }
+.cc-card-header { display: flex; align-items: center; gap: 10px; margin: 0 -14px 12px; padding: 8px 14px; border-radius: 10px 10px 0 0;
+  background: linear-gradient(180deg, #f9fbfa, #f3f6f5); border-bottom: 1px solid #e8ecef; font-weight: 600; font-size: 15px; color: #23324a; min-height: 46px; }
+.cc-card-header .fa-wrench { color: #1f7a4d; margin-right: 6px; }
+.cc-card-header .btn { margin: 0 0 0 auto; }
+.cc-table { margin-bottom: 8px; }
+.cc-table th { background: #f8f9fb; font-size: 13px; color: #4a5560; white-space: nowrap; font-weight: 600; }
+.cc-table td { font-size: 13px; vertical-align: middle; }
+.cc-table .sn { width: 1%; }
+.cc-table .num { text-align: right; white-space: nowrap; }
+.cc-table .nowrap { white-space: nowrap; }
+.cc-table .amount { font-weight: 600; }
+.cc-table .issue { font-weight: 600; color: #1f5fa8; }
+.cc-table .total-row td { font-weight: 700; background: #fbfcfd; }
+.cc-table .total-row .num { color: #1f7a4d; font-size: 14px; }
+.empty { text-align: center; color: #9aa5b1; padding: 22px 0 14px; }
+.empty .fa { font-size: 28px; display: block; margin-bottom: 6px; }
+@media (max-width: 576px) { .stat-row { grid-template-columns: 1fr; } }

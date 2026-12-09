@@ -238,8 +238,8 @@ public class MaintenanceServiceController implements MaintenanceService {
 		statuses.add("PENDING");
 		statuses.add("CHECKED-IN");
 
-		// One page, newest first (the screen showed the full list reversed), searched on the shown columns
-		Page<Maintenance> maintenances = maintenanceRepository.getPageByStatusIn(statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		// Reception jobs are left out. One page, newest first (the screen showed the full list reversed), searched on the shown columns
+		Page<Maintenance> maintenances = maintenanceRepository.getWorkshopPageByStatusIn(statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
 		List<MaintenanceResponseDTO> maintenanceResponses = new ArrayList<>();
 
 		for(Maintenance maintenance : maintenances) {
@@ -415,6 +415,7 @@ public class MaintenanceServiceController implements MaintenanceService {
 		
 		maintenance.setVehicleEquipmentCategory("IN-TRANSIT");
 		maintenance.setVehicleEquipment(vehicleEquipment_.get());
+		maintenance.setSource(Maintenance.SOURCE_WORKSHOP);
 		
 		
 		
@@ -624,6 +625,7 @@ public class MaintenanceServiceController implements MaintenanceService {
 		maintenanceResponse.setComments(maintenance.getComments());
 		//maintenance.setImage(maintenanceRequest.getImage());
 		maintenanceResponse.setStatus(maintenance.getStatus());
+		maintenanceResponse.setSource(maintenance.getSource() != null ? maintenance.getSource() : Maintenance.SOURCE_WORKSHOP);
 		//maintenanceResponse.setCompanyId(maintenance.getCompany().getId().toString());
 		maintenanceResponse.setBranchId(maintenance.getBranch().getId().toString());
 		

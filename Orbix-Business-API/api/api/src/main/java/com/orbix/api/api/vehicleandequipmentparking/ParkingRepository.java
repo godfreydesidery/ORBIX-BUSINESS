@@ -122,11 +122,22 @@ public interface ParkingRepository extends JpaRepository<Parking, Long> {
 			+ " OR LOWER(p.ownerPhoneNo) LIKE :search OR LOWER(p.agentName) LIKE :search OR LOWER(p.cardNo) LIKE :search"
 			+ " OR LOWER(p.billingType) LIKE :search OR LOWER(p.status) LIKE :search OR LOWER(t.name) LIKE :search)";
 
-	@Query("SELECT p FROM Parking p LEFT JOIN p.vehicleEquipmentType t WHERE p.status IN :statuses AND " + PARKING_SEARCH)
+	/*
+	 * Newest first, as "p.id + 0" and not "p.id": sorted on the bare id, with a LIMIT, the database walks the whole table
+	 * backwards by primary key and tests every parking ever recorded, about 0.3 s per search on 48,000 parkings. With the
+	 * expression it reads only the parkings with the given statuses through the status index, then sorts those few.
+	 * Callers pass an unsorted page, so this order is the only one.
+	 */
+	String NEWEST_FIRST = " ORDER BY p.id + 0 DESC";
+
+	@Query(value = "SELECT p FROM Parking p LEFT JOIN p.vehicleEquipmentType t WHERE p.status IN :statuses AND " + PARKING_SEARCH + NEWEST_FIRST,
+			countQuery = "SELECT COUNT(p) FROM Parking p LEFT JOIN p.vehicleEquipmentType t WHERE p.status IN :statuses AND " + PARKING_SEARCH)
 	Page<Parking> getPageByStatusIn(@Param("statuses") List<String> statuses, @Param("search") String search, Pageable pageable);
 
 	// Parkings with at least one bill whose discount has the given status
-	@Query("SELECT p FROM Parking p LEFT JOIN p.vehicleEquipmentType t WHERE p.status IN :statuses"
+	@Query(value = "SELECT p FROM Parking p LEFT JOIN p.vehicleEquipmentType t WHERE p.status IN :statuses"
+			+ " AND EXISTS (SELECT b.id FROM ParkingBillReceivable b WHERE b.parking = p AND b.discountStatus = :discountStatus) AND " + PARKING_SEARCH + NEWEST_FIRST,
+			countQuery = "SELECT COUNT(p) FROM Parking p LEFT JOIN p.vehicleEquipmentType t WHERE p.status IN :statuses"
 			+ " AND EXISTS (SELECT b.id FROM ParkingBillReceivable b WHERE b.parking = p AND b.discountStatus = :discountStatus) AND " + PARKING_SEARCH)
 	Page<Parking> getPageByStatusInAndDiscountStatus(@Param("statuses") List<String> statuses, @Param("discountStatus") String discountStatus, @Param("search") String search, Pageable pageable);
 

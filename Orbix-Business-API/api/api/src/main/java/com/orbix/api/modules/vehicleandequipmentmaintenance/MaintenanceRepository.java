@@ -1,5 +1,7 @@
 package com.orbix.api.modules.vehicleandequipmentmaintenance;
 
+import com.orbix.api.modules.adminunits.Branch;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -41,6 +43,24 @@ public interface MaintenanceRepository extends JpaRepository<Maintenance, Long> 
 
 	@Query("SELECT m FROM Maintenance m LEFT JOIN m.vehicleEquipmentType t WHERE m.status IN :statuses AND " + MAINTENANCE_SEARCH)
 	Page<Maintenance> getPageByStatusIn(@Param("statuses") List<String> statuses, @Param("search") String search, Pageable pageable);
+
+	// The workshop's Maintenance list: reception jobs are run and billed by reception, so they are left out
+	@Query("SELECT m FROM Maintenance m LEFT JOIN m.vehicleEquipmentType t WHERE m.status IN :statuses"
+			+ " AND (m.source IS NULL OR m.source <> 'RECEPTION') AND " + MAINTENANCE_SEARCH)
+	Page<Maintenance> getWorkshopPageByStatusIn(@Param("statuses") List<String> statuses, @Param("search") String search, Pageable pageable);
+
+	// Reception › Maintenance: the branch's reception jobs
+	@Query("SELECT m FROM Maintenance m LEFT JOIN m.vehicleEquipmentType t WHERE m.status IN :statuses"
+			+ " AND m.source = 'RECEPTION' AND m.branch = :branch AND " + MAINTENANCE_SEARCH)
+	Page<Maintenance> getReceptionPageByStatusIn(@Param("statuses") List<String> statuses, @Param("branch") Branch branch, @Param("search") String search, Pageable pageable);
+
+	// A chassis can be in only one open maintenance at a time
+	@Query("SELECT COUNT(m) > 0 FROM Maintenance m WHERE LOWER(TRIM(m.chasisNo)) = LOWER(TRIM(:chasisNo)) AND m.status IN :statuses")
+	boolean existsByChasisNoAndStatusIn(@Param("chasisNo") String chasisNo, @Param("statuses") List<String> statuses);
+
+	// Maintenance history: every maintenance of the chassis, whichever vehicle record it was opened on
+	@Query("SELECT m FROM Maintenance m WHERE LOWER(TRIM(m.chasisNo)) = LOWER(TRIM(:chasisNo)) ORDER BY m.id DESC")
+	List<Maintenance> findAllByChasisNoNewestFirst(@Param("chasisNo") String chasisNo);
 
 	// Maintenances with at least one open job card issue (same rows as findAllByStatusInAndOpenMaintenanceJobCardIssues)
 	@Query("SELECT m FROM Maintenance m LEFT JOIN m.vehicleEquipmentType t WHERE m.status IN :statuses"

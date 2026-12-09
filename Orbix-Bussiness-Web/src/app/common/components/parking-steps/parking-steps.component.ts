@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { AuthService } from 'src/app/auth.service';
-import { IParking, IParkingInspection, IParkingSignature } from 'src/app/domain/parking';
+import { IParking, IParkingInspection, IParkingSignature, inspectionChoiceLabel } from 'src/app/domain/parking';
 import { environment } from 'src/environments/environment';
 
 const API_URL = environment.apiUrl;
@@ -66,6 +66,8 @@ export class ParkingStepsComponent {
   yesNo(value : any) : string {
     return value == true ? 'YES' : 'NO'
   }
+
+  choiceLabel = inspectionChoiceLabel
 
   deviceText() : string {
     const p : any = this.parking

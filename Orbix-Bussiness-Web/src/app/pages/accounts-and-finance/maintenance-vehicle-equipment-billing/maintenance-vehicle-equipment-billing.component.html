@@ -2,52 +2,89 @@
     <div class="col">
         <div widget class="card">
             <div class="card-header">
-                <span>Good Maintenance Billing</span>
+                <span>Maintenance Billing</span>
             </div>
-            <div class="card-body widget-body"> 
-                <div class="row">
-                    <div class="col-lg-12">
-                        <button type="button" class="btn btn-success btn-round-custom" (click)="refresh()">Refresh</button>
+            <div class="card-body widget-body">
+                <div class="page-toolbar">
+                    <button type="button" class="btn btn-sm btn-outline-success btn-round-custom" (click)="refreshAll()"><i class="fa fa-refresh"></i> Refresh</button>
+                </div>
+
+                <!-- The vehicle and its owner -->
+                <div class="vehicle-panel" *ngIf="vehicle">
+                    <div class="vehicle-panel-header">
+                        <span><i class="fa fa-car"></i> Vehicle</span>
+                        <span class="vehicle-panel-no">{{ vehicle.no }}</span>
+                        <span class="vehicle-panel-date" *ngIf="$any(vehicle).checkedInAt">In since {{ $any(vehicle).checkedInAt }}</span>
+                    </div>
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <table class="table table-sm table-bordered info-table mb-2">
+                                <tbody>
+                                    <tr>
+                                        <th>Chassis No</th><td>{{ vehicle.chasisNo || '—' }}</td>
+                                        <th>Reg No</th><td>{{ vehicle.registrationNo || '—' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Type</th><td>{{ vehicle.vehicleEquipmentTypeName || '—' }}</td>
+                                        <th>Colour</th>
+                                        <td>
+                                            <ng-container *ngIf="vehicle.vehicleEquipmentColor; else noColour"><span class="swatch" [style.background]="colourSwatch(vehicle.vehicleEquipmentColor)"></span>{{ colourLabel(vehicle.vehicleEquipmentColor) }}</ng-container>
+                                            <ng-template #noColour>—</ng-template>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="col-lg-6">
+                            <table class="table table-sm table-bordered info-table mb-2">
+                                <tbody>
+                                    <tr>
+                                        <th>Owner</th><td>{{ [vehicle.ownerFirstName, vehicle.ownerMiddleName, vehicle.ownerLastName].join(' ').trim() || '—' }}</td>
+                                        <th>Phone No</th><td>{{ vehicle.ownerPhoneNo || '—' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Address</th><td>{{ vehicle.ownerAddress || '—' }}</td>
+                                        <ng-container *ngIf="vehicle.ownerCompanyName; else ownerIdCell"><th>Company</th><td>{{ vehicle.ownerCompanyName }}</td></ng-container>
+                                        <ng-template #ownerIdCell><th>ID</th><td>{{ ownerId || '—' }}</td></ng-template>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
-                <hr>
+
+                <!-- Totals at a glance -->
+                <div class="stat-row" *ngIf="maintenanceJobCardIssueBillReceivables.length > 0">
+                    <div class="stat"><span>Billed</span><b>{{ itemsTotal | number:'1.2-2' }}</b></div>
+                    <div class="stat paid"><span>Paid</span><b>{{ itemsPaid | number:'1.2-2' }}</b></div>
+                    <div class="stat due" [class.cleared]="totalBillReceivable <= 0"><span>Outstanding</span><b>{{ totalBillReceivable | number:'1.2-2' }}</b></div>
+                </div>
 
                 <div class="row">
+                    <!-- What was done -->
                     <div class="col-lg-6">
-                        <div><h4>Maintenance billing</h4></div>
-                        <div class="row">
-                            <div class="col-sm-12">
-                                <!-- <button type="button" class="btn btn-primary btn-round-custom" (click)="clearMaintenanceJobCardIssueBill()" (click)="saveMaintenanceJobCardIssueBill()">Bill to Current Date</button> -->
-                                <!-- <button type="button" class="btn btn-primary btn-round-custom" (click)="clearMaintenanceJobCardIssueBill()" data-toggle="modal" data-target="#maintenance-bill-to-future-modal">Bill to Future Date</button> -->
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="col-sm-12 table-responsive">
-                                <table class="table table-striped table-sm">
+                        <div class="bill-card">
+                            <div class="bill-card-header"><i class="fa fa-list-alt"></i> Job Card Items</div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered bill-table mb-0">
                                     <thead>
-                                        <tr>
-                                            <td>#</td>
-                                            <td>Description</td>
-                                            <td>Price&#64;</td> 
-                                            <td>Qty</td>
-                                            <!-- <td>Discount</td> -->
-                                            <td>Total</td>
-                                            <td>Status</td>
-                                            <td>Action</td>
-                                        </tr>
+                                        <tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Amount</th><th>Status</th></tr>
                                     </thead>
                                     <tbody>
                                         <tr *ngFor="let p of maintenanceJobCardIssueBillReceivables; trackBy: trackById">
-                                            <td>{{p.sn}}</td>
-                                            <td>{{p.description}}</td>
-                                            <td style="text-align: right;">{{p.price | currency:'':''}}</td>
-                                            <td>{{p.qty}}</td>
-                                            <!-- <td style="text-align: right;">{{p.discount | currency:'':''}}</td> -->
-                                            <td style="text-align: right;">{{p.price | currency:'':''}}</td>
-                                            <td>{{p.payStatus}}</td>
-                                            <td>
-                                                <!-- <button class="btn btn-success btn-round-custom" (click)="getMaintenanceJobCardIssueBill(p.id)" data-toggle="modal" data-target="#maintenance-bill-modal">Discount</button> -->
-                                            </td>
+                                            <td>{{ p.sn }}</td>
+                                            <td>{{ p.description }}</td>
+                                            <td class="num">{{ p.qty | number:'1.0-2' }}</td>
+                                            <td class="num">{{ p.price | number:'1.2-2' }}</td>
+                                            <td><span class="pay-pill" [ngClass]="'pay-' + p.payStatus">{{ p.payStatus === 'PAID' ? 'Paid' : p.payStatus === 'PARTIAL' ? 'Part paid' : 'Unpaid' }}</span></td>
+                                        </tr>
+                                        <tr *ngIf="maintenanceJobCardIssueBillReceivables.length === 0">
+                                            <td colspan="5" class="text-muted text-center">Nothing billed yet</td>
+                                        </tr>
+                                        <tr class="total-row" *ngIf="maintenanceJobCardIssueBillReceivables.length > 0">
+                                            <td colspan="3" class="num">Total</td>
+                                            <td class="num">{{ itemsTotal | number:'1.2-2' }}</td>
+                                            <td></td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -55,142 +92,67 @@
                         </div>
                     </div>
 
+                    <!-- What is still to pay, and how -->
                     <div class="col-lg-6">
-                        <div class="row" *ngIf="billReceivables.length > 0">
-                            <div class="col-sm-12">
-                                <div class="row">
-                                    <div class="col-sm-12">
-                                        <table class="table table-bordered table-sm">
-                                            <thead>
-                                                <tr>
-                                                    <td><b>#</b></td>
-                                                    <td><b>Descr</b></td>
-                                                    <td><b>Amount</b></td>
-                                                    <td><b>Paid</b></td>
-                                                    <td><b>Due</b></td>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr *ngFor="let b of billReceivables; trackBy: trackById">
-                                                    <td>{{b.sn}}</td>
-                                                    <td>{{b.summary}}</td>
-                                                    <td style="text-align: right;">{{b.amount | currency:'':''}}</td>
-                                                    <td style="text-align: right;">{{b.paid | currency:'':''}}</td>
-                                                    <td style="text-align: right;">{{b.due | currency:'':''}}</td>
-                                                    
-                                                    <!-- <td style="text-align: center;"><input type="checkbox"></td> -->
-                                                </tr>
-                                                
-                                                <tr *ngIf="billReceivables.length > 0" style="font-weight: bold;">
-                                                    <td></td>
-                                                    <td></td>
-                                                    <td></td>
-                                                    <td style="text-align: right;"><b>Total</b></td>
-                                                    <td class="text-danger" style="text-align: right;"><b>{{totalBillReceivable | currency:'':''}}</b></td>                                        
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                        <div class="alert alert-primary" *ngIf="billReceivables.length == 0">No Data</div>
+                        <div class="bill-card">
+                            <div class="bill-card-header"><i class="fa fa-money"></i> Payment</div>
+
+                            <ng-container *ngIf="billReceivables.length > 0">
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered bill-table">
+                                        <thead>
+                                            <tr><th>#</th><th>Bill</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Due</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr *ngFor="let b of billReceivables; trackBy: trackById">
+                                                <td>{{ b.sn }}</td>
+                                                <td>{{ b.summary }}</td>
+                                                <td class="num">{{ b.amount | number:'1.2-2' }}</td>
+                                                <td class="num">{{ b.paid | number:'1.2-2' }}</td>
+                                                <td class="num">{{ b.due | number:'1.2-2' }}</td>
+                                            </tr>
+                                            <tr class="total-row">
+                                                <td colspan="4" class="num">Total due</td>
+                                                <td class="num text-danger">{{ totalBillReceivable | number:'1.2-2' }}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="pay-method">
+                                    <div class="form-group">
+                                        <label>Payment Method</label>
+                                        <select class="form-control" [(ngModel)]="payCode">
+                                            <option>CASH</option>
+                                            <option>MPESA</option>
+                                            <option>TIGOPESA</option>
+                                            <option>HALOPESA</option>
+                                            <option>AIRTELMONEY</option>
+                                            <option>BANK</option>
+                                            <option>OTHER</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group" *ngIf="payCode != 'CASH'">
+                                        <label>Reference No</label>
+                                        <input type="text" class="form-control" [(ngModel)]="payRefNo" placeholder="Transaction reference" autocomplete="off">
                                     </div>
                                 </div>
-                            </div>
-            
-            
-            
-                            <div class="col-sm-12">
-                                <div class="row">
-                                    <div class="col-sm-12">
-                                        <table class="table">                            
-                                            <tbody>
-                                                <tr>
-                                                    <td></td>
-                                                    <td></td>
-                                                    <td>Select Payment Method</td>                                   
-                                                    <td style="text-align: right;">
-                                                        <table>
-                                                            <tr>
-                                                                <td style="text-align: left;">Mode</td>
-                                                                <td style="text-align: left;">Ref No</td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td>
-                                                                    <select class="form-control" [(ngModel)] = "payCode">
-                                                                        <option>CASH</option>
-                                                                        <option>MPESA</option>
-                                                                        <option>TIGOPESA</option>
-                                                                        <option>HALOPESA</option>
-                                                                        <option>AIRTELMONEY</option>
-                                                                        <option>BANK</option>
-                                                                        <option>OTHER</option>
-                                                                    </select>
-                                                                </td>
-                                                                <td><input type="text" class="form-control" *ngIf="payCode != 'CASH'" [(ngModel)]="payRefNo"></td>
-                                                            </tr> 
-                                                        </table>
-                                                    </td>
-                                                    <td></td>
-                                                </tr>
-                                                <tr>
-                                                    <td></td>
-                                                    <td></td>
-                                                    <td></td>
-                                                    <td></td>
-                                                    <td></td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                        <div class="alert alert-primary" *ngIf="billReceivables.length == 0">No Data</div>
-                                    </div>
-                                </div>
+                            </ng-container>
+
+                            <div class="alert alert-success mb-2" *ngIf="billReceivables.length === 0">
+                                <i class="fa fa-check-circle"></i> Nothing to pay: every bill of this job is paid.
                             </div>
 
-                            
-            
-            
-            
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-12" style="text-align: center;">
-                                <button class="btn btn-outline-success btn-round-custom" *ngIf="billReceivables.length > 0" (click)="confirmBillsPayment()">Confirm Payment</button>
-                                <button class="btn btn-outline-primary btn-round-custom" (click)="printReceipt()">Print Receipt</button>
-                                <!-- <button class="btn btn-outline-danger btn-round-custom" (click)="checkOut()">Checkout</button> -->
+                            <!-- Make Payment receives the money and prints the receipt; Generate Invoice prints an A4 bill to pay later -->
+                            <div class="bill-actions">
+                                <button class="btn btn-outline-secondary btn-round-custom" *ngIf="toPrintReceipt" (click)="printReceipt()"><i class="fa fa-print"></i> Reprint Receipt</button>
+                                <button class="btn btn-outline-primary btn-round-custom" *ngIf="billReceivables.length > 0" (click)="generateInvoice()" [disabled]="generatingInvoice"><i class="fa fa-file-text-o"></i> Generate Invoice</button>
+                                <button class="btn btn-success btn-round-custom" *ngIf="billReceivables.length > 0" (click)="confirmBillsPayment()"><i class="fa fa-money"></i> Make Payment</button>
                             </div>
                         </div>
-
                     </div>
-
-                    
-
                 </div>
             </div>
-            <hr>
-            <div class="row">
-                <div class="col-sm-12" style="text-align: center;">
-                    <button class="btn btn-success btn-round-custom" (click)="refreshBillReceivables()" (click)="clearReceipt()" (click)="get(maintenanceId)">Go to Payment</button>
-                </div>
-            </div>
-            <hr>
-            
-
-            <div class="row">
-                <div class="col-md-6"></div>
-                
-            </div>
-
-            <!-- <div class="row">
-                <div class="col-sm-12 pull-right" style="text-align: right;">
-                    <button class="btn btn-success btn-round-custom" *ngIf="billReceivables.length > 0" (click)="confirmBillsPayment()">Confirm Payment</button>
-                </div>
-                <div class="col-sm-12 pull-right" style="text-align: right;">
-                    <button class="btn btn-success btn-round-custom" (click)="printReceipt()">Print Receipt</button>
-                </div>
-                <div class="col-sm-12 pull-right" style="text-align: right;">
-                    <button class="btn btn-success btn-round-custom" (click)="checkOut()">Checkout</button>
-                </div>
-            </div> -->
-
-
         </div>
     </div>
 </div>

@@ -1,5 +1,6 @@
 package com.orbix.api.modules.bond;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -50,6 +51,7 @@ public class BondItemReportResource {
 	}
 	
 	@PostMapping("/bond_item_reports/get_registration_report")
+	@PreAuthorize("hasAnyAuthority('RPRT-STORES')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<RegistrationResponseDTO>>getRegistrationReportByDateAndReceptionist(
 			@RequestBody DateRange dateRange,
@@ -102,6 +104,7 @@ public class BondItemReportResource {
 	}
 	
 	@PostMapping("/bond_item_reports/get_bond_item_report")
+	@PreAuthorize("hasAnyAuthority('RPRT-STORES')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<BondItemResponseDTO>>getBondItemReportByDateAndReceptionist(
 			@RequestBody DateRange dateRange,
