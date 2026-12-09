@@ -4,55 +4,68 @@
             <div class="card-header">
                 <span>Checked In Maintenance List</span>
             </div>
-            <div class="card-body widget-body"> 
+            <div class="card-body widget-body">
 
-                <div class="row">
-                    <div class="col-sm-4"></div>
-                    <div class="col-sm-4"></div>
-                    <div class="col-sm-4">
-                        <input type="text" class="form-control pull-right" [(ngModel)]="filterRecords" (ngModelChange)="searchList()" placeholder="Search..." style="max-width: 8cm;">
+                <div class="list-toolbar">
+                    <span class="list-count"><i class="fa fa-car"></i> {{ totalMaintenances }} {{ totalMaintenances === 1 ? 'vehicle' : 'vehicles' }} checked in</span>
+                    <div class="search-field">
+                        <i class="fa fa-search"></i>
+                        <input type="text" class="form-control" [(ngModel)]="filterRecords" (ngModelChange)="searchList()" placeholder="Search job, chassis, owner, phone…">
                     </div>
                 </div>
-                <br>    
-                <div class="table-responsive table-striped table-sm table-bordered">
-                    <table class="table">
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered table-hover list-table">
                         <thead>
                             <tr>
-                                <th>SN</th>
-                                <th>Maintenance No</th>
-                                <th>Owner Name</th>
-                                <th>Veh/Eq Type</th>
-                                <th>Veh/Eq Name</th>
-                                <th>Owner Contacts</th>
-                                <th>Action</th>
+                                <th>#</th>
+                                <th>Job No</th>
+                                <th>Chassis No</th>
+                                <th>Reg No</th>
+                                <th>Vehicle Type</th>
+                                <th>Owner</th>
+                                <th>Phone No</th>
+                                <th>From</th>
+                                <th></th>
                             </tr>
                         </thead>
-                        <tbody> 
+                        <tbody>
                             <tr *ngFor="let maintenance of $any(maintenances) | paginate: { itemsPerPage: pageSize, currentPage: page, totalItems: totalMaintenances }; trackBy: trackById">
-                                <td>{{maintenance.sn}}</td>
-                                <td>{{maintenance.no}}</td>
-                                <td>{{maintenance.ownerFirstName}} {{maintenance.ownerMiddleName}} {{maintenance.ownerLastName}}</td>
-                                <td>{{maintenance.vehicleEquipmentTypeName}}</td>
-                                <td>{{maintenance.vehicleEquipmentName}}</td>
-                                <td>{{maintenance.ownerPhoneNo}}</td>                            
+                                <td class="text-muted">{{ maintenance.sn }}</td>
+                                <td class="job-no">{{ maintenance.no }}</td>
+                                <td>{{ maintenance.chasisNo || '—' }}</td>
+                                <td>{{ maintenance.registrationNo || '—' }}</td>
+                                <td>{{ maintenance.vehicleEquipmentTypeName }}</td>
                                 <td>
-                                    <table>
-                                        <tr>
-                                            <!-- <td><button class="btn btn-success btn-round-custom" (click)="getMaintenanceBillReceivables(p.id)" data-toggle="modal" data-target="#maintenance-billing-modal">Maintenance</button></td>
-                                            <td><button class="btn btn-success btn-round-custom" data-toggle="modal" data-target="#service-billing-modal">Service</button></td> -->
-                                            <td><button class="btn btn-primary btn-round-custom" (click)="get(maintenance.id)" data-toggle="modal" data-target="#view-modal"><i class="fa fa-eye"></i> View</button></td>
-                                            <td><button class="btn btn-success btn-round-custom" (click)="maintenanceBilling(maintenance.id)" >Billing</button></td>
-                                        </tr>
-                                    </table>
+                                    {{ maintenance.ownerFirstName }} {{ maintenance.ownerMiddleName }} {{ maintenance.ownerLastName }}
+                                    <div class="sub" *ngIf="maintenance.ownerCompanyName">{{ maintenance.ownerCompanyName }}</div>
+                                </td>
+                                <td>{{ (maintenance.ownerPhoneNo && maintenance.ownerPhoneNo !== '0') ? maintenance.ownerPhoneNo : '—' }}</td>
+                                <td><span class="source-pill" [class.reception]="maintenance.source === 'RECEPTION'">{{ maintenance.source === 'RECEPTION' ? 'Reception' : 'Workshop' }}</span></td>
+                                <td class="actions">
+                                    <button class="btn btn-sm btn-outline-primary btn-round-custom" (click)="get(maintenance.id)" data-toggle="modal" data-target="#view-modal"><i class="fa fa-eye"></i> View</button>
+                                    <button class="btn btn-sm btn-success btn-round-custom" (click)="maintenanceBilling(maintenance.id)"><i class="fa fa-money"></i> Billing</button>
                                 </td>
                             </tr>
-                        </tbody> 
+                            <tr *ngIf="maintenances.length === 0">
+                                <td colspan="9" class="text-center text-muted py-3">{{ filterRecords ? 'No checked-in vehicle matches the search' : 'No vehicle checked in for maintenance' }}</td>
+                            </tr>
+                        </tbody>
                     </table>
-                    <div class="row">
-                        <div class="col-sm-12">
-                            <pagination-controls class="pull-right" (pageChange)="pageChanged($event)"></pagination-controls>
-                        </div>
+                </div>
+                <div class="list-footer">
+                    <span class="list-range" *ngIf="totalMaintenances > 0">
+                        Showing {{ (page - 1) * pageSize + 1 }}–{{ Math.min(page * pageSize, totalMaintenances) }} of {{ totalMaintenances }}
+                    </span>
+                    <div class="page-size">
+                        <span>Rows</span>
+                        <select class="form-control form-control-sm" [(ngModel)]="pageSize" (ngModelChange)="pageSizeChanged()">
+                            <option [ngValue]="10">10</option>
+                            <option [ngValue]="25">25</option>
+                            <option [ngValue]="50">50</option>
+                        </select>
                     </div>
+                    <pagination-controls (pageChange)="pageChanged($event)" previousLabel="Prev" nextLabel="Next"></pagination-controls>
                 </div>
             </div>
         </div>
@@ -65,69 +78,68 @@
     <div class="modal-dialog modal-xl" role="document" style="top: 0;">
         <div class="modal-content">
             <div class="modal-header state modal-default">                                    
-                <h4 class="modal-title" id="modal-large-label">View</h4>
+                <h4 class="modal-title" id="modal-large-label"><i class="fa fa-eye"></i> Maintenance Details</h4>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">×</span></button>
             </div>
 
 
-            <div class="modal-body">
-                <hr>
-                <div class="row">
-                    <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            <thead>
-                                <p><b>Owner Information</b></p>
-                            </thead>
-                            <tbody>
-                                <tr><td><b>First Name</b></td><td>{{ownerFirstName}}</td></tr>
-                                <!-- <tr><td><b>Middle Name</b></td><td>{{ownerMiddleName}}</td></tr> -->
-                                <tr><td><b>Last Name</b></td><td>{{ownerLastName}}</td></tr> 
-                                <tr><td><b>ID Type</b></td><td>{{ownerIdType}}</td></tr>
-                                <tr><td><b>ID No</b></td><td>{{ownerIdNo}}</td></tr>   
-                                <tr><td><b>Phone No</b></td><td>{{ownerPhoneNo}}</td></tr>   
-                                <tr><td><b>Email</b></td><td>{{ownerEmail}}</td></tr>    
-                            </tbody>
-                            
-                            
-                        </table>
-                    </div>
-                    <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            <thead>
-                                <p><b>Maintenance Information</b></p>
-                            </thead>
-                            <tbody>
-                                <tr><td><b>Maintenance No</b></td><td>{{maintenanceNo}}</td></tr>
-                                <tr><td><b>Veh/eq Type</b></td><td>{{vehicleEquipmentTypeName}}</td></tr>
-                                <tr><td><b>Veh/Eq Name</b></td><td>{{vehicleEquipmentName}}</td></tr>
-                                <tr><td><b>Status</b></td><td>{{status}}</td></tr>    
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            
-                        </table>
-                    </div>
-                    <!-- <div class="col-lg-12">
-                        <p><b>Gate Pass Valid Until</b></p>
-                        <input type="date" class="form-control" [(ngModel)]="validUntilDate">
-                        
-                    </div> -->
-                    <div class="col-lg-12">
-                        <p><b>Comments</b></p>
-                        <textarea class="form-control" placeholder="Comments" [(ngModel)]="comments" readonly style="background-color: white;"></textarea>
+            <div class="modal-body" *ngIf="view">
+                <!-- The job at a glance -->
+                <div class="view-top">
+                    <span class="view-no">{{ view.no }}</span>
+                    <span class="view-type">{{ view.vehicleEquipmentTypeName }}</span>
+                    <span class="source-pill" [class.reception]="view.source === 'RECEPTION'">{{ view.source === 'RECEPTION' ? 'Reception' : 'Workshop' }}</span>
+                    <span class="status-pill">{{ view.status }}</span>
+                </div>
 
-                        <!-- <input type="text" class="form-control" placeholder="Comments" [(ngModel)]="comments" readonly> -->
-                        
+                <div class="row">
+                    <div class="col-lg-6">
+                        <div class="view-title"><i class="fa fa-car"></i> Vehicle</div>
+                        <table class="table table-sm table-bordered info-table">
+                            <tbody>
+                                <tr><th>Chassis No</th><td>{{ view.chasisNo || '—' }}</td><th>Reg No</th><td>{{ view.registrationNo || '—' }}</td></tr>
+                                <tr>
+                                    <th>Type</th><td>{{ view.vehicleEquipmentTypeName || '—' }}</td>
+                                    <th>Colour</th>
+                                    <td>
+                                        <ng-container *ngIf="view.vehicleEquipmentColor; else noColour"><span class="swatch" [style.background]="colourSwatch(view.vehicleEquipmentColor)"></span>{{ colourLabel(view.vehicleEquipmentColor) }}</ng-container>
+                                        <ng-template #noColour>—</ng-template>
+                                    </td>
+                                </tr>
+                                <tr><th>Card No</th><td>{{ view.cardNo || '—' }}</td><th>Tracking</th><td>{{ yes(view.deviceStatus) ? 'Attached' : 'Not attached' }}</td></tr>
+                                <tr><th>Keys</th><td>{{ yes(view.hasKeys) ? 'Left with the vehicle' : 'Not left' }}</td><th>Name</th><td>{{ view.vehicleEquipmentName || '—' }}</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-lg-6">
+                        <div class="view-title"><i class="fa fa-user"></i> Owner</div>
+                        <table class="table table-sm table-bordered info-table">
+                            <tbody>
+                                <tr><th>Name</th><td>{{ ownerName || '—' }}</td><th>Phone No</th><td>{{ (view.ownerPhoneNo && view.ownerPhoneNo !== '0') ? view.ownerPhoneNo : '—' }}</td></tr>
+                                <tr><th>Email</th><td>{{ view.ownerEmail || '—' }}</td><th>Company</th><td>{{ view.ownerCompanyName || '—' }}</td></tr>
+                                <tr><th>ID Type</th><td>{{ clean(view.ownerIdType) || '—' }}</td><th>ID No</th><td>{{ clean(view.ownerIdNo) || '—' }}</td></tr>
+                                <tr><th>Address</th><td colspan="3">{{ view.ownerAddress || '—' }}</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
+
+                <div class="view-title">
+                    <i class="fa fa-check-square-o"></i> Condition on Arrival
+                    <span class="condition-summary" [class.has-missing]="missing.length > 0">{{ missing.length === 0 ? 'All items present' : missing.length + (missing.length === 1 ? ' item missing or damaged' : ' items missing or damaged') }}</span>
+                </div>
+                <div class="condition-chips">
+                    <span class="chip" *ngFor="let c of condition" [class.bad]="!c.ok"><i class="fa" [ngClass]="c.ok ? 'fa-check' : 'fa-times'"></i> {{ c.label }}</span>
+                </div>
+
+                <div class="view-title"><i class="fa fa-comment-o"></i> Customer's Report</div>
+                <div class="report" [class.empty]="!view.comments">{{ view.comments || 'Nothing reported' }}</div>
             </div>
-            
+
             <div class="modal-footer">
                 <!-- <button type="button" class="btn btn-primary" (click)="checkOut()">Check Out</button> -->
                 <!-- <button type="button" class="btn btn-primary">Print Gate Pass</button> -->
-                <button type="button" class="btn btn-danger" data-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-danger btn-round-custom" data-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
