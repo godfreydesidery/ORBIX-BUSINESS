@@ -4,587 +4,535 @@
             <div class="card-header">
                 <span>Cash Collections</span>
             </div>
-            <div class="card-body widget-body text-white">
+            <div class="card-body widget-body">
 
-                <div class="row">
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label class="form-control">From</label>
-                            <input type="date" class="form-control" [(ngModel)]="from">
-                        </div>
+                <!-- Filters -->
+                <div class="filter-bar">
+                    <div class="filter-field">
+                        <label><i class="fa fa-calendar"></i> From</label>
+                        <input type="date" class="form-control" [(ngModel)]="from">
                     </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label class="form-control">To</label>
-                            <input type="date" class="form-control" [(ngModel)]="to">
-                        </div>
+                    <div class="filter-field">
+                        <label><i class="fa fa-calendar"></i> To</label>
+                        <input type="date" class="form-control" [(ngModel)]="to">
                     </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label class="form-control">Cashier Name</label>
-                            <select class="form-control" [(ngModel)]="nickname">
-                                <option></option>
-                                <option *ngFor="let cashier of userNames; trackBy: trackById">{{cashier}}</option>
-                            </select>
-                        </div>
+                    <!-- Without CASH-ALLCASHIERS a user sees only their own collections (the API enforces it) -->
+                    <div class="filter-field" *ngIf="grant(['CASH-ALLCASHIERS'])">
+                        <label><i class="fa fa-user"></i> Cashier</label>
+                        <select class="form-control" [(ngModel)]="nickname">
+                            <option value="">All cashiers</option>
+                            <option *ngFor="let cashier of userNames; trackBy: trackById" [value]="cashier">{{cashier}}</option>
+                        </select>
                     </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <br><br>
-                            <button class="btn btn-outline-success btn-round-custom"
-                                (click)="getTotalsByDates(from, to)"><i class="fa fa-refresh"></i> Run Report</button>
-                        </div>
+                    <div class="filter-action">
+                        <button class="btn btn-success btn-round-custom" [disabled]="running" (click)="runReport()">
+                            <i class="fa fa-refresh" [class.fa-spin]="running"></i> Run Report
+                        </button>
                     </div>
                 </div>
 
-                <div class="row">
-                    <div class="col-lg-12" *ngIf="cashCollections.length > 0">
-                        <div class="table-responsive">
-                            <table class="table table-striped table-bordered table-sm">
-                                <thead>
-                                    <td><b>SN</b></td>
-                                    <td><b>Description</b></td>
-                                    <td><b>Amount</b></td>
-                                    <td><b>Paymode</b></td>
-                                    <td><b>Cashier Name</b></td>
-                                </thead>
-                                <tbody>
-                                    <tr *ngFor="let cashCollection of cashCollections; trackBy: trackById">
-                                        <td>{{cashCollection.sn}}</td>
-                                        <td class="text-primary" style="font-weight: bolder;">{{cashCollection.reason}}
-                                        </td>
-                                        <td class="text-danger" style="text-align: right; font-weight: bolder;">
-                                            {{cashCollection.amount | currency:'':''}}</td>
-                                        <td>{{cashCollection.payCode}}</td>
-                                        <td>{{cashCollection.cashierName}}</td>
-                                    </tr>
-                                </tbody>
-                                <tfoot>
-                                    <tr>
-                                        <td colspan="2"><b>Total</b></td>
-                                        <td class="text-primary" style="text-align: right; font-weight: bolder;">
-                                            <b>{{totalCollections | currency:'':''}}</b>
-                                        </td>
-                                        <td colspan="2"></td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-
+                <!-- Totals at a glance -->
+                <div class="stat-row">
+                    <div class="stat total">
+                        <span>Total collected</span>
+                        <b>{{ totalCollections | currency:'':'' }}</b>
                     </div>
-                    <div class="col-lg-12" *ngIf="cashCollections.length == 0">
-                        <div class="alert alert-info" *ngIf="cashCollections.length == 0" style="text-align: center;">
-                            No Cash Collections Found
-                        </div>
+                    <div class="stat paymode" *ngFor="let p of byPaymode; trackBy: trackById">
+                        <span>{{ p.name }}</span>
+                        <b>{{ p.amount | currency:'':'' }}</b>
                     </div>
-
+                    <div class="stat people">
+                        <span>Cashiers</span>
+                        <b>{{ cashierCount }}</b>
+                    </div>
                 </div>
 
-                <hr>
+                <!-- Summary -->
+                <div class="cc-card">
+                    <div class="cc-card-header">
+                        <span><i class="fa fa-list-alt"></i> Summary</span>
+                        <span class="cc-card-meta">{{ cashCollections.length }} {{ cashCollections.length === 1 ? 'entry' : 'entries' }}</span>
+                    </div>
+                    <div class="table-responsive" *ngIf="cashCollections.length > 0">
+                        <table class="table table-sm table-bordered table-hover cc-table">
+                            <thead>
+                                <tr>
+                                    <th class="sn">#</th>
+                                    <th>Service</th>
+                                    <th>Paymode</th>
+                                    <th>Cashier</th>
+                                    <th class="num">Amount</th>
+                                    <th class="share-col">Share</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let cashCollection of cashCollections; trackBy: trackById">
+                                    <td class="text-muted">{{cashCollection.sn}}</td>
+                                    <td class="service">{{cashCollection.reason}}</td>
+                                    <td><span class="mode-pill">{{cashCollection.payCode}}</span></td>
+                                    <td>{{cashCollection.cashierName}}</td>
+                                    <td class="num amount">{{cashCollection.amount | currency:'':''}}</td>
+                                    <td class="share-col">
+                                        <div class="share">
+                                            <div class="share-bar"><div [style.width.%]="share(+cashCollection.amount)"></div></div>
+                                            <small>{{ share(+cashCollection.amount) }}%</small>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr class="total-row">
+                                    <td colspan="4">Total</td>
+                                    <td class="num">{{totalCollections | currency:'':''}}</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <div class="empty" *ngIf="cashCollections.length == 0">
+                        <i class="fa fa-inbox"></i>
+                        <div>No cash collections for these dates</div>
+                    </div>
+                </div>
 
+                <!-- Details per service -->
+                <div class="cc-card">
+                    <div class="cc-card-header">
+                        <span><i class="fa fa-th-list"></i> Details by service</span>
+                    </div>
 
-                <div class="row">
-                    <div class="col-sm-12">
-                        <div class="col-lg-12 col-12 bottom-30">
-                            <div class="clearfix">
-                                <ul class="nav nav-tabs top pull-left w-100p">
-                                    <li class="nav-item">
-                                        <a class="nav-link" data-toggle="tab" href="#ta"><button
-                                                class="btn btn-success btn-round-custom"
-                                                (click)="getParkingDetailedTotalsByDates(from, to)">Parking</button></a>
-                                    </li>
-                                    <!-- <li class="nav-item">
-                                        <a class="nav-link" data-toggle="tab" href="#tb"><button class="btn btn-success btn-round-custom" (click)="getParkingServiceDetailedTotalsByDates(from, to)">Service</button></a>
-                                    </li> -->
-                                    <li class="nav-item">
-                                        <a class="nav-link" data-toggle="tab" href="#tc"><button
-                                                class="btn btn-success btn-round-custom"
-                                                (click)="getSalesDetailedTotalsByDates(from, to)">Sales</button></a>
-                                    </li>
-                                    <li class="nav-item">
-                                        <a class="nav-link" data-toggle="tab" href="#td"><button
-                                                class="btn btn-success btn-round-custom"
-                                                (click)="getStorageDetailedTotalsByDates(from, to)">Storage</button></a>
-                                    </li>
-                                    <li class="nav-item">
-                                        <a class="nav-link" data-toggle="tab" href="#te"><button
-                                                class="btn btn-success btn-round-custom"
-                                                (click)="getMaintenanceDetailedTotalsByDates(from, to)">Maintenance</button></a>
-                                    </li>
-                                    <li class="nav-item">
-                                        <a class="nav-link" data-toggle="tab" href="#tf"><button
-                                                class="btn btn-success btn-round-custom"
-                                                (click)="getWeighDetailedTotalsByDates(from, to)">Weigh
-                                                Bridge</button></a>
-                                    </li>
-                                    <li class="nav-item">
-                                        <a class="nav-link" data-toggle="tab" href="#tg"><button
-                                                class="btn btn-success btn-round-custom"
-                                                (click)="getWorkshopDetailedTotalsByDates(from, to)">Workshop</button></a>
-                                    </li>
-                                    <li class="nav-item">
-                                        <a class="nav-link" data-toggle="tab" href="#th"><button
-                                                class="btn btn-success btn-round-custom"
-                                                (click)="getRestaurantSalesDetailedTotalsByDates(from, to)">Restaurant
-                                                Sales</button></a>
-                                    </li>
-                                    <li class="nav-item">
-                                        <a class="nav-link" data-toggle="tab" href="#ti"><button
-                                                class="btn btn-success btn-round-custom"
-                                                (click)="getBondItemDetailedTotalsByDates(from, to)">Bond</button></a>
-                                    </li>
-                                </ul>
+                    <div class="alert alert-warning" *ngIf="!grant(cashPrivileges)">
+                        You have no cash collection privilege (CASH-PKNG, CASH-MTNC, …). Ask an administrator to add the services you may see to your role.
+                    </div>
+
+                    <div class="service-tabs" *ngIf="visibleTabs.length > 0">
+                        <button *ngFor="let t of visibleTabs; trackBy: trackById" type="button"
+                            class="btn btn-round-custom btn-sm"
+                            [ngClass]="activeTab === t.key ? 'btn-success' : 'btn-outline-success'"
+                            (click)="openTab(t.key)">
+                            <i class="fa" [ngClass]="t.icon"></i> {{ t.label }}
+                        </button>
+                    </div>
+
+                    <div class="pick-hint" *ngIf="!activeTab && visibleTabs.length > 0">
+                        <i class="fa fa-hand-o-up"></i> Choose a service to see each payment
+                    </div>
+
+                    <div class="loading" *ngIf="loadingTab">
+                        <i class="fa fa-spinner fa-spin"></i> Loading {{ activeTabLabel }} collections…
+                    </div>
+
+                    <ng-container *ngIf="!loadingTab && loadedTab === activeTab && activeTab">
+
+                        <!-- Parking -->
+                        <ng-container *ngIf="activeTab === 'PKNG'">
+                            <div class="detail-bar">
+                                <span class="detail-title">{{ parkingCashCollections.length }} {{ parkingCashCollections.length === 1 ? 'payment' : 'payments' }}
+                                    <b>{{ totalParkingCashCollections | currency:'':'' }}</b></span>
+                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="parkingCashCollections.length > 0"
+                                    (click)="printParkingCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
                             </div>
-                            <div class="tab-content top">
-                                <div class="tab-pane" id="ta">
-                                    <div class="row">
-                                        <div class="col-lg-12" *ngIf="parkingCashCollections.length > 0">
+                            <div class="table-responsive" *ngIf="parkingCashCollections.length > 0">
+                                <table class="table table-sm table-bordered table-hover cc-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="sn">#</th>
+                                            <th>Category</th>
+                                            <th>Vehicle</th>
+                                            <th>Owner</th>
+                                            <th>Phone</th>
+                                            <th>Card No</th>
+                                            <th>Chassis No</th>
+                                            <th>Registered</th>
+                                            <th class="num">Days</th>
+                                            <th class="num">Amount</th>
+                                            <th class="num">Discount</th>
+                                            <th>Cashier</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let p of parkingCashCollections; trackBy: trackById">
+                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td>{{p.vehicleEquipmentCategory}}</td>
+                                            <td>{{p.vehicleEquipmentName}}</td>
+                                            <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
+                                            <td>{{p.ownerPhoneNo}}</td>
+                                            <td>{{p.cardNo}}</td>
+                                            <td>{{p.chasisNo}}</td>
+                                            <td class="nowrap">{{p.createdDateTime}}</td>
+                                            <td class="num">{{p.days}}</td>
+                                            <td class="num amount">{{p.amount | currency:'':''}}</td>
+                                            <td class="num">{{p.discount | currency:'':''}}</td>
+                                            <td>{{p.cashierName}}</td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="total-row">
+                                            <td colspan="9">Total</td>
+                                            <td class="num">{{totalParkingCashCollections | currency:'':''}}</td>
+                                            <td colspan="2"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            <div class="empty" *ngIf="parkingCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No parking payments for these dates</div></div>
+                        </ng-container>
 
-                                            <div class="table-responsive">
-                                                <table class="table table-bordered table-sm table-striped">
-                                                    <thead>
-                                                        <td><b>SN</b></td>
-                                                        <td><b>Category</b></td>
-                                                        <td><b>Vehicle Name</b></td>
-                                                        <td><b>Name</b></td>
-                                                        <td><b>Phone</b></td>
-                                                        <td><b>Card No</b></td>
-                                                        <td><b>Chasis No</b></td>
-                                                        <td><b>Date Registered</b></td>
-                                                        <td><b>Days</b></td>
-                                                        <td><b>Amount</b></td>
-                                                        <td><b>Discount</b></td>
-                                                        <td><b>Cashier Name</b></td>
-                                                    </thead>
-                                                    <tbody>
-                                                        <tr *ngFor="let p of parkingCashCollections; trackBy: trackById">
-                                                            <td>{{p.sn}}</td>
-                                                            <td>{{p.vehicleEquipmentCategory}}</td>
-                                                            <td>{{p.vehicleEquipmentName}}</td>
-                                                            <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
-                                                            <td>{{p.ownerPhoneNo}}</td>
-                                                            <td>{{p.cardNo}}</td>
-                                                            <td>{{p.chasisNo}}</td>
-                                                            <td>{{p.createdDateTime}}</td>
-                                                            <td>{{p.days}}</td>
-                                                            <td style="text-align: right;">{{p.amount | currency:'':''}}
-                                                            </td>
-                                                            <td style="text-align: right;">{{p.discount |
-                                                                currency:'':''}}</td>
-                                                            <td>{{p.cashierName}}</td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-lg-12" style="text-align: center;">
-                                                    <button class="btn btn-outline-primary btn-round-custom"
-                                                        (click)="printParkingCollectionReport()"><i
-                                                            class="fa fa-print"></i> Print Report</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="tab-pane" id="tb">
-                                    <div class="row">
-                                        <div class="col-lg-12" *ngIf="parkingServiceCashCollections.length > 0">
+                        <!-- Sales -->
+                        <ng-container *ngIf="activeTab === 'SALES'">
+                            <div class="detail-bar">
+                                <span class="detail-title">{{ salesCashCollections.length }} {{ salesCashCollections.length === 1 ? 'line' : 'lines' }}
+                                    <b>{{ totalSalesCashCollections | currency:'':'' }}</b></span>
+                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="salesCashCollections.length > 0"
+                                    (click)="printSalesCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                            </div>
+                            <div class="table-responsive" *ngIf="salesCashCollections.length > 0">
+                                <table class="table table-sm table-bordered table-hover cc-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="sn">#</th>
+                                            <th>Product</th>
+                                            <th>Date</th>
+                                            <th class="num">Qty</th>
+                                            <th class="num">Amount</th>
+                                            <th class="num">Discount</th>
+                                            <th>Cashier</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let p of salesCashCollections; trackBy: trackById">
+                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td>{{p.productName}}</td>
+                                            <td class="nowrap">{{p.dateTime}}</td>
+                                            <td class="num">{{p.qty}}</td>
+                                            <td class="num amount">{{p.amount | currency:'':''}}</td>
+                                            <td class="num">{{p.discount | currency:'':''}}</td>
+                                            <td>{{p.cashierName}}</td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="total-row">
+                                            <td colspan="4">Total</td>
+                                            <td class="num">{{totalSalesCashCollections | currency:'':''}}</td>
+                                            <td colspan="2"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            <div class="empty" *ngIf="salesCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No sales payments for these dates</div></div>
+                        </ng-container>
 
-                                            <div class="table-responsive">
-                                                <table class="table table-bordered table-sm table-striped">
-                                                    <thead>
-                                                        <td><b>SN</b></td>
-                                                        <td><b>Category</b></td>
-                                                        <td><b>Vehicle Name</b></td>
-                                                        <td><b>Name</b></td>
-                                                        <td><b>Phone</b></td>
-                                                        <td><b>Card No</b></td>
-                                                        <td><b>Chasis No</b></td>
-                                                        <td><b>Date Registered</b></td>
-                                                        <td><b>Qty</b></td>
-                                                        <td><b>Service</b></td>
-                                                        <td><b>Amount</b></td>
-                                                        <td><b>Discount</b></td>
-                                                        <td><b>Cashier Name</b></td>
-                                                    </thead>
-                                                    <tbody>
-                                                        <tr *ngFor="let p of parkingServiceCashCollections; trackBy: trackById">
-                                                            <td>{{p.sn}}</td>
-                                                            <td>{{p.vehicleEquipmentCategory}}</td>
-                                                            <td>{{p.vehicleEquipmentName}}</td>
-                                                            <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
-                                                            <td>{{p.ownerPhoneNo}}</td>
-                                                            <td>{{p.cardNo}}</td>
-                                                            <td>{{p.chasisNo}}</td>
-                                                            <td>{{p.createdDateTime}}</td>
-                                                            <td>{{p.qty}}</td>
-                                                            <td>{{p.serviceDescription}}</td>
-                                                            <td style="text-align: right;">{{p.amount | currency:'':''}}
-                                                            </td>
-                                                            <td style="text-align: right;">{{p.discount |
-                                                                currency:'':''}}</td>
-                                                            <td>{{p.cashierName}}</td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-lg-12" style="text-align: center;">
-                                                    <button class="btn btn-outline-primary btn-round-custom"
-                                                        (click)="printParkingServiceCollectionReport()"><i
-                                                            class="fa fa-print"></i> Print</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="tab-pane" id="tc">
-                                    <div class="row">
-                                        <div class="col-lg-12" *ngIf="salesCashCollections.length > 0">
+                        <!-- Storage -->
+                        <ng-container *ngIf="activeTab === 'STRG'">
+                            <div class="detail-bar">
+                                <span class="detail-title">{{ storageCashCollections.length }} {{ storageCashCollections.length === 1 ? 'payment' : 'payments' }}
+                                    <b>{{ totalStorageCashCollections | currency:'':'' }}</b></span>
+                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="storageCashCollections.length > 0"
+                                    (click)="printStorageCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                            </div>
+                            <div class="table-responsive" *ngIf="storageCashCollections.length > 0">
+                                <table class="table table-sm table-bordered table-hover cc-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="sn">#</th>
+                                            <th>Goods</th>
+                                            <th>Owner</th>
+                                            <th>Phone</th>
+                                            <th>Registered</th>
+                                            <th class="num">Days</th>
+                                            <th class="num">Amount</th>
+                                            <th class="num">Discount</th>
+                                            <th>Paid On</th>
+                                            <th>Cashier</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let p of storageCashCollections; trackBy: trackById">
+                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td>{{p.goodName}}</td>
+                                            <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
+                                            <td>{{p.ownerPhoneNo}}</td>
+                                            <td class="nowrap">{{p.createdDateTime}}</td>
+                                            <td class="num">{{p.days}}</td>
+                                            <td class="num amount">{{p.amount | currency:'':''}}</td>
+                                            <td class="num">{{p.discount | currency:'':''}}</td>
+                                            <td class="nowrap">{{p.dateTime}}</td>
+                                            <td>{{p.cashierName}}</td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="total-row">
+                                            <td colspan="6">Total</td>
+                                            <td class="num">{{totalStorageCashCollections | currency:'':''}}</td>
+                                            <td colspan="3"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            <div class="empty" *ngIf="storageCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No storage payments for these dates</div></div>
+                        </ng-container>
 
-                                            <div class="table-responsive">
-                                                <table class="table table-bordered table-sm table-striped">
-                                                    <thead>
-                                                        <td><b>SN</b></td>
-                                                        <td><b>Product Name</b></td>
-                                                        <td><b>Date Registered</b></td>
-                                                        <td><b>Qty</b></td>
-                                                        <td><b>Amount</b></td>
-                                                        <td><b>Discount</b></td>
-                                                        <td><b>Cashier Name</b></td>
-                                                    </thead>
-                                                    <tbody>
-                                                        <tr *ngFor="let p of salesCashCollections; trackBy: trackById">
-                                                            <td>{{p.sn}}</td>
-                                                            <td>{{p.productName}}</td>
-                                                            <td>{{p.dateTime}}</td>
-                                                            <td>{{p.qty}}</td>
-                                                            <td style="text-align: right;">{{p.amount | currency:'':''}}
-                                                            </td>
-                                                            <td style="text-align: right;">{{p.discount |
-                                                                currency:'':''}}</td>
-                                                            <td>{{p.cashierName}}</td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-lg-12" style="text-align: center;">
-                                                    <button class="btn btn-outline-primary btn-round-custom"
-                                                        (click)="printSalesCollectionReport()"><i
-                                                            class="fa fa-print"></i> Print Report</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="tab-pane" id="td">
-                                    <div class="row">
-                                        <div class="col-lg-12" *ngIf="storageCashCollections.length > 0">
+                        <!-- Maintenance -->
+                        <ng-container *ngIf="activeTab === 'MTNC'">
+                            <div class="detail-bar">
+                                <span class="detail-title">{{ maintenanceCashCollections.length }} {{ maintenanceCashCollections.length === 1 ? 'payment' : 'payments' }}
+                                    <b>{{ totalMaintenanceCashCollections | currency:'':'' }}</b></span>
+                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="maintenanceCashCollections.length > 0"
+                                    (click)="printMaintenanceCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                            </div>
+                            <div class="table-responsive" *ngIf="maintenanceCashCollections.length > 0">
+                                <table class="table table-sm table-bordered table-hover cc-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="sn">#</th>
+                                            <th>Vehicle</th>
+                                            <th>Issue</th>
+                                            <th>Owner</th>
+                                            <th>Phone</th>
+                                            <th>Card No</th>
+                                            <th>Chassis No</th>
+                                            <th>Registered</th>
+                                            <th class="num">Days</th>
+                                            <th class="num">Amount</th>
+                                            <th class="num">Discount</th>
+                                            <th>Cashier</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let p of maintenanceCashCollections; trackBy: trackById">
+                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td>{{p.vehicleEquipmentName}}</td>
+                                            <td>{{p.issueName}}</td>
+                                            <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
+                                            <td>{{p.ownerPhoneNo}}</td>
+                                            <td>{{p.cardNo}}</td>
+                                            <td>{{p.chasisNo}}</td>
+                                            <td class="nowrap">{{p.createdDateTime}}</td>
+                                            <td class="num">{{p.days}}</td>
+                                            <td class="num amount">{{p.amount | currency:'':''}}</td>
+                                            <td class="num">{{p.discount | currency:'':''}}</td>
+                                            <td>{{p.cashierName}}</td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="total-row">
+                                            <td colspan="9">Total</td>
+                                            <td class="num">{{totalMaintenanceCashCollections | currency:'':''}}</td>
+                                            <td colspan="2"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            <div class="empty" *ngIf="maintenanceCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No maintenance payments for these dates</div></div>
+                        </ng-container>
 
-                                            <div class="table-responsive">
-                                                <table class="table table-bordered table-sm table-striped">
-                                                    <thead>
-                                                        <td><b>SN</b></td>
-                                                        <td><b>Good Name</b></td>
-                                                        <td><b>Name</b></td>
-                                                        <td><b>Phone</b></td>
-                                                        <td><b>Date Registered</b></td>
-                                                        <td><b>Days</b></td>
-                                                        <td><b>Amount</b></td>
-                                                        <td><b>Discount</b></td>
-                                                        <td><b>Payment Date</b></td>
-                                                        <td><b>Cashier Name</b></td>
-                                                    </thead>
-                                                    <tbody>
-                                                        <tr *ngFor="let p of storageCashCollections; trackBy: trackById">
-                                                            <td>{{p.sn}}</td>
-                                                            <td>{{p.goodName}}</td>
-                                                            <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
-                                                            <td>{{p.ownerPhoneNo}}</td>
-                                                            <td>{{p.createdDateTime}}</td>
-                                                            <td>{{p.days}}</td>
-                                                            <td style="text-align: right;">{{p.amount | currency:'':''}}
-                                                            </td>
-                                                            <td style="text-align: right;">{{p.discount |
-                                                                currency:'':''}}</td>
-                                                            <td>{{p.dateTime}}</td>
-                                                            <td>{{p.cashierName}}</td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-lg-12" style="text-align: center;">
-                                                    <button class="btn btn-outline-primary btn-round-custom"
-                                                        (click)="printStorageCollectionReport()"><i
-                                                            class="fa fa-print"></i> Print Report</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="tab-pane" id="te">
-                                    <div class="row">
-                                        <div class="col-lg-12" *ngIf="maintenanceCashCollections.length > 0">
+                        <!-- Weigh Bridge -->
+                        <ng-container *ngIf="activeTab === 'WEGH'">
+                            <div class="detail-bar">
+                                <span class="detail-title">{{ weighCashCollections.length }} {{ weighCashCollections.length === 1 ? 'payment' : 'payments' }}
+                                    <b>{{ totalWeighCashCollections | currency:'':'' }}</b></span>
+                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="weighCashCollections.length > 0"
+                                    (click)="printWeighCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                            </div>
+                            <div class="table-responsive" *ngIf="weighCashCollections.length > 0">
+                                <table class="table table-sm table-bordered table-hover cc-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="sn">#</th>
+                                            <th>Name</th>
+                                            <th>Reg No</th>
+                                            <th>Date</th>
+                                            <th class="num">Amount</th>
+                                            <th class="num">Axle 1</th>
+                                            <th class="num">Axle 2</th>
+                                            <th class="num">Axle 3</th>
+                                            <th class="num">Axle 4</th>
+                                            <th>Cashier</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let p of weighCashCollections; trackBy: trackById">
+                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td>{{p.ownerFirstName}}</td>
+                                            <td>{{p.regNo}}</td>
+                                            <td class="nowrap">{{p.createdDateTime}}</td>
+                                            <td class="num amount">{{p.amount | currency:'':''}}</td>
+                                            <td class="num">{{p.weightOne}}</td>
+                                            <td class="num">{{p.weightTwo}}</td>
+                                            <td class="num">{{p.weightThree}}</td>
+                                            <td class="num">{{p.weightFour}}</td>
+                                            <td>{{p.cashierName}}</td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="total-row">
+                                            <td colspan="4">Total</td>
+                                            <td class="num">{{totalWeighCashCollections | currency:'':''}}</td>
+                                            <td colspan="5"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            <div class="empty" *ngIf="weighCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No weigh bridge payments for these dates</div></div>
+                        </ng-container>
 
-                                            <div class="table-responsive">
-                                                <table class="table table-bordered table-sm table-striped">
-                                                    <thead>
-                                                        <td><b>SN</b></td>
-                                                        <td><b>Vehicle Name</b></td>
-                                                        <td><b>Issue name</b></td>
-                                                        <td><b>Name</b></td>
-                                                        <td><b>Phone</b></td>
-                                                        <td><b>Card No</b></td>
-                                                        <td><b>Chasis No</b></td>
-                                                        <td><b>Date Registered</b></td>
-                                                        <td><b>Days</b></td>
-                                                        <td><b>Amount</b></td>
-                                                        <td><b>Discount</b></td>
-                                                        <td><b>Cashier Name</b></td>
-                                                    </thead>
-                                                    <tbody>
-                                                        <tr *ngFor="let p of maintenanceCashCollections; trackBy: trackById">
-                                                            <td>{{p.sn}}</td>
-                                                            <td>{{p.vehicleEquipmentName}}</td>
-                                                            <td>{{p.issueName}}</td>
-                                                            <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
-                                                            <td>{{p.ownerPhoneNo}}</td>
-                                                            <td>{{p.cardNo}}</td>
-                                                            <td>{{p.chasisNo}}</td>
-                                                            <td>{{p.createdDateTime}}</td>
-                                                            <td>{{p.days}}</td>
-                                                            <td style="text-align: right;">{{p.amount | currency:'':''}}
-                                                            </td>
-                                                            <td style="text-align: right;">{{p.discount |
-                                                                currency:'':''}}</td>
-                                                            <td>{{p.cashierName}}</td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-lg-12" style="text-align: center;">
-                                                    <button class="btn btn-outline-primary btn-round-custom"
-                                                        (click)="printMaintenanceCollectionReport()"><i
-                                                            class="fa fa-print"></i> Print Report</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="tab-pane" id="tf">
-                                    <div class="row">
-                                        <div class="col-lg-12" *ngIf="weighCashCollections.length > 0">
+                        <!-- Workshop -->
+                        <ng-container *ngIf="activeTab === 'WKSHP'">
+                            <div class="detail-bar">
+                                <span class="detail-title">{{ workshopCashCollections.length }} {{ workshopCashCollections.length === 1 ? 'payment' : 'payments' }}
+                                    <b>{{ totalWorkshopCashCollections | currency:'':'' }}</b></span>
+                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="workshopCashCollections.length > 0"
+                                    (click)="printWorkshopCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                            </div>
+                            <div class="table-responsive" *ngIf="workshopCashCollections.length > 0">
+                                <table class="table table-sm table-bordered table-hover cc-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="sn">#</th>
+                                            <th>Owner</th>
+                                            <th>Phone</th>
+                                            <th>Machine / Vehicle</th>
+                                            <th>Reg No</th>
+                                            <th>Service</th>
+                                            <th class="num">Amount</th>
+                                            <th>Date</th>
+                                            <th>Cashier</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let p of workshopCashCollections; trackBy: trackById">
+                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td>{{p.ownerName}}</td>
+                                            <td>{{p.ownerPhoneNo}}</td>
+                                            <td>{{p.machineName}}</td>
+                                            <td>{{p.regNo}}</td>
+                                            <td>{{p.serviceName}}</td>
+                                            <td class="num amount">{{p.amount | currency:'':''}}</td>
+                                            <td class="nowrap">{{p.createdDateTime}}</td>
+                                            <td>{{p.cashierName}}</td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="total-row">
+                                            <td colspan="6">Total</td>
+                                            <td class="num">{{totalWorkshopCashCollections | currency:'':''}}</td>
+                                            <td colspan="2"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            <div class="empty" *ngIf="workshopCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No workshop payments for these dates</div></div>
+                        </ng-container>
 
-                                            <div class="table-responsive">
-                                                <table class="table table-bordered table-sm table-striped">
-                                                    <thead>
-                                                        <td><b>SN</b></td>
-                                                        <td><b>Name</b></td>
-                                                        <td><b>Reg No</b></td>
-                                                        <td><b>Date Time</b></td>
-                                                        <td><b>Amount</b></td>
-                                                        <td><b>Axle One</b></td>
-                                                        <td><b>Axle Two</b></td>
-                                                        <td><b>Axle Three</b></td>
-                                                        <td><b>Axle Four</b></td>
-                                                        <td><b>Cashier Name</b></td>
-                                                    </thead>
-                                                    <tbody>
-                                                        <tr *ngFor="let p of weighCashCollections; trackBy: trackById">
-                                                            <td>{{p.sn}}</td>
-                                                            <td>{{p.ownerFirstName}}</td>
-                                                            <td>{{p.regNo}}</td>
-                                                            <td>{{p.createdDateTime}}</td>
-                                                            <td class="text-danger" style="text-align: right;">
-                                                                <b>{{p.amount | currency:'':''}}</b>
-                                                            </td>
-                                                            <td class="text-primary"><b>{{p.weightOne}}</b></td>
-                                                            <td class="text-primary"><b>{{p.weightTwo}}</b></td>
-                                                            <td class="text-primary"><b>{{p.weightThree}}</b></td>
-                                                            <td class="text-primary"><b>{{p.weightFour}}</b></td>
-                                                            <td>{{p.cashierName}}</td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-lg-12" style="text-align: center;">
-                                                    <button class="btn btn-outline-primary btn-round-custom"
-                                                        (click)="printWeighCollectionReport()"><i
-                                                            class="fa fa-print"></i> Print Report</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="tab-pane" id="tg">
-                                    <div class="row">
-                                        <div class="col-lg-12" *ngIf="workshopCashCollections.length > 0">
-                                            <div class="table-responsive">
-                                                <table class="table table-bordered table-sm table-striped">
-                                                    <thead>
-                                                        <td><b>SN</b></td>
-                                                        <td><b>Owner Name</b></td>
-                                                        <td><b>Phone No</b></td>
-                                                        <td><b>Machine/Vehicle Name</b></td>
-                                                        <td><b>Reg No</b></td>
-                                                        <td><b>Service Name</b></td>
-                                                        <td><b>Amount</b></td>
-                                                        <td><b>Date Time</b></td>
-                                                        <td><b>Cashier Name</b></td>
-                                                    </thead>
-                                                    <tbody>
-                                                        <tr *ngFor="let p of workshopCashCollections; trackBy: trackById">
-                                                            <td>{{p.sn}}</td>
-                                                            <td>{{p.ownerName}}</td>
-                                                            <td>{{p.ownerPhoneNo}}</td>
-                                                            <td>{{p.machineName}}</td>
-                                                            <td>{{p.regNo}}</td>
-                                                            <td>{{p.serviceName}}</td>
-                                                            <td class="text-danger" style="text-align: right;">
-                                                                <b>{{p.amount |
-                                                                    currency:'':''}}</b>
-                                                            </td>
-                                                            <td>{{p.createdDateTime}}</td>
-                                                            <td>{{p.cashierName}}</td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-lg-12" style="text-align: center;">
-                                                    <button class="btn btn-outline-primary btn-round-custom"
-                                                        (click)="printWorkshopCollectionReport()"><i
-                                                            class="fa fa-print"></i> Print Report</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="tab-pane" id="th">
-                                    <div class="row">
-                                        <div class="col-lg-12" *ngIf="restaurantSalesCashCollections.length > 0">
-                                            <div class="table-responsive">
-                                                <table class="table table-bordered table-sm table-striped">
-                                                    <thead>
-                                                        <td><b>SN</b></td>
-                                                        <td><b>Product Name</b></td>
-                                                        <td><b>Qty</b></td>
-                                                        <td><b>Amount</b></td>
-                                                        <td><b>Date Time</b></td>
-                                                        <td><b>Cashier Name</b></td>
-                                                    </thead>
-                                                    <tbody>
-                                                        <tr *ngFor="let p of restaurantSalesCashCollections; trackBy: trackById">
-                                                            <td>{{p.sn}}</td>
-                                                            <td>{{p.productName}}</td>
+                        <!-- Restaurant Sales -->
+                        <ng-container *ngIf="activeTab === 'RSTRNT'">
+                            <div class="detail-bar">
+                                <span class="detail-title">{{ restaurantSalesCashCollections.length }} {{ restaurantSalesCashCollections.length === 1 ? 'line' : 'lines' }}
+                                    <b>{{ totalRestaurantSalesCashCollections | currency:'':'' }}</b></span>
+                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="restaurantSalesCashCollections.length > 0"
+                                    (click)="printRestaurantSalesCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                            </div>
+                            <div class="table-responsive" *ngIf="restaurantSalesCashCollections.length > 0">
+                                <table class="table table-sm table-bordered table-hover cc-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="sn">#</th>
+                                            <th>Product</th>
+                                            <th class="num">Qty</th>
+                                            <th class="num">Amount</th>
+                                            <th>Date</th>
+                                            <th>Cashier</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let p of restaurantSalesCashCollections; trackBy: trackById">
+                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td>{{p.productName}}</td>
+                                            <td class="num">{{p.qty}}</td>
+                                            <td class="num amount">{{p.amount | currency:'':''}}</td>
+                                            <td class="nowrap">{{p.dateTime}}</td>
+                                            <td>{{p.cashierName}}</td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="total-row">
+                                            <td colspan="3">Total</td>
+                                            <td class="num">{{totalRestaurantSalesCashCollections | currency:'':''}}</td>
+                                            <td colspan="2"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            <div class="empty" *ngIf="restaurantSalesCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No restaurant payments for these dates</div></div>
+                        </ng-container>
 
-                                                            <td>{{p.qty}}</td>
-                                                            <td style="text-align: right;">{{p.amount | currency:'':''}}
-                                                            </td>
-                                                            <td>{{p.dateTime}}</td>
-                                                            <td>{{p.cashierName}}</td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-lg-12" style="text-align: center;">
-                                                    <button class="btn btn-outline-primary btn-round-custom"
-                                                        (click)="printRestaurantSalesCollectionReport()"><i
-                                                            class="fa fa-print"></i> Print Report</button>
-                                                </div>
-                                            </div>
-                                        </div>
+                        <!-- Bond -->
+                        <ng-container *ngIf="activeTab === 'BOND'">
+                            <div class="detail-bar">
+                                <span class="detail-title">{{ filteredBondItemCashCollections.length }} {{ filteredBondItemCashCollections.length === 1 ? 'payment' : 'payments' }}
+                                    <b>{{ totalBondItemCashCollections | currency:'':'' }}</b></span>
+                                <div class="detail-tools">
+                                    <div class="zone-field">
+                                        <label>Bond zone</label>
+                                        <select class="form-control form-control-sm" [(ngModel)]="selectedBondZoneName"
+                                            (change)="filterBondItems(selectedBondZoneName)">
+                                            <option>--All--</option>
+                                            <option *ngFor="let b of availableBondZones; trackBy: trackById" value="{{b.name}}">{{b.name}}</option>
+                                        </select>
                                     </div>
-                                </div>
-                                <div class="tab-pane" id="ti">
-                                    <div class="row">
-                                        <div class="col-lg-8"></div>
-                                        <div class="col-lg-4">
-                                            <span style="color: black;">Select Bond Zone</span>
-                                            <br>
-
-                                            <select class="form-control" [(ngModel)]="selectedBondZoneName"
-                                                (change)="filterBondItems(selectedBondZoneName)">
-                                                <option>--All--</option>
-                                                <option *ngFor="let b of availableBondZones; trackBy: trackById" value="{{b.name}}">{{b.name}}</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <br>
-                                    <div class="row">
-                                        <div class="col-lg-12" *ngIf="filteredBondItemCashCollections.length > 0">
-
-                                            <div class="table-responsive">
-                                                <table class="table table-bordered table-sm table-striped">
-                                                    <thead>
-                                                        <td><b>SN</b></td>
-                                                        <td><b>Item Name</b></td>
-                                                        <td><b>Chasis No</b></td>
-                                                        <td><b>Name</b></td>
-                                                        <td><b>Phone</b></td>
-                                                        <td><b>Date Registered</b></td>
-                                                        <td><b>Days</b></td>
-                                                        <td><b>Amount</b></td>
-                                                        <td><b>Discount</b></td>
-                                                        <td><b>Payment Date</b></td>
-                                                        <td><b>Bond Name</b></td>
-                                                        <td><b>Cashier Name</b></td>
-                                                    </thead>
-                                                    <tbody>
-                                                        <tr *ngFor="let p of filteredBondItemCashCollections; trackBy: trackById">
-                                                            <td>{{p.sn}}</td>
-                                                            <td>{{p.bondItemName}}</td>
-                                                            <td>{{p.chasisNo}}</td>
-                                                            <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
-                                                            <td>{{p.ownerPhoneNo}}</td>
-                                                            <td>{{p.checkedInDate}}</td>
-                                                            <td>{{p.days}}</td>
-                                                            <td style="text-align: right;">{{p.amount | currency:'':''}}
-                                                            </td>
-                                                            <td style="text-align: right;">{{p.discount |
-                                                                currency:'':''}}</td>
-                                                            <td>{{p.dateTime}}</td>
-                                                            <td>{{p.bondZoneName}}</td>
-                                                            <td>{{p.cashierName}}</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td></td>
-                                                            <td></td>
-                                                            <td></td>
-                                                            <td></td>
-                                                            <td></td>
-                                                            <td></td>
-                                                            <td>Total</td>
-                                                            <td style="text-align: right;">{{totalBondItemCashCollections | currency:'':''}}
-                                                            </td>
-                                                            <td style="text-align: right;">{{0 |
-                                                                currency:'':''}}</td>
-                                                            <td></td>
-                                                            <td></td>
-                                                            <td></td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-lg-12" style="text-align: center;">
-                                                    <button class="btn btn-outline-primary btn-round-custom"
-                                                        (click)="printBondItemCollectionReport()"><i
-                                                            class="fa fa-print"></i> Print Report</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
+                                    <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="filteredBondItemCashCollections.length > 0"
+                                        (click)="printBondItemCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
                                 </div>
                             </div>
-                        </div>
-                    </div>
+                            <div class="table-responsive" *ngIf="filteredBondItemCashCollections.length > 0">
+                                <table class="table table-sm table-bordered table-hover cc-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="sn">#</th>
+                                            <th>Item</th>
+                                            <th>Chassis No</th>
+                                            <th>Owner</th>
+                                            <th>Phone</th>
+                                            <th>Checked In</th>
+                                            <th class="num">Days</th>
+                                            <th class="num">Amount</th>
+                                            <th class="num">Discount</th>
+                                            <th>Paid On</th>
+                                            <th>Bond</th>
+                                            <th>Cashier</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let p of filteredBondItemCashCollections; trackBy: trackById">
+                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td>{{p.bondItemName}}</td>
+                                            <td>{{p.chasisNo}}</td>
+                                            <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
+                                            <td>{{p.ownerPhoneNo}}</td>
+                                            <td class="nowrap">{{p.checkedInDate}}</td>
+                                            <td class="num">{{p.days}}</td>
+                                            <td class="num amount">{{p.amount | currency:'':''}}</td>
+                                            <td class="num">{{p.discount | currency:'':''}}</td>
+                                            <td class="nowrap">{{p.dateTime}}</td>
+                                            <td>{{p.bondZoneName}}</td>
+                                            <td>{{p.cashierName}}</td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="total-row">
+                                            <td colspan="7">Total</td>
+                                            <td class="num">{{totalBondItemCashCollections | currency:'':''}}</td>
+                                            <td colspan="4"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            <div class="empty" *ngIf="filteredBondItemCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No bond payments for these dates</div></div>
+                        </ng-container>
+
+                    </ng-container>
                 </div>
+
             </div>
         </div>
     </div>

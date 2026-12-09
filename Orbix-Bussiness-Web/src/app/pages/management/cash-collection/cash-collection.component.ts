@@ -60,6 +60,95 @@ export class CashCollectionComponent {
     private data: DataService,
   ) { } //{(window as any).pdfMake.vfs = pdfFonts.pdfMake.vfs;}
 
+  // One privilege per service tab; CASH-ALLCASHIERS shows every cashier
+  cashPrivileges = ['CASH-PKNG', 'CASH-MTNC', 'CASH-STRG', 'CASH-BOND', 'CASH-WEGH', 'CASH-WKSHP', 'CASH-RSTRNT', 'CASH-SALES', 'CASH-OTHER']
+
+  grant(privileges: string[]): boolean {
+    return this.auth.grant(privileges)
+  }
+
+  // The service tabs: each one shows only with its CASH-* privilege
+  tabs = [
+    { key: 'PKNG', label: 'Parking', icon: 'fa-car', privilege: 'CASH-PKNG' },
+    { key: 'SALES', label: 'Sales', icon: 'fa-shopping-cart', privilege: 'CASH-SALES' },
+    { key: 'STRG', label: 'Storage', icon: 'fa-archive', privilege: 'CASH-STRG' },
+    { key: 'MTNC', label: 'Maintenance', icon: 'fa-wrench', privilege: 'CASH-MTNC' },
+    { key: 'WEGH', label: 'Weigh Bridge', icon: 'fa-balance-scale', privilege: 'CASH-WEGH' },
+    { key: 'WKSHP', label: 'Workshop', icon: 'fa-cogs', privilege: 'CASH-WKSHP' },
+    { key: 'RSTRNT', label: 'Restaurant Sales', icon: 'fa-cutlery', privilege: 'CASH-RSTRNT' },
+    { key: 'BOND', label: 'Bond', icon: 'fa-cubes', privilege: 'CASH-BOND' },
+  ]
+  activeTab = ''
+  loadedTab = ''
+  loadingTab = false
+
+  get visibleTabs() {
+    return this.tabs.filter(t => this.grant([t.privilege]))
+  }
+
+  get activeTabLabel(): string {
+    return this.tabs.find(t => t.key === this.activeTab)?.label ?? ''
+  }
+
+  async openTab(key: string) {
+    this.activeTab = key
+    this.loadedTab = ''
+    this.loadingTab = true
+    try {
+      switch (key) {
+        case 'PKNG': await this.getParkingDetailedTotalsByDates(this.from, this.to); break
+        case 'SALES': await this.getSalesDetailedTotalsByDates(this.from, this.to); break
+        case 'STRG': await this.getStorageDetailedTotalsByDates(this.from, this.to); break
+        case 'MTNC': await this.getMaintenanceDetailedTotalsByDates(this.from, this.to); break
+        case 'WEGH': await this.getWeighDetailedTotalsByDates(this.from, this.to); break
+        case 'WKSHP': await this.getWorkshopDetailedTotalsByDates(this.from, this.to); break
+        case 'RSTRNT': await this.getRestaurantSalesDetailedTotalsByDates(this.from, this.to); break
+        case 'BOND':
+          await this.getBondItemDetailedTotalsByDates(this.from, this.to)
+          this.filterBondItems(this.selectedBondZoneName)
+          break
+      }
+    } finally {
+      this.loadingTab = false
+      this.loadedTab = key
+    }
+  }
+
+  // Run Report: the summary, and the open tab for the same dates
+  running = false
+  async runReport() {
+    this.running = true
+    try {
+      await this.getTotalsByDates(this.from, this.to)
+      if (this.activeTab) await this.openTab(this.activeTab)
+    } finally {
+      this.running = false
+    }
+  }
+
+  // The summary at a glance
+  byService: { name: string, amount: number }[] = []
+  byPaymode: { name: string, amount: number }[] = []
+  cashierCount = 0
+
+  summarise() {
+    const group = (key: (c: ICashCollection) => string) => {
+      const totals = new Map<string, number>()
+      this.cashCollections.forEach(c => {
+        const k = key(c) || '—'
+        totals.set(k, (totals.get(k) ?? 0) + (+c.amount || 0))
+      })
+      return Array.from(totals, ([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount)
+    }
+    this.byService = group(c => c.reason)
+    this.byPaymode = group(c => c.payCode)
+    this.cashierCount = new Set(this.cashCollections.map(c => c.cashierName)).size
+  }
+
+  share(amount: number): number {
+    return this.totalCollections > 0 ? Math.round(amount * 1000 / this.totalCollections) / 10 : 0
+  }
+
   ngOnInit() {
     const today = new Date();
     this.from = today.toISOString().split('T')[0];
@@ -108,6 +197,7 @@ export class CashCollectionComponent {
 
     this.cashCollections = []
     this.totalCollections = 0
+    this.summarise()
 
 
     await this.http.post<ICashCollection[]>(API_URL + '/finance_reports/get_cash_collections_by_dates?nickname=' + this.nickname, args, options)
@@ -124,6 +214,7 @@ export class CashCollectionComponent {
             this.totalCollections = this.totalCollections + (+element.amount)
             sn = sn + 1
           })
+          this.summarise()
 
 
 
@@ -1234,9 +1325,6 @@ export class CashCollectionComponent {
 
     // Add rows dynamically
     this.maintenanceCashCollections.forEach((element) => {
-      total = total + (+element.amount) || 0;
-      discount = discount + (+element.discount) || 0;
-
       total += Number(element.amount) || 0;
       discount += Number(element.discount) || 0;
 

@@ -773,7 +773,8 @@ export const menuItems = [
             },
             {
                 title: 'Cash Collections',
-                show: true,
+                // Each tab needs its CASH-* privilege; without any there is nothing to show
+                show: grant(['CASH-PKNG', 'CASH-MTNC', 'CASH-STRG', 'CASH-BOND', 'CASH-WEGH', 'CASH-WKSHP', 'CASH-RSTRNT', 'CASH-SALES', 'CASH-OTHER']),
                 routerLink: '/app/management/cash-collections'
             },
             {
