@@ -424,6 +424,26 @@ export class ManagementBoardComponent {
   }
 
 
+  // Update: both totals for the chosen dates
+  updating = false
+  async update() {
+    this.updating = true
+    try {
+      await Promise.all([
+        this.getTotalsByDates(this.from, this.to),
+        this.getStorageTotalsByDates(this.from, this.to),
+      ])
+    } finally {
+      this.updating = false
+    }
+  }
+
+  get rangeLabel(): string {
+    if (!this.from || !this.to) return ''
+    const f = String(this.from), t = String(this.to)
+    return f === t ? f : f + ' to ' + t
+  }
+
   public chartClicked(e: any): void {
     //console.log(e);
   }
