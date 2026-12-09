@@ -65,7 +65,7 @@ public class FinanceReportResource {
 		
 		List<ICashierCollection> collections;
 		
-		if(!cashCollectionAccess.has(CashCollectionAccess.PARKING)) return ResponseEntity.ok().body(new java.util.ArrayList<>());
+		if(!cashCollectionAccess.allowed(CashCollectionAccess.PARKING)) return ResponseEntity.ok().body(new java.util.ArrayList<>());
 		String cashier = cashCollectionAccess.cashier(nickname, request);
 		collections = billReceivableCollectionRepository.getCashierCollectionsByDateAndCashier(
                 dateRange.getFrom().atStartOfDay(),

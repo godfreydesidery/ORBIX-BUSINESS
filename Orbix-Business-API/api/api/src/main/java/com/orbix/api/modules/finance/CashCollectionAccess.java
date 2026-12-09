@@ -19,7 +19,7 @@ import com.orbix.api.modules.identityandaccess.UserService;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Who sees which cash collections (RECEPTION_MAINTENANCE_PLAN.md): one CASH-* privilege per service, and
+ * Who sees which cash collections (RECEPTION_MAINTENANCE_PLAN.md): one CASH-* privilege per service, plus that service's RPRT-* report group, and
  * CASH-ALLCASHIERS to see every cashier; without it a user sees only the money they collected themselves.
  * Applied to every cash collection report, whichever page asks.
  */
@@ -53,6 +53,20 @@ class CashCollectionAccess {
 		SERVICE_BY_REASON.put("Product Sale", SALES);
 	}
 
+	// The report group each service's money also needs (one CASH-* privilege and its RPRT-* group)
+	private static final Map<String, String> REPORT_GROUP_BY_SERVICE = new HashMap<>();
+	static {
+		REPORT_GROUP_BY_SERVICE.put(PARKING, "RPRT-PKNG");
+		REPORT_GROUP_BY_SERVICE.put(MAINTENANCE, "RPRT-MTNC");
+		REPORT_GROUP_BY_SERVICE.put(STORAGE, "RPRT-STORES");
+		REPORT_GROUP_BY_SERVICE.put(BOND, "RPRT-STORES");
+		REPORT_GROUP_BY_SERVICE.put(SALES, "RPRT-SALES");
+		REPORT_GROUP_BY_SERVICE.put(RESTAURANT, "RPRT-SALES");
+		REPORT_GROUP_BY_SERVICE.put(WEIGH, "RPRT-FINC");
+		REPORT_GROUP_BY_SERVICE.put(WORKSHOP, "RPRT-FINC");
+		REPORT_GROUP_BY_SERVICE.put(OTHER, "RPRT-FINC");
+	}
+
 	private final UserService userService;
 
 	boolean has(String privilege) {
@@ -62,6 +76,11 @@ class CashCollectionAccess {
 			if(privilege.equals(authority.getAuthority())) return true;
 		}
 		return false;
+	}
+
+	/** May the caller see this service's collections: its CASH-* privilege and its report group */
+	boolean allowed(String service) {
+		return has(service) && has(REPORT_GROUP_BY_SERVICE.getOrDefault(service, "RPRT-FINC"));
 	}
 
 	/** The service privilege of a collection reason; anything else (General Payment) is CASH-OTHER */
@@ -75,9 +94,9 @@ class CashCollectionAccess {
 		return userService.getUser(request).getNickname();
 	}
 
-	/** Detail rows of one service: none without its privilege, and only the chosen (or own) cashier's */
+	/** Detail rows of one service: none without its privileges, and only the chosen (or own) cashier's */
 	<T> List<T> filter(List<T> rows, String service, Function<T, String> cashierOf, String requestedCashier, HttpServletRequest request) {
-		if(!has(service) || rows == null) return Collections.emptyList();
+		if(!allowed(service) || rows == null) return Collections.emptyList();
 		String cashier = cashier(requestedCashier, request);
 		if(cashier.isEmpty()) return rows;
 		List<T> filtered = new ArrayList<>();
@@ -91,7 +110,7 @@ class CashCollectionAccess {
 	List<IBillReceivableCollection> filterSummary(List<IBillReceivableCollection> rows) {
 		List<IBillReceivableCollection> filtered = new ArrayList<>();
 		for(IBillReceivableCollection row : rows) {
-			if(has(serviceOf(row.getReason()))) filtered.add(row);
+			if(allowed(serviceOf(row.getReason()))) filtered.add(row);
 		}
 		return filtered;
 	}

@@ -143,7 +143,8 @@ public class MainApplication {
 			"RPRT-SALES", List.of("SHOP-ACCESS", "RESTAURANT-ACCESS", "MNGNT-ACCESS"),
 			"RPRT-STORES", List.of("WRHOUSE-ACCESS", "BNDZN-ACCESS", "MNGNT-ACCESS"),
 			"RPRT-PRCMT", List.of("PRCMT-ACCESS"),
-			"RPRT-MNGNT", List.of("MNGNT-ACCESS"));
+			"RPRT-MNGNT", List.of("MNGNT-ACCESS"),
+			"RPRT-MTNC", List.of("MTNC-ACCESS", "FINCMTNC-ACCESS", "MNGNT-ACCESS"));
 
 	private void grantNewReportPrivileges(List<String> newPrivileges) {
 		for(String reportPrivilege : newPrivileges) {
