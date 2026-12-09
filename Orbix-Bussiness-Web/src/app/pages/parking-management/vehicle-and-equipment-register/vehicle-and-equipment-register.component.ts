@@ -260,7 +260,6 @@ export class VehicleEquipmentRegisterComponent {
     //this.getAllActiveVehicleEquipments()
     this.getAllCompanyActiveVehicleEquipmentTypes()
     this.getAllBranchActiveParkingZones()
-    //this.getAllVehicleEquipmentChasisNos()
 
     this.checkGivenPrivileges()
   }
@@ -359,28 +358,6 @@ export class VehicleEquipmentRegisterComponent {
         })
         .catch(error => console.log(error))
     }
-  }
-
-
-  chasisNos: String[] = []
-  async getAllVehicleEquipmentChasisNos() {
-
-    if (this.chasisNos.length > 0) {
-      return
-    }
-
-    let options = {
-      headers: new HttpHeaders().set('Authorization', 'Bearer ' + this.auth.user.access_token)
-    }
-    this.chasisNos = []
-    await this.http.get<string[]>(API_URL + '/vehicle_equipments/get_chasis_nos', options)
-      .toPromise()
-      .then(
-        data => {
-          this.chasisNos = data!
-          console.log(data)
-        }
-      )
   }
 
 

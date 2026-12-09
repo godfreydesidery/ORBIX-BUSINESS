@@ -35,7 +35,7 @@
                         <button type="button" class="btn btn-round-custom action-button" [ngClass]="mode === 'new' ? 'btn-success' : 'btn-outline-success'" (click)="setNewMode()">
                             <i class="fa fa-plus-circle"></i> New Vehicle</button>
                         <button type="button" class="btn btn-round-custom action-button" [ngClass]="mode === 'existing' ? 'btn-info' : 'btn-outline-info'"
-                            (click)="setExistingMode()" (click)="getAllVehicleEquipmentChasisNos()">
+                            (click)="setExistingMode()">
                             <i class="fa fa-search"></i> Existing Vehicle</button>
                         <button type="button" class="btn btn-round-custom action-button" *ngIf="currentService === 'Parking'"
                             [ngClass]="mode === 'list' ? 'btn-primary' : 'btn-outline-primary'" (click)="setListMode()">
@@ -57,31 +57,48 @@
                                     <input type="text" class="form-control" [(ngModel)]="vehicleListSearch" (ngModelChange)="searchVehicleList()" placeholder="Search by chassis no..."></div>
                             </div>
                             <div class="table-responsive">
-                                <table class="table table-sm table-hover list-table">
+                                <table class="table table-hover list-table vehicle-table">
                                     <thead>
                                         <tr>
-                                            <th>No</th>
-                                            <th>Chassis No</th>
-                                            <th>Vehicle Type</th>
+                                            <th>Parking</th>
+                                            <th>Vehicle</th>
+                                            <th>Owner</th>
+                                            <th>Driver</th>
+                                            <th>Zone</th>
                                             <th>Status</th>
                                             <th></th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <tr *ngFor="let p of vehicleList; trackBy: trackById">
-                                            <td>{{ p.no }}</td>
-                                            <td><b style="color: rgb(228, 85, 8);">{{ p.chasisNo }}</b></td>
-                                            <td>{{ p.vehicleEquipmentTypeName }}</td>
                                             <td>
-                                                <span class="status-pill st-REGISTERED">Awaiting check-in</span>
+                                                <div class="cell-main text-nowrap">{{ p.no }}</div>
+                                                <div class="cell-sub text-nowrap" *ngIf="p.inspectedOn"><i class="fa fa-calendar-o"></i> {{ p.inspectedOn | date:'dd-MM-yyyy' }}</div>
                                             </td>
+                                            <td>
+                                                <div class="cell-main chassis">{{ p.chasisNo }}</div>
+                                                <div class="cell-sub">{{ p.vehicleEquipmentTypeName }}<ng-container *ngIf="p.vehicleEquipmentColor"> · <span class="swatch" [style.background]="colourSwatch(p.vehicleEquipmentColor)"></span>{{ colourLabel(p.vehicleEquipmentColor) }}</ng-container></div>
+                                            </td>
+                                            <td>
+                                                <div class="cell-main">{{ ownerPending(p) ? '—' : (p.ownerFirstName + ' ' + p.ownerLastName) }}</div>
+                                                <div class="cell-sub text-nowrap" *ngIf="p.ownerPhoneNo"><i class="fa fa-phone"></i> {{ p.ownerPhoneNo }}</div>
+                                            </td>
+                                            <td>
+                                                <div class="cell-main">{{ p.driverName || '—' }}</div>
+                                                <div class="cell-sub text-nowrap" *ngIf="p.driverPhoneNo"><i class="fa fa-phone"></i> {{ p.driverPhoneNo }}</div>
+                                            </td>
+                                            <td class="text-nowrap">
+                                                <div class="cell-main">{{ p.parkingZoneName || '—' }}</div>
+                                                <div class="cell-sub" *ngIf="p.parkingSlotNo">Slot {{ p.parkingSlotNo }}</div>
+                                            </td>
+                                            <td><span class="status-pill st-REGISTERED">Awaiting check-in</span></td>
                                             <td class="text-right">
-                                                <button type="button" class="btn btn-sm btn-outline-success btn-round-custom text-nowrap" (click)="openFromVehicleList(p)">
+                                                <button type="button" class="btn btn-sm btn-outline-success text-nowrap" (click)="openFromVehicleList(p)">
                                                     <i class="fa fa-folder-open"></i> {{ grant(['PKNG-INSPECT']) ? 'Open / Edit' : 'Open' }}</button>
                                             </td>
                                         </tr>
                                         <tr *ngIf="vehicleList.length === 0">
-                                            <td colspan="5" class="text-muted">No registered vehicles are waiting for check-in.</td>
+                                            <td colspan="7" class="text-center text-muted empty-row"><i class="fa fa-inbox"></i> {{ vehicleListSearch ? 'No vehicle matches "' + vehicleListSearch + '"' : 'No registered vehicles are waiting for check-in.' }}</td>
                                         </tr>
                                     </tbody>
                                 </table>
