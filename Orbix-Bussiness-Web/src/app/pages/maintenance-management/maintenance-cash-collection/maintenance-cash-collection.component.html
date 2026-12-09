@@ -1,0 +1,111 @@
+<div class="row bottom-30">
+    <div class="col">
+        <div widget class="card">
+            <div class="card-header">
+                <span>Maintenance Collection</span>
+            </div>
+            <div class="card-body widget-body">
+
+                <!-- Filters -->
+                <div class="filter-bar">
+                    <div class="filter-field">
+                        <label><i class="fa fa-calendar"></i> From</label>
+                        <input type="date" class="form-control" [(ngModel)]="from">
+                    </div>
+                    <div class="filter-field">
+                        <label><i class="fa fa-calendar"></i> To</label>
+                        <input type="date" class="form-control" [(ngModel)]="to">
+                    </div>
+                    <!-- Without CASH-ALLCASHIERS a user sees only their own collections (the API enforces it) -->
+                    <div class="filter-field" *ngIf="grant(['CASH-ALLCASHIERS'])">
+                        <label><i class="fa fa-user"></i> Cashier</label>
+                        <select class="form-control" [(ngModel)]="nickname">
+                            <option value="">All cashiers</option>
+                            <option *ngFor="let cashier of userNames; trackBy: trackById" [value]="cashier">{{cashier}}</option>
+                        </select>
+                    </div>
+                    <div class="filter-action">
+                        <button class="btn btn-success btn-round-custom" [disabled]="running" (click)="runReport()">
+                            <i class="fa fa-refresh" [class.fa-spin]="running"></i> Run Report
+                        </button>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning" *ngIf="!mayCollect">
+                    You can open this report, but not see maintenance money: ask an administrator to add CASH-MTNC to your role.
+                </div>
+
+                <!-- Totals at a glance -->
+                <div class="stat-row">
+                    <div class="stat total">
+                        <span>Total collected</span>
+                        <b>{{ total | currency:'':'' }}</b>
+                    </div>
+                    <div class="stat count">
+                        <span>Payments</span>
+                        <b>{{ collections.length }}</b>
+                    </div>
+                    <div class="stat vehicles">
+                        <span>Vehicles</span>
+                        <b>{{ vehicles }}</b>
+                    </div>
+                </div>
+
+                <div class="cc-card">
+                    <div class="cc-card-header">
+                        <span><i class="fa fa-wrench"></i> Maintenance payments</span>
+                        <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="collections.length > 0" (click)="print()">
+                            <i class="fa fa-print"></i> Print Report
+                        </button>
+                    </div>
+                    <div class="table-responsive" *ngIf="collections.length > 0">
+                        <table class="table table-sm table-bordered table-hover cc-table">
+                            <thead>
+                                <tr>
+                                    <th class="sn">#</th>
+                                    <th>Vehicle</th>
+                                    <th>Issue</th>
+                                    <th>Owner</th>
+                                    <th>Phone</th>
+                                    <th>Chassis No</th>
+                                    <th>Registered</th>
+                                    <th class="num">Days</th>
+                                    <th class="num">Amount</th>
+                                    <th class="num">Discount</th>
+                                    <th>Cashier</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let p of collections; trackBy: trackById">
+                                    <td class="text-muted">{{p.sn}}</td>
+                                    <td>{{p.vehicleEquipmentName}}</td>
+                                    <td class="issue">{{p.issueName}}</td>
+                                    <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
+                                    <td>{{p.ownerPhoneNo}}</td>
+                                    <td>{{p.chasisNo}}</td>
+                                    <td class="nowrap">{{p.createdDateTime}}</td>
+                                    <td class="num">{{p.days}}</td>
+                                    <td class="num amount">{{p.amount | currency:'':''}}</td>
+                                    <td class="num">{{p.discount | currency:'':''}}</td>
+                                    <td>{{p.cashierName}}</td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr class="total-row">
+                                    <td colspan="8">Total</td>
+                                    <td class="num">{{total | currency:'':''}}</td>
+                                    <td colspan="2"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <div class="empty" *ngIf="collections.length == 0">
+                        <i class="fa" [ngClass]="running ? 'fa-spinner fa-spin' : 'fa-inbox'"></i>
+                        <div>{{ running ? 'Loading…' : 'No maintenance payments for these dates' }}</div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>

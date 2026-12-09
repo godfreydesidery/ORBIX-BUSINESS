@@ -451,7 +451,7 @@ export const menuItems = [
             {
                 title: 'Reports',
                 url: '#',
-                show: grant(['RPRT-FINC']),
+                show: grant(['RPRT-FINC', 'RPRT-MTNC']),
                 subMenu: [
                     {
                         title: 'Parking Collections',
@@ -472,6 +472,11 @@ export const menuItems = [
                         title: 'Workshop Collection',
                         show: grant(['RPRT-FINC']),
                         routerLink: '/app/workshop-management/cash-collections'
+                    },
+                    {
+                        title: 'Maintenance Collection',
+                        show: grant(['RPRT-MTNC']) && grant(['CASH-MTNC']),
+                        routerLink: '/app/maintenance-management/cash-collections'
                     }
                 ]
             }
@@ -658,6 +663,11 @@ export const menuItems = [
                 url: '#',
                 show: true,
                 routerLink: '/app/maintenance-management/maintenance-verify'
+            },
+            {
+                title: 'Maintenance Collection',
+                show: grant(['RPRT-MTNC']) && grant(['CASH-MTNC']),
+                routerLink: '/app/maintenance-management/cash-collections'
             },
 
         ]

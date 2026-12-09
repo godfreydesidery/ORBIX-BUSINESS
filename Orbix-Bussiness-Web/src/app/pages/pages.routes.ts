@@ -384,6 +384,12 @@ export const routes: Routes = [
         canActivate : [AuthGuard]
       },
       {
+        path : 'maintenance-management/cash-collections',
+        loadComponent: () => import('./maintenance-management/maintenance-cash-collection/maintenance-cash-collection.component').then(c => c.MaintenanceCashCollectionComponent),
+        data : { privileges : ['RPRT-MTNC'], breadcrumb : 'Maintenance/Maintenance Collection'},
+        canActivate : [AuthGuard]
+      },
+      {
         path : 'maintenance-management/reception-maintenance',
         loadComponent: () => import('./maintenance-management/reception-maintenance/reception-maintenance.component').then(c => c.ReceptionMaintenanceComponent),
         data : { breadcrumb : 'Reception/Maintenance'},

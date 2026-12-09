@@ -67,23 +67,23 @@ export class CashCollectionComponent {
     return this.auth.grant(privileges)
   }
 
-  // The service tabs: each one shows only with its CASH-* privilege
+  // The service tabs: each needs its CASH-* privilege and its report group (the API applies the same to the Summary rows)
   tabs = [
-    { key: 'PKNG', label: 'Parking', icon: 'fa-car', privilege: 'CASH-PKNG' },
-    { key: 'SALES', label: 'Sales', icon: 'fa-shopping-cart', privilege: 'CASH-SALES' },
-    { key: 'STRG', label: 'Storage', icon: 'fa-archive', privilege: 'CASH-STRG' },
-    { key: 'MTNC', label: 'Maintenance', icon: 'fa-wrench', privilege: 'CASH-MTNC' },
-    { key: 'WEGH', label: 'Weigh Bridge', icon: 'fa-balance-scale', privilege: 'CASH-WEGH' },
-    { key: 'WKSHP', label: 'Workshop', icon: 'fa-cogs', privilege: 'CASH-WKSHP' },
-    { key: 'RSTRNT', label: 'Restaurant Sales', icon: 'fa-cutlery', privilege: 'CASH-RSTRNT' },
-    { key: 'BOND', label: 'Bond', icon: 'fa-cubes', privilege: 'CASH-BOND' },
+    { key: 'PKNG', label: 'Parking', icon: 'fa-car', privilege: 'CASH-PKNG', report: 'RPRT-PKNG' },
+    { key: 'SALES', label: 'Sales', icon: 'fa-shopping-cart', privilege: 'CASH-SALES', report: 'RPRT-SALES' },
+    { key: 'STRG', label: 'Storage', icon: 'fa-archive', privilege: 'CASH-STRG', report: 'RPRT-STORES' },
+    { key: 'MTNC', label: 'Maintenance', icon: 'fa-wrench', privilege: 'CASH-MTNC', report: 'RPRT-MTNC' },
+    { key: 'WEGH', label: 'Weigh Bridge', icon: 'fa-balance-scale', privilege: 'CASH-WEGH', report: 'RPRT-FINC' },
+    { key: 'WKSHP', label: 'Workshop', icon: 'fa-cogs', privilege: 'CASH-WKSHP', report: 'RPRT-FINC' },
+    { key: 'RSTRNT', label: 'Restaurant Sales', icon: 'fa-cutlery', privilege: 'CASH-RSTRNT', report: 'RPRT-SALES' },
+    { key: 'BOND', label: 'Bond', icon: 'fa-cubes', privilege: 'CASH-BOND', report: 'RPRT-STORES' },
   ]
   activeTab = ''
   loadedTab = ''
   loadingTab = false
 
   get visibleTabs() {
-    return this.tabs.filter(t => this.grant([t.privilege]))
+    return this.tabs.filter(t => this.grant([t.privilege]) && this.grant([t.report]))
   }
 
   get activeTabLabel(): string {

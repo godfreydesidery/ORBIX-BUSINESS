@@ -101,8 +101,9 @@
                         <span><i class="fa fa-th-list"></i> Details by service</span>
                     </div>
 
-                    <div class="alert alert-warning" *ngIf="!grant(cashPrivileges)">
-                        You have no cash collection privilege (CASH-PKNG, CASH-MTNC, …). Ask an administrator to add the services you may see to your role.
+                    <div class="alert alert-warning" *ngIf="visibleTabs.length === 0">
+                        You may not see any service's collections. Each service needs its cash privilege (CASH-PKNG, CASH-MTNC, …)
+                        and its report group (RPRT-PKNG, RPRT-MTNC, …): ask an administrator to add them to your role.
                     </div>
 
                     <div class="service-tabs" *ngIf="visibleTabs.length > 0">
