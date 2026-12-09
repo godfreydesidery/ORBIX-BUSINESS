@@ -361,7 +361,10 @@
                             </button>
                       </div>
 
-
+                    <!-- The chosen vehicle's maintenance history (MTNC-HISTORY) -->
+                    <div class="col-lg-6" *ngIf="chasisNo">
+                        <az-maintenance-history [chasisNo]="chasisNo" [backParams]="{ existing: id }"></az-maintenance-history>
+                    </div>
                     </div>
 
 

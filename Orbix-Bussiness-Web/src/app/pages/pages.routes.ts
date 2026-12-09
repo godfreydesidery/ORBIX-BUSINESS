@@ -378,6 +378,18 @@ export const routes: Routes = [
         canActivate : [AuthGuard]
       },
       {
+        path : 'maintenance-management/maintenance-history',
+        loadComponent: () => import('./maintenance-management/maintenance-history/maintenance-history-page.component').then(c => c.MaintenanceHistoryPageComponent),
+        data : { breadcrumb : 'Maintenance History'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'maintenance-management/reception-maintenance',
+        loadComponent: () => import('./maintenance-management/reception-maintenance/reception-maintenance.component').then(c => c.ReceptionMaintenanceComponent),
+        data : { breadcrumb : 'Reception/Maintenance'},
+        canActivate : [AuthGuard]
+      },
+      {
         path : 'parking-management/outside-yard',
         loadComponent: () => import('./parking-management/outside-yard/outside-yard.component').then(c => c.OutsideYardComponent),
         data : { breadcrumb : 'Parking Management/Outside Yard'},

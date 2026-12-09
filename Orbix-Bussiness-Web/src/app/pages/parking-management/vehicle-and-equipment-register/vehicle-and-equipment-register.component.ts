@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { JwtHelperService } from '@auth0/angular-jwt';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { MsgBoxService } from '@services/custom/msg-box.service';
@@ -10,6 +10,7 @@ import { AuthService } from 'src/app/auth.service';
 import { IMaintenance } from 'src/app/domain/maintenance';
 import { IParking, IParkingInspection, IParkingSignature, isOwnerPending } from 'src/app/domain/parking';
 import { SignaturePadComponent } from 'src/app/common/components/signature-pad/signature-pad.component';
+import { MaintenanceHistoryComponent } from 'src/app/common/components/maintenance-history/maintenance-history.component';
 import { IParkingZone } from 'src/app/domain/parking-zone';
 import { IVehicleEquipment } from 'src/app/domain/vehicle-equipment';
 import { IVehicleEquipmentType } from 'src/app/domain/vehicle-equipment-type';
@@ -28,7 +29,8 @@ const API_URL = environment.apiUrl;
     CommonModule,
     FormsModule,
     NgSelectModule,
-    SignaturePadComponent
+    SignaturePadComponent,
+    MaintenanceHistoryComponent
   ],
   templateUrl: './vehicle-and-equipment-register.component.html',
   styleUrl: './vehicle-and-equipment-register.component.scss'
@@ -232,7 +234,8 @@ export class VehicleEquipmentRegisterComponent {
     private http: HttpClient,
     private auth: AuthService,
     private router: Router,
-    private msg: MsgBoxService
+    private msg: MsgBoxService,
+    private route: ActivatedRoute
   ) { }
 
   ngOnInit(): void {
@@ -242,6 +245,14 @@ export class VehicleEquipmentRegisterComponent {
     //this.getAllVehicleEquipmentChasisNos()
 
     this.checkGivenPrivileges(['PKNG-ACCESS', 'MTNC-ACCESS'])
+
+    // Back from Maintenance History: show the same vehicle again in Existing mode, then take the id out of the address
+    const existing = this.route.snapshot.queryParamMap.get('existing')
+    if (existing) {
+      this.setExistingMode()
+      this.searchVehicleEquipmentById(existing).then(() => this.searchTerm = this.chasisNo ?? '')
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true })
+    }
   }
 
 

@@ -302,6 +302,12 @@ export const menuItems = [
                 routerLink: '/app/parking-management/outside-yard'
             },
             {
+                // Reception runs the maintenance job: opens it, closes the job card and sends the bill to the cashier
+                title: 'Maintenance',
+                show: grant(['MTNC-RECEPTION']),
+                routerLink: '/app/maintenance-management/reception-maintenance'
+            },
+            {
                 title: 'Reports',
                 url: '#',
                 show: true,
