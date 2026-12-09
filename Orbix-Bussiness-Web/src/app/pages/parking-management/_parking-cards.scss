@@ -27,6 +27,19 @@
 .list-table th { font-size: 13px; color: #4a5560; border-top: 0; }
 .list-table td { vertical-align: middle; font-size: 13px; }
 .list-table .btn { margin: 0; }
+/* Bordered, striped list in a rounded frame, with rounded buttons */
+.list-card .table-responsive.grid-wrap { padding: 0; margin: 4px 12px 10px; width: auto; border: 1px solid #dde3e9; border-radius: 8px; }
+.grid-table { margin-bottom: 0; border: 0; }
+.grid-table th, .grid-table td { border-color: #dde3e9; vertical-align: middle; }
+.grid-table thead th { background: #f7f9fa; border-top: 0; border-bottom-width: 1px; }
+.grid-table tr > :first-child { border-left: 0; }
+.grid-table tr > :last-child { border-right: 0; }
+.grid-table tbody tr:last-child td { border-bottom: 0; }
+.grid-table tbody tr:nth-of-type(odd) { background: #f1f4f7; }
+.grid-table tbody tr:nth-of-type(even) { background: #fff; }
+.grid-table tbody tr:hover { background: #eef6f1; }
+.list-card .btn { border-radius: 6px; }
+.list-card ::ng-deep .ngx-pagination a, .list-card ::ng-deep .ngx-pagination button, .list-card ::ng-deep .ngx-pagination .current { border-radius: 6px; }
 @media (max-width: 767px) { .list-card .form-card-header { flex-wrap: wrap; } .list-card .list-search { flex: 1 1 100%; margin: 8px 0 0; } }
 
 /* Status pills */
