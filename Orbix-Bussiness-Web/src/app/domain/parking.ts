@@ -86,6 +86,9 @@ export interface IParking {
     // Inspection and driver; signatures come from /parkings/get_inspection
     interiorDetails : string
     bodyCondition : string
+    // NEW, STILL-GOOD or WORN-OUT; AVAILABLE or NOT-AVAILABLE. Empty on vehicles inspected before they were recorded
+    tyreCondition : string | null
+    accessories : string | null
     driverName : string
     driverPhoneNo : string
     driverIdType : string
@@ -121,4 +124,21 @@ export const OWNER_PENDING_LAST_NAME = 'REGISTRATION'
 
 export function isOwnerPending(firstName : string | null | undefined, lastName : string | null | undefined) : boolean {
     return firstName === OWNER_PENDING_FIRST_NAME && lastName === OWNER_PENDING_LAST_NAME
+}
+
+/** Inspection choices: the value the API keeps and the label shown */
+export const TYRE_CONDITIONS = [
+    { value : 'NEW', label : 'New' },
+    { value : 'STILL-GOOD', label : 'Still good' },
+    { value : 'WORN-OUT', label : 'Worn out' },
+]
+export const ACCESSORIES = [
+    { value : 'AVAILABLE', label : 'Available' },
+    { value : 'NOT-AVAILABLE', label : 'Not available' },
+]
+
+/** STILL-GOOD as "Still good"; empty (inspected before it was recorded) as a dash */
+export function inspectionChoiceLabel(value : string | null | undefined) : string {
+    if (!value) return '—'
+    return [...TYRE_CONDITIONS, ...ACCESSORIES].find(c => c.value === value)?.label ?? value
 }

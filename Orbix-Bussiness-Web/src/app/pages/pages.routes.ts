@@ -332,13 +332,13 @@ export const routes: Routes = [
       {
         path : 'parking-management/vehicle-register',
         loadComponent: () => import('./parking-management/vehicle-and-equipment-register/vehicle-and-equipment-register.component').then(c => c.VehicleEquipmentRegisterComponent),
-        data : { breadcrumb : 'Parking Management/Vehicle Register'},
+        data : { breadcrumb : 'Reception/Vehicle Register'},
         canActivate : [AuthGuard]
       },
       {
         path : 'parking-management/parking',
         loadComponent: () => import('./parking-management/vehicle-register/vehicle-register.component').then(c => c.VehicleRegisterComponent),
-        data : { breadcrumb : 'Parking Management/Vehicle Register'},
+        data : { breadcrumb : 'Reception/Parking'},
         canActivate : [AuthGuard]
       },
       {

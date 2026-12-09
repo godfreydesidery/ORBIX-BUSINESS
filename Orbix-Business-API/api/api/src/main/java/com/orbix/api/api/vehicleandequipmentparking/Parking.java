@@ -107,6 +107,10 @@ public class Parking {
 	private String interiorDetails;
 	@Column(length = 1000)
 	private String bodyCondition;
+	/** NEW, STILL-GOOD or WORN-OUT (checked in code, not in the database); empty on vehicles inspected before it was recorded */
+	private String tyreCondition;
+	/** The car's accessories (seats, radio): AVAILABLE or NOT-AVAILABLE (checked in code); empty before it was recorded */
+	private String accessories;
 
 	/**Driver who brought the vehicle in, recorded at registration*/
 	private String driverName;

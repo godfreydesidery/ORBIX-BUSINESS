@@ -1,3 +1,4 @@
+@import '../parking-cards';
 
 
 /* The page's main actions: New Vehicle, Existing Vehicle, Vehicle List */
@@ -34,3 +35,67 @@
 .segmented button + button { border-left: 1px solid #ced4da; }
 .segmented button.active { background: #1f7a4d; color: #fff; }
 .segmented .fa { margin-right: 4px; }
+
+/* ---------------------------------------------------------------- the parking form, as cards (as on Reception › Maintenance) */
+.form-heading { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; }
+.form-heading-icon { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 16px; flex: 0 0 auto; }
+.form-heading-icon.kind-new { background: #28a745; }
+.form-heading-icon.kind-existing { background: #17a2b8; }
+.form-heading-icon.kind-edit { background: #ffc107; color: #23324a; }
+.form-heading-title { font-size: 18px; font-weight: 600; color: #23324a; line-height: 1.2; }
+.form-heading-sub { font-size: 13px; color: #6c7a89; }
+.form-heading-sub .req { color: #dc3545; }
+
+
+.form-columns { margin-top: 4px; }
+.form-columns > [class*="col-"] { display: flex; }
+.form-columns .form-card { flex: 1; }
+.form-card-header .checklist-summary { margin-left: auto; }
+.form-card-header .btn { margin: 0; }
+.form-card-body { padding: 14px 16px 4px; }
+.form-card-body.row { margin: 0; padding: 14px 4px 4px; }
+.form-card .form-group { margin-bottom: 14px; }
+.form-card label { display: block; font-weight: 600; color: #34404c; font-size: 13px; margin-bottom: 4px; }
+.form-card .req { color: #dc3545; margin-left: 2px; }
+.form-card textarea.form-control { resize: vertical; }
+
+/* Fields: an icon inside, even heights, a soft green focus */
+.form-card input.form-control, .form-card select.form-control { height: 38px; }
+.form-card .form-control { border-color: #d5dbe1; border-radius: 6px; transition: border-color .15s, box-shadow .15s; }
+.form-card .form-control:focus { border-color: #1f7a4d; box-shadow: 0 0 0 3px rgba(31, 122, 77, .12); }
+.form-card .form-control::placeholder { color: #b3bcc5; }
+.form-card select.form-control.is-empty { color: #b3bcc5; }
+.form-card select.form-control option { color: #23324a; }
+.form-card .form-control[readonly] { background: #f4f6f8; }
+.form-card ::ng-deep .ng-select .ng-select-container { min-height: 38px; height: 38px; border-color: #d5dbe1; border-radius: 6px; }
+.form-card ::ng-deep .ng-select.ng-select-focused .ng-select-container { border-color: #1f7a4d; box-shadow: 0 0 0 3px rgba(31, 122, 77, .12); }
+.form-card .segmented { display: flex; height: 38px; border-color: #d5dbe1; }
+.form-card .segmented button { flex: 1; padding: 0 10px; white-space: nowrap; }
+.checklist-summary .fa { margin-right: 3px; }
+/* All 18 colours in view without scrolling */
+.form-card ::ng-deep .colour-select .ng-dropdown-panel .ng-dropdown-panel-items { max-height: 560px; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #c5ccd3; vertical-align: -2px; margin-right: 6px; }
+.check-tile.single { display: flex; align-items: center; justify-content: space-between; }
+.check-tile.single .check-name { margin-bottom: 0; }
+
+/* Signatures already given */
+.given-signature { margin-bottom: 12px; }
+.given-signature img { border: 1px solid #e3e7ec; border-radius: 6px; max-width: 200px; background: #fff; }
+.given-signature small { color: #6c7a89; }
+
+/* Footer: the hint and the buttons, kept in view */
+.form-footer { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 12px 0 0; padding: 10px 16px; background: rgba(255, 255, 255, .96); border: 1px solid #e3e7ec; border-radius: 10px; box-shadow: 0 -2px 10px rgba(35, 50, 74, .08); }
+.form-footer-hint { margin-right: auto; font-size: 13px; color: #b02a37; }
+.form-footer-hint.ok { color: #1f7a4d; }
+.form-footer .btn { margin: 0; }
+
+/* Existing Vehicle: the search and the chosen vehicle */
+.search-box { position: relative; }
+.search-results { max-height: 240px; overflow-y: auto; width: calc(100% - 30px); }
+.chosen-vehicle { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; }
+.chosen-vehicle .fa-car { color: #1f7a4d; }
+.chosen-vehicle .btn { margin: 0; }
+
+.chosen-vehicle .fa-car { margin-right: 6px; }
+

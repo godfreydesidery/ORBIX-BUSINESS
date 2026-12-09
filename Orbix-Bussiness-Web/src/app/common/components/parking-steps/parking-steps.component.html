@@ -6,6 +6,8 @@
             <tbody>
                 <tr><td><b>Interior Details</b></td><td style="white-space: pre-wrap;">{{p.interiorDetails}}</td></tr>
                 <tr><td><b>Body Condition</b></td><td style="white-space: pre-wrap;">{{p.bodyCondition}}</td></tr>
+                <tr><td><b>Tyre Condition</b></td><td>{{ choiceLabel(p.tyreCondition) }}</td></tr>
+                <tr><td><b>Car's Accessories</b></td><td>{{ choiceLabel(p.accessories) }}</td></tr>
                 <tr><td><b>Tracking Device</b></td><td>{{ deviceText() }}</td></tr>
                 <tr><td><b>Category</b></td><td>{{p.vehicleEquipmentCategory}}</td></tr>
             </tbody>
@@ -35,7 +37,8 @@
         <div><img *ngIf="signature.image" [src]="signature.image" alt="Signature" style="border: 1px solid #ddd; max-width: 200px;"><span *ngIf="!signature.image" class="text-muted" style="display: inline-block; padding: 8px 0;"><i>Signature image removed</i></span></div>
         <small>{{ signature.signerName || "Driver's name is added at registration" }} · {{ signature.signedAt | date:'dd-MM-yyyy HH:mm' }}</small>
     </div>
-    <div class="col-lg-8 text-muted" *ngIf="loaded && status !== 'PENDING' && signaturesOf('REGISTRATION').length === 0">No signature: registered before electronic signatures were introduced.</div>
+    <div class="col-lg-8" style="color: #4a5560;" *ngIf="loaded && status !== 'PENDING' && signaturesOf('REGISTRATION').length === 0 && signaturesOf('INSPECTION').length > 0"><i class="fa fa-info-circle" style="color: #1f7a4d;"></i> Registered together with the inspection: signed by the inspector and the driver above.</div>
+    <div class="col-lg-8 text-muted" *ngIf="loaded && status !== 'PENDING' && signaturesOf('REGISTRATION').length === 0 && signaturesOf('INSPECTION').length === 0">No signature: registered before electronic signatures were introduced.</div>
     <div class="col-lg-8 text-muted" *ngIf="status === 'PENDING'">Waiting for registration.</div>
 
     <div class="col-lg-12"><hr><h6><b>3. Check-in</b></h6></div>

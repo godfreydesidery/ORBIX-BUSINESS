@@ -109,6 +109,8 @@ public class ParkingResponseDTO {
     /**Inspection and driver; the signatures come from /parkings/get_inspection*/
     String interiorDetails;
     String bodyCondition;
+    String tyreCondition;
+    String accessories;
     String driverName;
     String driverPhoneNo;
     String driverIdType;

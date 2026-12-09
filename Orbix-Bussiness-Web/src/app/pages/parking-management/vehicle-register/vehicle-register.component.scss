@@ -1,6 +1,77 @@
+@import '../parking-cards';
 
+/* ---------------------------------------------------------------- the list */
+.parking-list th { white-space: nowrap; }
+.parking-list .chassis { white-space: nowrap; font-weight: 700; color: #c0480a; letter-spacing: .2px; }
+.billing-pill { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .3px; color: #4a5560; background: #eef1f4; border-radius: 4px; padding: 2px 8px; }
+.row-actions { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; }
+.empty-row { padding: 28px 0 !important; }
+.empty-row .fa { margin-right: 4px; }
 
-/* The parking list: bordered, the actions cell without the inner table's own borders */
-.parking-list th { background: #f5f7fa; vertical-align: middle; }
-.parking-list td { vertical-align: middle; }
-.parking-list td table td { border: 0; padding: 0 3px 0 0; }
+/* ---------------------------------------------------------------- the View dialog */
+.view-head { align-items: center; background: linear-gradient(180deg, #f9fbfa, #f3f6f5); }
+.view-head-main { display: flex; align-items: center; gap: 12px; }
+.view-head-icon { width: 42px; height: 42px; border-radius: 50%; background: #1f7a4d; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; flex: 0 0 auto; }
+.view-head .modal-title { font-size: 20px; font-weight: 600; color: #23324a; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.view-head-sub { font-size: 13px; color: #6c7a89; margin-top: 2px; }
+.view-head-sub b { color: #c0480a; }
+.view-body { background: #f5f7f9; padding: 16px 18px 6px; }
+
+/* Inspection → Registration → Check-in */
+.progress-steps { display: flex; align-items: center; background: #fff; border: 1px solid #e3e7ec; border-radius: 10px; padding: 12px 18px; }
+.progress-step { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.progress-dot { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #fff4dc; color: #8a5a00; border: 2px solid #f0c36b; font-size: 13px; }
+.progress-step.done .progress-dot { background: #1f7a4d; color: #fff; border-color: #1f7a4d; }
+.progress-name { font-weight: 600; font-size: 14px; color: #23324a; line-height: 1.2; }
+.progress-when { font-size: 12px; color: #8592a0; }
+.progress-line { flex: 1 1 auto; height: 2px; margin: 0 14px; background: repeating-linear-gradient(90deg, #d5dbe1 0 6px, transparent 6px 12px); }
+.progress-line.done { background: #1f7a4d; }
+
+.view-columns > [class*="col-"] { display: flex; }
+.view-columns .form-card { flex: 1; }
+.form-card-body { padding: 14px 16px 6px; }
+.form-card-body.row { margin: 0; padding: 14px 4px 6px; }
+.form-card-header .step .fa { font-size: 12px; }
+
+/* Label and value pairs */
+.kv { display: grid; grid-template-columns: 120px 1fr; gap: 7px 12px; margin: 0 0 8px; font-size: 13px; }
+.kv dt { font-weight: 500; color: #6c7a89; }
+.kv dd { margin: 0; font-weight: 600; color: #23324a; word-break: break-word; }
+.kv dd.chassis { color: #c0480a; }
+.kv dd.pre { white-space: pre-wrap; font-weight: 500; }
+.kv-divider { border-top: 1px dashed #e3e7ec; margin: 4px 0 10px; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #c5ccd3; vertical-align: -2px; margin-right: 6px; }
+
+/* Checklist tiles */
+.checklist-summary { margin-left: auto; font-size: 12px; font-weight: 600; color: #28a745; background: #eaf7ee; border-radius: 12px; padding: 2px 10px; }
+.checklist-summary.has-missing { color: #b02a37; background: #fdecee; }
+.view-checklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.view-check { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid #e3e7ec; border-radius: 8px; padding: 7px 10px; background: #fbfcfd; }
+.view-check.missing { border-color: #f1aeb5; background: #fff6f7; }
+.view-check-name { font-size: 13px; font-weight: 600; color: #2c3e50; }
+.view-check-values { display: inline-flex; gap: 6px; }
+.mark { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; border-radius: 10px; padding: 1px 7px; }
+.mark.yes { color: #1f7a4d; background: #eaf7ee; }
+.mark.no { color: #b02a37; background: #fdecee; }
+.mark-side { font-weight: 600; opacity: .75; }
+
+/* Signatures and notes */
+.given-signature { margin-bottom: 12px; }
+.given-signature label { display: block; font-weight: 600; font-size: 13px; color: #34404c; margin-bottom: 4px; }
+.given-signature img { border: 1px solid #e3e7ec; border-radius: 6px; max-width: 200px; background: #fff; }
+.given-signature small { color: #6c7a89; }
+.given-signature .no-image { display: inline-block; padding: 8px 0; }
+.view-note { color: #4a5560; font-size: 13px; padding-bottom: 10px; }
+.view-note .fa-info-circle { color: #1f7a4d; }
+.view-note .fa-clock-o { color: #f0a500; }
+
+.modification { display: flex; gap: 16px; border-top: 1px dashed #e3e7ec; padding-top: 10px; }
+.modification:first-child { border-top: 0; padding-top: 0; }
+.modification-sign { flex: 0 0 220px; }
+.modification-changes { white-space: pre-wrap; font-size: 13px; color: #23324a; }
+
+@media (max-width: 767px) {
+  .progress-steps { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .progress-line { display: none; }
+  .modification { flex-direction: column; }
+}

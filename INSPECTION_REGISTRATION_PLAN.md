@@ -237,3 +237,45 @@ The database already allows this, since every column is nullable. After clearing
 
 - Category stays empty until registration, so any report grouping by category shows PENDING vehicles as blank.
 - Changing the vehicle type at registration changes the daily price.
+
+## Two steps: inspection + registration, then check-in (client, 09-12-2026)
+
+The client merged inspection and registration into one step:
+
+```
+Step 1  Inspector   Vehicle Register › New Vehicle ("Inspection & Registration"): the inspection, then
+                    Owner & Agent (and Sub T1), Driver, Parking zone and slot; inspector and driver sign
+                    [Submit & Register]                                                  -> REGISTERED
+Step 2  Reception   Parking › Check In: keys, card no, billing start date, optional signature -> CHECKED-IN
+```
+
+- **Signatures:** the inspector and the driver sign once. There is no registrar signature; the driver's name is put
+  under their signature straight away. The Views say "Registered together with the inspection" in 2. Registration.
+- **Privileges:** step 1 needs `PKNG-INSPECT`, check-in `PKNG-REGISTER`. No new privileges.
+- **Editing:** Vehicle List › Open / Edit changes the inspection and registration until check-in (Update). The zone
+  and slot the vehicle holds stay selectable.
+- **Vehicles inspected under the old flow (PENDING)** stay under Awaiting Registration. Open & Register shows the same
+  form, filled in from the inspection; Save & Register registers them (no registrar signature). The Register button
+  and the Parking page's Register dialog are no longer used from the list.
+- **API:** `/parkings/create` and `/parkings/update` take `includesRegistration: true` with the owner, agent, Sub T1,
+  driver, zone and slot; they then require the owner's names (not the placeholder), the driver's name and the zone
+  (and a free slot in a zone with slots), copy the owner to the vehicle record, and set REGISTERED. Without the flag
+  they behave as before (other pages still use `/parkings/update` that way). `/parkings/register` is unchanged.
+- No database change.
+- Tested locally: refusals (no owner, placeholder owner, no driver, no zone, no slot, no driver signature, same
+  chassis, slot already held), inspect + register in one step, driver named under the signature, no registrar
+  signature, owner copied to the vehicle, edit keeps the vehicle's own slot and renames the driver, edit after
+  check-in refused, an old PENDING finished on the form and then checked in.
+
+### Tyre condition and car's accessories (client, 09-12-2026)
+
+The Inspection section records two more things:
+
+- **Tyre Condition**: one for all tyres: New / Still good / Worn out (`NEW`, `STILL-GOOD`, `WORN-OUT`).
+- **Car's Accessories (seats, radio)**: Available / Not available (`AVAILABLE`, `NOT-AVAILABLE`). Interior Details
+  stays for saying which accessory is missing.
+
+The form starts at New / Available, as the checklist starts at Yes. Two nullable `VARCHAR(255)` columns
+(`parkings.tyre_condition`, `parkings.accessories`). The database does not limit the values; the API refuses anything
+else. A request that leaves them out keeps what is saved, so pages and apps that do not send them change nothing.
+Vehicles inspected before show "—". Both appear in the Views (1. Inspection) and in the audit of changes.

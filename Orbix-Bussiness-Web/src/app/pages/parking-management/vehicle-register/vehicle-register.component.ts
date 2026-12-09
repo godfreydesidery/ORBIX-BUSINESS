@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from 'src/app/auth.service';
 import { NgxPaginationModule } from 'ngx-pagination';
-import { IParking, IParkingInspection, IParkingSignature, isOwnerPending } from 'src/app/domain/parking';
+import { IParking, IParkingInspection, IParkingSignature, isOwnerPending, inspectionChoiceLabel } from 'src/app/domain/parking';
 import { SignaturePadComponent } from 'src/app/common/components/signature-pad/signature-pad.component';
 import { IParkingZone } from 'src/app/domain/parking-zone';
 import { IVehicleEquipmentType } from 'src/app/domain/vehicle-equipment-type';
@@ -17,6 +17,7 @@ declare var pdfMake: any;
 import { DataService } from '@services/custom/data.service';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { trackById } from 'src/app/common/utils/track-by-id';
+import { colourLabel, colourSwatch } from 'src/app/common/utils/vehicle-colours';
 import { IPage } from 'src/app/domain/page';
 import { pageParams } from 'src/app/common/utils/page-params';
 
@@ -139,6 +140,10 @@ export class VehicleRegisterComponent {
 
   // Inspection, recorded by the inspector
   interiorDetails : string = ''
+  // Shown only: this page's edits leave them out, so the saved values stay
+  tyreCondition : string | null = null
+  accessories : string | null = null
+  choiceLabel = inspectionChoiceLabel
   bodyCondition : string = ''
   // How many tracking devices are attached, when Device Status is ATTACHED
   deviceCount : number | null = null
@@ -287,6 +292,11 @@ export class VehicleRegisterComponent {
     return this.signatures.filter(s => s.stage === stage)
   }
 
+  // When a step was signed: its first signature's time, if it has one
+  stageSignedAt(stage : string) : any {
+    return this.signaturesOf(stage)[0]?.signedAt ?? null
+  }
+
   roleLabel(role : string) : string {
     switch(role){
       case 'INSPECTOR': return 'Inspector'
@@ -296,6 +306,46 @@ export class VehicleRegisterComponent {
       case 'MODIFIER': return 'Modified by'
       default: return role
     }
+  }
+
+  colourLabel = colourLabel
+  colourSwatch = colourSwatch
+
+  // A parking's status in words, for the list and the View dialog
+  statusLabel(status : string | null | undefined) : string {
+    switch(status){
+      case 'PENDING': return 'Awaiting registration'
+      case 'REGISTERED': return 'Awaiting check-in'
+      case 'CHECKED-IN': return 'Checked in'
+      case 'CHECKED-OUT': return 'Checked out'
+      default: return status ?? ''
+    }
+  }
+
+  ownerFullName() : string {
+    return [this.ownerFirstName, this.ownerMiddleName, this.ownerLastName].filter(n => n && n.trim()).join(' ')
+  }
+
+  // The checklist of the parking on view, as tiles: one value, or left and right
+  checklist() : { name : string, sides : { side : string, value : string }[] }[] {
+    const pair = (name : string, left : string, right : string) => ({ name, sides : [{ side : 'L', value : left }, { side : 'R', value : right }] })
+    const one = (name : string, value : string) => ({ name, sides : [{ side : '', value }] })
+    return [
+      pair('Front Lamps', this.leftFrontLamp, this.rightFrontLamp),
+      pair('Rear Lamps', this.leftRearLamp, this.rightRearLamp),
+      pair('Side Mirrors', this.leftSideMirror, this.rightSideMirror),
+      pair('Wipers', this.leftWiper, this.rightWiper),
+      one('Back Wiper', this.backWiper), one('Fuel Cap', this.fuelCap), one('Spare Tyre', this.spareTire),
+      one('Battery', this.battery), one('Starter', this.starter), one('Aerial', this.aerial),
+      one('Wheel Cap', this.wheelCap), one('Round Mirror', this.roundMirror), one('Tyre Indicator', this.tireIndicator)
+    ]
+  }
+
+  trackByName = (_ : number, item : { name : string }) => item.name
+  trackBySide = (_ : number, item : { side : string }) => item.side
+
+  missingItems() : number {
+    return this.checklist().reduce((n, item) => n + item.sides.filter(s => s.value !== 'YES').length, 0)
   }
 
   deviceText() : string {
@@ -978,6 +1028,8 @@ export class VehicleRegisterComponent {
     this.inspectedOn = data!.inspectedOn ?? ''
     this.parkingSlotNo = data!.parkingSlotNo ? Number(data!.parkingSlotNo) : null
     this.interiorDetails = data!.interiorDetails ?? ''
+    this.tyreCondition = data!.tyreCondition ?? null
+    this.accessories = data!.accessories ?? null
     this.bodyCondition = data!.bodyCondition ?? ''
     this.driverName = data!.driverName ?? ''
     this.driverPhoneNo = data!.driverPhoneNo ?? ''
