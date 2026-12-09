@@ -81,8 +81,13 @@ public class MaintenanceJobCardIssue {
     private User closedByUser;	
 	private LocalDateTime closedDateTime = null;
 	
-	@ManyToOne(targetEntity = User.class, fetch = FetchType.EAGER,  optional = false)
-    @JoinColumn(name = "service_specialist_user_id", nullable = false , updatable = true)
+	/** Reception jobs: the technician who did this problem, a name only (no user, nothing is sent to them) */
+	private String technicianName;
+
+	// Reception jobs have no technician user (only technicianName), so this is empty for them.
+	// The existing column needs: ALTER TABLE maintenance_job_card_issues MODIFY service_specialist_user_id BIGINT NULL;
+	@ManyToOne(targetEntity = User.class, fetch = FetchType.EAGER,  optional = true)
+    @JoinColumn(name = "service_specialist_user_id", nullable = true , updatable = true)
     @OnDelete(action = OnDeleteAction.NO_ACTION)
     private User serviceSpecialistUser;
 	

@@ -10,4 +10,8 @@ public interface MaintenanceJobCardIssueRepository extends JpaRepository<Mainten
 
 	List<MaintenanceJobCardIssue> findAllByServiceSpecialistUserAndStatus(User user, String string);
 
+	List<MaintenanceJobCardIssue> findAllByMaintenanceJobCard_MaintenanceOrderByIdAsc(Maintenance maintenance);
+
+	List<MaintenanceJobCardIssue> findAllByMaintenanceJobCardOrderByIdAsc(MaintenanceJobCard maintenanceJobCard);
+
 }

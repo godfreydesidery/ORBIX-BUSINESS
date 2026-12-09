@@ -46,6 +46,10 @@ public class Operation {
 	 // Parking: inspection of an arriving vehicle (PKNG-INSPECT) and its registration and check-in (PKNG-REGISTER)
 	 public static String INSPECT = "INSPECT";
 	 public static String REGISTER = "REGISTER";
+	 // Reception maintenance (MTNC-RECEPTION, MTNC-REOPEN, MTNC-HISTORY)
+	 public static String RECEPTION = "RECEPTION";
+	 public static String REOPEN = "REOPEN";
+	 public static String HISTORY = "HISTORY";
 			 
 	 
 	 

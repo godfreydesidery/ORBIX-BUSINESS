@@ -23,7 +23,7 @@ public class Object_ {
 	public static String RCPTN = "RCPTN-ACCESS";
 	public static String PKNG = "PKNG-ACCESS MODIFY ARCHIVE SENDOUT SENDIN TRIPS INSPECT REGISTER"; // SENDOUT/SENDIN: temporary trips out of the yard; TRIPS: trip report; INSPECT: inspect arriving vehicles; REGISTER: register and check them in
 	public static String BND = "BND-MODIFY ARCHIVE";
-	public static String MTNC = "MTNC-ACCESS";
+	public static String MTNC = "MTNC-ACCESS RECEPTION REOPEN HISTORY"; // RECEPTION: reception maintenance jobs; REOPEN: reopen a closed job card; HISTORY: a vehicle's maintenance history
 	public static String TCHN = "TCHN-ACCESS";
 	public static String FINC = "FINC-ACCESS";
 	public static String SERVBAY = "SERVBAY-ACCESS";

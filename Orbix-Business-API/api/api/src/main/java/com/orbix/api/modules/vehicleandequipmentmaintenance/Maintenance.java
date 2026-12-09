@@ -100,6 +100,11 @@ public class Maintenance {
 	@NotBlank
 	private String status = "PENDING";
 	
+	/** RECEPTION: opened and billed by reception; WORKSHOP or empty (older rows): the workshop flow */
+	private String source;
+	public static final String SOURCE_RECEPTION = "RECEPTION";
+	public static final String SOURCE_WORKSHOP = "WORKSHOP";
+	
 	@ManyToOne(targetEntity = VehicleEquipmentType.class, fetch = FetchType.EAGER,  optional = false)
     @JoinColumn(name = "vehicle_and_equipment_type_id", nullable = false , updatable = true)
     @OnDelete(action = OnDeleteAction.NO_ACTION)
