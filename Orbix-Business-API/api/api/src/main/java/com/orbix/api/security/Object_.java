@@ -46,6 +46,7 @@ public class Object_ {
 	public static String STRG = "STRG-UPDATE ARCHIVE";
 	public static String PRCMT = "PRCMT-ACCESS";
 	public static String MNGNT = "MNGNT-ACCESS"; 
+	public static String CASH = "CASH-ALLCASHIERS PKNG MTNC STRG BOND WEGH WKSHP RSTRNT SALES OTHER"; // cash collections: one per service; ALLCASHIERS shows every cashier, without it only one's own
 	public static String SHPSTK = "SHPSTK-ALL UPDATE";
 	public static String SHPPRDCT = "SHPPRDCT-ALL CREATE UPDATE DELETE";
 	public static String AUDIT = "AUDIT-ACCESS READ UPDATE"; // audit log: view entries; UPDATE turns recording on and off
