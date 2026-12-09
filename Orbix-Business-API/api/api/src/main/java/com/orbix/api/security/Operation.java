@@ -61,6 +61,11 @@ public class Operation {
 	 public static String RSTRNT = "RSTRNT";
 	 public static String SALES = "SALES";
 	 public static String OTHER = "OTHER";
+	 // Report groups (RPRT-*)
+	 public static String FINC = "FINC";
+	 public static String STORES = "STORES";
+	 public static String PRCMT = "PRCMT";
+	 public static String MNGNT = "MNGNT";
 			 
 	 
 	 

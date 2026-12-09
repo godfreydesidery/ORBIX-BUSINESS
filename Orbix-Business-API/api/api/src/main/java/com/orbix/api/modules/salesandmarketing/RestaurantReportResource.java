@@ -1,5 +1,6 @@
 package com.orbix.api.modules.salesandmarketing;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -31,6 +32,7 @@ public class RestaurantReportResource {
 	private final RestaurantSaleRepository restaurantSaleRepository;
 	
 	@GetMapping("/get_restaurant_sales_listing_report")
+	@PreAuthorize("hasAnyAuthority('RPRT-SALES')")
 	public ResponseEntity<List<IRestaurantSaleListingReport>> getSalesListingReport(
 	        @RequestParam(name = "restaurant_id", required = false) Long restaurantId, // <-- required = false
 	        @RequestParam(name = "start_date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
@@ -45,6 +47,7 @@ public class RestaurantReportResource {
 	    return ResponseEntity.ok(report);
 	}
 	@PostMapping("/sales_reports/get_fast_moving_dineables_report_by_dates")
+	@PreAuthorize("hasAnyAuthority('RPRT-SALES')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<IFastMovingDineable>> getFastMovingDineablesReportByDates(
 	        @RequestBody DateRange dateRange,

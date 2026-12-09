@@ -1,5 +1,6 @@
 package com.orbix.api.modules.salesandmarketing;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,7 @@ public class SalesReportResource {
 	
 	
 	@PostMapping("/sales_reports/get_sales_listing_report_by_dates")
+	@PreAuthorize("hasAnyAuthority('RPRT-SALES')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<ISalesListing>> getSalesListingReportByDates(
 	        @RequestBody DateRange dateRange,
@@ -49,6 +51,7 @@ public class SalesReportResource {
 	}
 	
 	@PostMapping("/sales_reports/get_fast_moving_products_report_by_dates")
+	@PreAuthorize("hasAnyAuthority('RPRT-SALES')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<IFastMovingProducts>> getFastMovingProductsReportByDates(
 	        @RequestBody DateRange dateRange,

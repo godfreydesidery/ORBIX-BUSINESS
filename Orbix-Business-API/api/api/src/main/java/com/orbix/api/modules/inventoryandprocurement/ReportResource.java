@@ -1,5 +1,6 @@
 package com.orbix.api.modules.inventoryandprocurement;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -72,6 +73,7 @@ public class ReportResource {
 	}
 	
 	@PostMapping("/lpos/get_lpo_report_by_dates")
+	@PreAuthorize("hasAnyAuthority('RPRT-PRCMT')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<ILpoProjection>> getLpoReportByDates(
 	        @RequestBody DateRange dateRange,
@@ -81,6 +83,7 @@ public class ReportResource {
 	}
 	
 	@PostMapping("/grns/get_grn_report_by_dates")
+	@PreAuthorize("hasAnyAuthority('RPRT-PRCMT')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<IGrnProjection>> getGrnReportByDates(
 	        @RequestBody DateRange dateRange,
