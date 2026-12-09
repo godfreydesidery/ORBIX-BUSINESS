@@ -1,5 +1,6 @@
 package com.orbix.api.api.vehicleandequipmentparking;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -93,6 +94,7 @@ public class ParkingReportResource {
 	}
 	
 	@PostMapping("/parking_reports/get_registration_report")
+	@PreAuthorize("hasAnyAuthority('RPRT-PKNG')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<RegistrationResponseDTO>>getRegistrationReportByDateAndReceptionist(
 			@RequestBody DateRange dateRange,
@@ -150,6 +152,7 @@ public class ParkingReportResource {
 	private static final int IN_CLAUSE_CHUNK_SIZE = 1000;
 	
 	@PostMapping("/parking_reports/get_parking_report")
+	@PreAuthorize("hasAnyAuthority('RPRT-PKNG')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<ParkingResponseDTO>>getParkingReportByDateAndReceptionist(
 			@RequestBody DateRange dateRange,
@@ -274,6 +277,7 @@ public class ParkingReportResource {
 	
 	
 	@PostMapping("/parking_reports/get_vehicle_equipment_removed_report")
+	@PreAuthorize("hasAnyAuthority('RPRT-PKNG')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<VehicleEquipmentRemovedResponseDTO>>getVehicleEquipmentRemovedReport(
 			@RequestBody DateRange dateRange,

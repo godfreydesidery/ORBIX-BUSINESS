@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Scanner;
 import java.util.TimeZone;
 
@@ -130,9 +131,44 @@ public class MainApplication {
 		return new BCryptPasswordEncoder();
 	}
 	
+	/**
+	 * Reports are gated per group (RPRT-*). So that nobody loses a report on the day this goes live, each group
+	 * privilege, the first time it is created, is given to every role that could already see those reports through
+	 * the menus (RECEPTION_MAINTENANCE_PLAN.md, report access). Later starts find it existing and change nothing,
+	 * so an administrator's removals stay.
+	 */
+	private static final Map<String, List<String>> REPORT_GROUP_SOURCES = Map.of(
+			"RPRT-PKNG", List.of("RCPTN-ACCESS", "MNGNT-ACCESS", "ADMIN-ACCESS"),
+			"RPRT-FINC", List.of("FINCRPRT-ACCESS", "WRHOUSE-ACCESS", "BNDZN-ACCESS", "SERVBAY-ACCESS"),
+			"RPRT-SALES", List.of("SHOP-ACCESS", "RESTAURANT-ACCESS", "MNGNT-ACCESS"),
+			"RPRT-STORES", List.of("WRHOUSE-ACCESS", "BNDZN-ACCESS", "MNGNT-ACCESS"),
+			"RPRT-PRCMT", List.of("PRCMT-ACCESS"),
+			"RPRT-MNGNT", List.of("MNGNT-ACCESS"),
+			"RPRT-MTNC", List.of("MTNC-ACCESS", "FINCMTNC-ACCESS", "MNGNT-ACCESS"));
+
+	private void grantNewReportPrivileges(List<String> newPrivileges) {
+		for(String reportPrivilege : newPrivileges) {
+			List<String> sources = REPORT_GROUP_SOURCES.get(reportPrivilege);
+			if(sources == null) continue;
+			for(Role role : roleRepository.findAll()) {
+				boolean couldSee = role.getPrivileges().stream().anyMatch(p -> sources.contains(p.getName()));
+				if(couldSee) {
+					try {
+						userServiceForGrants.addPrivilegeToRole(role.getName(), reportPrivilege);
+						log.info("Report access: " + reportPrivilege + " given to role " + role.getName());
+					}catch(Exception e) {
+						log.warn("Could not give " + reportPrivilege + " to role " + role.getName());
+					}
+				}
+			}
+		}
+	}
+	private UserService userServiceForGrants;
+
 	@Bean
 	CommandLineRunner run(SystemProfileService systemProfileService, UserService userService, DayService dayService) {
 		return args -> {
+			userServiceForGrants = userService;
 			if(!systemProfileService.hasData()) {
 				
 				log.info("Creating a default time zone");
@@ -205,6 +241,7 @@ public class MainApplication {
 				userService.addRoleToUser("root", "ROOT", null);
 			}catch(Exception e) {}		
 			
+			List<String> newPrivileges = new ArrayList<>(); // created on this start
 			Field[] objectFields = Object_.class.getDeclaredFields();
 			//Field[] operationFields = Operation.class.getDeclaredFields();
 			for(int i = 0; i < objectFields.length; i++) {
@@ -242,6 +279,7 @@ public class MainApplication {
 					try {
 						if(!privilegeRepository.existsByName(privilege.getName())) {
 							userService.savePrivilege(privilege, null);
+							newPrivileges.add(privilege.getName());
 						}
 					}catch(Exception e) {
 						System.out.println("Could not save privilege");
@@ -250,6 +288,7 @@ public class MainApplication {
 				}
 				
 			}
+			grantNewReportPrivileges(newPrivileges);
 			try {
 				userService.addPrivilegeToRole("ROOT", "ADMIN-ACCESS");
 			}catch(Exception e) {}	

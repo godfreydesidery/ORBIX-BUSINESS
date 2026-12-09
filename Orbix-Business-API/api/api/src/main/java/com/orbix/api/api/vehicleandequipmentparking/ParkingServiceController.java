@@ -84,6 +84,8 @@ public class ParkingServiceController implements ParkingService {
 	private final ParkingSignatureRepository parkingSignatureRepository;
 
 	private static final List<String> CATEGORIES = List.of("IN-TRANSIT", "LOCAL");
+	private static final List<String> TYRE_CONDITIONS = List.of("NEW", "STILL-GOOD", "WORN-OUT");
+	private static final List<String> ACCESSORIES = List.of("AVAILABLE", "NOT-AVAILABLE");
 	/** A parking still at the yard: inspected (PENDING), registered (REGISTERED) or checked in */
 	private static final List<String> ACTIVE_STATUSES = List.of("PENDING", "REGISTERED", "CHECKED-IN");
 
@@ -262,8 +264,8 @@ public class ParkingServiceController implements ParkingService {
 		}
 		if(statuses.isEmpty()) statuses.addAll(ACTIVE_STATUSES);
 
-		// One page, newest first (the screen showed the full list reversed), searched on the shown columns
-		Page<Parking> parkings = parkingRepository.getPageByStatusIn(statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		// One page, newest first (the order is in the query), searched on the shown columns
+		Page<Parking> parkings = parkingRepository.getPageByStatusIn(statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.unsorted()));
 		List<ParkingResponseDTO> parkingResponses = new ArrayList<>();
 
 		for(Parking parking : parkings) {
@@ -278,8 +280,8 @@ public class ParkingServiceController implements ParkingService {
 		List<String> statuses = new ArrayList<>();
 		statuses.add("CHECKED-IN");
 
-		// One page, newest first (the screen showed the full list reversed), searched on the shown columns
-		Page<Parking> parkings = parkingRepository.getPageByStatusIn(statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		// One page, newest first (the order is in the query), searched on the shown columns
+		Page<Parking> parkings = parkingRepository.getPageByStatusIn(statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.unsorted()));
 		List<ParkingResponseDTO> parkingResponses = new ArrayList<>();
 
 		for(Parking parking : parkings) {
@@ -295,7 +297,7 @@ public class ParkingServiceController implements ParkingService {
 		statuses.add("CHECKED-IN");
 
 		// Checked-in parkings with a requested discount; one page, newest first, searched on the shown columns
-		Page<Parking> parkings = parkingRepository.getPageByStatusInAndDiscountStatus(statuses, "Requested", PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		Page<Parking> parkings = parkingRepository.getPageByStatusInAndDiscountStatus(statuses, "Requested", PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.unsorted()));
 		List<ParkingResponseDTO> parkingResponses = new ArrayList<>();
 
 		for(Parking parking : parkings) {
@@ -461,7 +463,8 @@ public class ParkingServiceController implements ParkingService {
 				? vehicleEquipmentRepository.findById(parkingRequest.getVehicleEquipmentId()).orElseThrow(() -> new NotFoundException("Vehicle and equipment not found"))
 				: vehicleForInspection(parkingRequest, vehicleEquipmentType_.get(), branch_.get(), request);
 		
-		// The parking zone and slot are chosen at registration; the vehicle type and category here, at inspection
+		// Two-step flow: inspection and registration in one form (owner, agent, Sub T1, driver, parking zone and slot)
+		boolean registering = Boolean.TRUE.equals(parkingRequest.getIncludesRegistration());
 
 		Parking parking = new Parking();
 		parking.setNo(String.valueOf(Math.random()));
@@ -519,8 +522,14 @@ public class ParkingServiceController implements ParkingService {
 
 		parking.setInteriorDetails(text(parkingRequest.getInteriorDetails()));
 		parking.setBodyCondition(text(parkingRequest.getBodyCondition()));
+		parking.setTyreCondition(choice(parkingRequest.getTyreCondition(), null, TYRE_CONDITIONS, "Tyre condition"));
+		parking.setAccessories(choice(parkingRequest.getAccessories(), null, ACCESSORIES, "Car's accessories"));
 
 		parking.setBranch(branch_.get());
+		if(registering) {
+			applyRegistration(parking, parkingRequest, null);
+			parking.setStatus("REGISTERED");
+		}
 
 		User user = userService.getUser(request);
 		parking.setCreatedByUser(user);
@@ -534,8 +543,9 @@ public class ParkingServiceController implements ParkingService {
 		parking = parkingRepository.save(parking);
 
 		sign(parking, ParkingSignature.INSPECTION, ParkingSignature.INSPECTOR, user, nameOf(user), inspectorSignature, null);
-		// The driver's name is put under this signature when the registrar enters the driver's details
-		sign(parking, ParkingSignature.INSPECTION, ParkingSignature.DRIVER, null, null, driverSignature, null);
+		// The driver's name goes under their signature: known now when registering in the same step, otherwise
+		// put there when the registrar enters the driver's details
+		sign(parking, ParkingSignature.INSPECTION, ParkingSignature.DRIVER, null, registering ? parking.getDriverName() : null, driverSignature, null);
 		
 		
 		//parking.setParkingStatus(parkingRequest.getParkingStatus() != null ? parkingRequest.getParkingStatus() : "PENDING");
@@ -635,12 +645,24 @@ public class ParkingServiceController implements ParkingService {
 
 		parking.setInteriorDetails(text(parkingRequest.getInteriorDetails()));
 		parking.setBodyCondition(text(parkingRequest.getBodyCondition()));
+		parking.setTyreCondition(choice(parkingRequest.getTyreCondition(), parking.getTyreCondition(), TYRE_CONDITIONS, "Tyre condition"));
+		parking.setAccessories(choice(parkingRequest.getAccessories(), parking.getAccessories(), ACCESSORIES, "Car's accessories"));
 		parking.setDeviceCount(deviceCount(parkingRequest, false));
 		parking.setDeviceReference(deviceReference(parkingRequest, false));
 
 		if(parkingRequest.getBillingType() != null) parking.setBillingType(parkingRequest.getBillingType());
 
+		// Two-step flow: the same form edits the registration, and finishes a vehicle inspected under the old flow
+		// (PENDING), which is then registered
+		boolean registering = Boolean.TRUE.equals(parkingRequest.getIncludesRegistration());
+		if(registering) {
+			parking = parkingRepository.findByIdForUpdate(parking.getId()).orElseThrow(() -> new NotFoundException("Parking not found"));
+			applyRegistration(parking, parkingRequest, parking);
+			parking.setStatus("REGISTERED");
+		}
+
 		parking = parkingRepository.save(parking);
+		if(registering) parkingSignatureRepository.nameDriver(parking, parking.getDriverName());
 
 		return parkingResponseDTOMapper(parking);
 	}
@@ -739,7 +761,7 @@ public class ParkingServiceController implements ParkingService {
 		parking.setComments(parkingRequest.getComments());
 		
 		// Billing may start on any day from the inspection up to today, stored exactly as picked
-		parking.setStartBillingAt(billingStart(parkingRequest.getStartBillingAt(), parking));	
+		parking.setStartBillingAt(billingStart(parkingRequest.getStartBillingAt()));	
 		
 		
 		
@@ -752,6 +774,8 @@ public class ParkingServiceController implements ParkingService {
 
 		parking.setInteriorDetails(text(parkingRequest.getInteriorDetails()));
 		parking.setBodyCondition(text(parkingRequest.getBodyCondition()));
+		parking.setTyreCondition(choice(parkingRequest.getTyreCondition(), parking.getTyreCondition(), TYRE_CONDITIONS, "Tyre condition"));
+		parking.setAccessories(choice(parkingRequest.getAccessories(), parking.getAccessories(), ACCESSORIES, "Car's accessories"));
 		parking.setDriverName(text(parkingRequest.getDriverName()));
 		parking.setDriverPhoneNo(text(parkingRequest.getDriverPhoneNo()));
 		parking.setDriverIdType(text(parkingRequest.getDriverIdType()));
@@ -841,6 +865,8 @@ public class ParkingServiceController implements ParkingService {
 		parkingResponse.setComments(parking.getComments());
 		parkingResponse.setInteriorDetails(parking.getInteriorDetails());
 		parkingResponse.setBodyCondition(parking.getBodyCondition());
+		parkingResponse.setTyreCondition(parking.getTyreCondition());
+		parkingResponse.setAccessories(parking.getAccessories());
 		parkingResponse.setDriverName(parking.getDriverName());
 		parkingResponse.setDriverPhoneNo(parking.getDriverPhoneNo());
 		parkingResponse.setDriverIdType(parking.getDriverIdType());
@@ -1010,10 +1036,9 @@ public class ParkingServiceController implements ParkingService {
 	}
 
 	/**
-	 * The day billing starts (yyyy-MM-dd), today when none is given. It may be back-dated as far as the day the vehicle
-	 * was inspected, but never set after today.
+	 * The day billing starts (yyyy-MM-dd), today when none is given. It may be today or an earlier day, never after today.
 	 */
-	private LocalDateTime billingStart(String day, Parking parking) {
+	private LocalDateTime billingStart(String day) {
 		LocalDate today = dayService.getTimeStamp().toLocalDate();
 		if(day == null || day.isBlank()) return today.atStartOfDay();
 		String value = day.trim();
@@ -1023,12 +1048,9 @@ public class ParkingServiceController implements ParkingService {
 		}catch(DateTimeParseException e) {
 			throw new InvalidEntryException("Enter a valid billing start date");
 		}
-		LocalDate inspectedOn = parking.getCreatedDateTime() == null ? null : parking.getCreatedDateTime().toLocalDate();
 		DateTimeFormatter shown = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 		if(start.isAfter(today))
 			throw new InvalidEntryException("Billing cannot start after today (" + today.format(shown) + ")");
-		if(inspectedOn != null && start.isBefore(inspectedOn))
-			throw new InvalidEntryException("Billing cannot start before the inspection day (" + inspectedOn.format(shown) + ")");
 		return start.atStartOfDay();
 	}
 
@@ -1078,6 +1100,8 @@ public class ParkingServiceController implements ParkingService {
 		values.put("Has keys", yesNo(parking.isHasKeys()));
 		values.put("Interior details", parking.getInteriorDetails());
 		values.put("Body condition", parking.getBodyCondition());
+		values.put("Tyre condition", label(parking.getTyreCondition()));
+		values.put("Car's accessories", label(parking.getAccessories()));
 		values.put("Device status", parking.isDeviceStatus() ? "Attached" : "Not attached");
 		values.put("Number of devices", parking.getDeviceCount() == null ? null : String.valueOf(parking.getDeviceCount()));
 		values.put("Device reference", parking.getDeviceReference());
@@ -1094,6 +1118,25 @@ public class ParkingServiceController implements ParkingService {
 		String category = required(parkingRequest.getVehicleEquipmentCategory(), "Select the category").toUpperCase();
 		if(!CATEGORIES.contains(category)) throw new InvalidEntryException("Select the category: In-transit or Local");
 		return category;
+	}
+
+	/**
+	 * One of the allowed choices (e.g. STILL-GOOD). Left out or blank keeps the current value, so pages and apps
+	 * that do not send it change nothing; anything else is refused.
+	 */
+	private static String choice(String value, String current, List<String> allowed, String name) {
+		String given = text(value);
+		if(given == null) return current;
+		given = given.toUpperCase().replace(' ', '-').replace('_', '-');
+		if(!allowed.contains(given)) throw new InvalidEntryException(name + " must be one of " + allowed.stream().map(ParkingServiceController::label).reduce((a, b) -> a + ", " + b).orElse(""));
+		return given;
+	}
+
+	/** STILL-GOOD as "Still good" */
+	private static String label(String choice) {
+		if(choice == null) return null;
+		String words = choice.replace('-', ' ').toLowerCase();
+		return Character.toUpperCase(words.charAt(0)) + words.substring(1);
 	}
 
 	private static String yesNo(boolean value) {
@@ -1135,20 +1178,37 @@ public class ParkingServiceController implements ParkingService {
 		if(!"PENDING".equals(parking.getStatus()))
 			throw new InvalidOperationException("Can not register, only an inspected vehicle waiting for registration can be registered");
 
-		// What registration must have; the database itself requires none of the new values
-		// The category comes from the inspection; a vehicle inspected before it was asked there must have it edited first
+		byte[] registrarSignature = SignatureImages.decode(parkingRequest.getRegistrarSignature(), "Registrar");
+		applyRegistration(parking, parkingRequest, null);
+		parking.setStatus("REGISTERED");
+		parking = parkingRepository.save(parking);
+
+		sign(parking, ParkingSignature.REGISTRATION, ParkingSignature.REGISTRAR, user, nameOf(user), registrarSignature, null);
+		parkingSignatureRepository.nameDriver(parking, parking.getDriverName());
+		return parkingResponseDTOMapper(parking);
+	}
+
+	/**
+	 * The registration of a vehicle: owner, agent, Sub T1, driver, parking zone and slot, checked and set on the
+	 * parking (not saved). The owner and agent are copied to the vehicle record too, so "Existing Vehicle" fills them in
+	 * next time. 'holder' is the parking itself when it may already hold a zone and slot (editing), else null.
+	 * What registration must have is checked here; the database itself requires none of these values.
+	 */
+	private void applyRegistration(Parking parking, ParkingRequestDTO parkingRequest, Parking holder) {
+		// The category comes from the inspection
 		if(parking.getVehicleEquipmentCategory() == null || !CATEGORIES.contains(parking.getVehicleEquipmentCategory()))
-			throw new InvalidOperationException("The category is missing: edit the inspection and choose In-transit or Local");
+			throw new InvalidOperationException("The category is missing: choose In-transit or Local");
 		String ownerFirstName = required(parkingRequest.getOwnerFirstName(), "Owner first name is required");
 		String ownerLastName = required(parkingRequest.getOwnerLastName(), "Owner last name is required");
 		if(Parking.isOwnerPending(ownerFirstName, ownerLastName)) throw new InvalidEntryException("Enter the owner's name");
 		String driverName = required(parkingRequest.getDriverName(), "Driver name is required");
-		byte[] registrarSignature = SignatureImages.decode(parkingRequest.getRegistrarSignature(), "Registrar");
 
 		// The parking zone and slot are chosen at registration and held until check-out
+		if(parkingRequest.getParkingZoneName() == null || parkingRequest.getParkingZoneName().isBlank())
+			throw new InvalidEntryException("Select the parking zone");
 		ParkingZone requestedZone = parkingZoneRepository.findByNameAndBranch(parkingRequest.getParkingZoneName(), parking.getBranch())
 				.orElseThrow(() -> new NotFoundException("Parking Zone not found"));
-		ParkingZone parkingZone = zoneWithSpace(requestedZone, parkingRequest.getParkingSlotNo(), null);
+		ParkingZone parkingZone = zoneWithSpace(requestedZone, parkingRequest.getParkingSlotNo(), holder);
 		parking.setParkingZone(parkingZone);
 		parking.setParkingSlotNo(parkingZone.getNoOfSlots() > 0 ? parkingRequest.getParkingSlotNo() : null);
 
@@ -1190,12 +1250,6 @@ public class ParkingServiceController implements ParkingService {
 		parking.setDriverPhoneNo(text(parkingRequest.getDriverPhoneNo()));
 		parking.setDriverIdType(text(parkingRequest.getDriverIdType()));
 		parking.setDriverIdNo(text(parkingRequest.getDriverIdNo()));
-		parking.setStatus("REGISTERED");
-		parking = parkingRepository.save(parking);
-
-		sign(parking, ParkingSignature.REGISTRATION, ParkingSignature.REGISTRAR, user, nameOf(user), registrarSignature, null);
-		parkingSignatureRepository.nameDriver(parking, driverName);
-		return parkingResponseDTOMapper(parking);
 	}
 
 	@Override
@@ -1239,7 +1293,7 @@ public class ParkingServiceController implements ParkingService {
 		parking.setCheckedInDateTime(dayService.getTimeStamp());
 
 		// Billing may start on any day from the inspection up to today (back-dated, never ahead)
-		parking.setStartBillingAt(billingStart(parkingRequest.getStartBillingAt(), parking));
+		parking.setStartBillingAt(billingStart(parkingRequest.getStartBillingAt()));
 		parking = parkingRepository.save(parking);
 		if(checkInSignature != null) {
 			sign(parking, ParkingSignature.CHECK_IN, ParkingSignature.CHECK_IN_OFFICER, user, nameOf(user), checkInSignature, null);

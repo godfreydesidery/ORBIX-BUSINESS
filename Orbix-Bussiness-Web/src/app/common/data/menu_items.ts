@@ -302,12 +302,19 @@ export const menuItems = [
                 routerLink: '/app/parking-management/outside-yard'
             },
             {
+                // Reception runs the maintenance job: opens it, closes the job card and sends the bill to the cashier
+                title: 'Maintenance',
+                show: grant(['MTNC-RECEPTION']),
+                routerLink: '/app/maintenance-management/reception-maintenance'
+            },
+            {
                 title: 'Reports',
                 url: '#',
-                show: true,
+                show: grant(['RPRT-PKNG']),
                 subMenu: [
                     {
                         title: 'Vehicle Registration',
+                        show: grant(['RPRT-PKNG']),
                         routerLink: '/app/management/vehicle-registration-report'
                     }
                 ],
@@ -444,23 +451,32 @@ export const menuItems = [
             {
                 title: 'Reports',
                 url: '#',
-                show: grant(['FINCRPRT-ACCESS']),
+                show: grant(['RPRT-FINC', 'RPRT-MTNC']),
                 subMenu: [
                     {
                         title: 'Parking Collections',
+                        show: grant(['RPRT-FINC']),
                         routerLink: '/app/management/cashier-collections'
                     },
                     {
                         title: 'Warehouse Collection',
+                        show: grant(['RPRT-FINC']),
                         routerLink: '/app/storage-management/cash-collections'
                     },
                     {
                         title: 'Weight Collection',
+                        show: grant(['RPRT-FINC']),
                         routerLink: '/app/fleet-management/cash-collections'
                     },
                     {
                         title: 'Workshop Collection',
+                        show: grant(['RPRT-FINC']),
                         routerLink: '/app/workshop-management/cash-collections'
+                    },
+                    {
+                        title: 'Maintenance Collection',
+                        show: grant(['RPRT-MTNC']) && grant(['CASH-MTNC']),
+                        routerLink: '/app/maintenance-management/cash-collections'
                     }
                 ]
             }
@@ -483,15 +499,17 @@ export const menuItems = [
             {
                 title: 'Reports',
                 url: '#',
-                show: true,
+                show: grant(['RPRT-SALES']),
                 subMenu: [
                     {
                         title: 'Sales Listing Report',
+                        show: grant(['RPRT-SALES']),
                         routerLink: '/app/mechandizing/sales-listing-report'
                     },
                     
                     {
                         title: 'Fast Moving Products',
+                        show: grant(['RPRT-SALES']),
                         routerLink: '/app/mechandizing/fast-moving-products-report'
                     },
                 ]
@@ -515,7 +533,7 @@ export const menuItems = [
             {
                 title: 'Reports',
                 url: '#',
-                show: true,
+                show: grant(['RPRT-SALES']),
                 subMenu: [
                     // {
                     //     title: 'Sales Listing Report',
@@ -523,10 +541,12 @@ export const menuItems = [
                     // },
                     {
                         title: 'Fast Moving Meals',
+                        show: grant(['RPRT-SALES']),
                         routerLink: '/app/mechandizing/fast-moving-dineables-report'
                     },
                     {
                         title: 'Restaurant Sales Report',
+                        show: grant(['RPRT-SALES']),
                         routerLink: '/app/mechandizing/restaurant-sales-listing-report'
                     },
                 ]
@@ -550,14 +570,16 @@ export const menuItems = [
             {
                 title: 'Reports',
                 url: '#',
-                show: true,
+                show: grant(['RPRT-FINC', 'RPRT-STORES']),
                 subMenu: [
                     {
                         title: 'Collection Report',
+                        show: grant(['RPRT-FINC']),
                         routerLink: '/app/storage-management/cash-collections'
                     },
                     {
                         title: 'Storage Report',
+                        show: grant(['RPRT-STORES']),
                         routerLink: '/app/storage-management/storage-report'
                     }
                 ]
@@ -610,10 +632,11 @@ export const menuItems = [
             {
                 title: 'Reports',
                 url: '#',
-                show: true,
+                show: grant(['RPRT-FINC']),
                 subMenu: [
                     {
                         title: 'Workshop Collection',
+                        show: grant(['RPRT-FINC']),
                         routerLink: '/app/workshop-management/cash-collections'
                     }
                 ]
@@ -640,6 +663,11 @@ export const menuItems = [
                 url: '#',
                 show: true,
                 routerLink: '/app/maintenance-management/maintenance-verify'
+            },
+            {
+                title: 'Maintenance Collection',
+                show: grant(['RPRT-MTNC']) && grant(['CASH-MTNC']),
+                routerLink: '/app/maintenance-management/cash-collections'
             },
 
         ]
@@ -729,14 +757,16 @@ export const menuItems = [
             {
                 title: 'Reports',
                 url: '#',
-                show: true,
+                show: grant(['RPRT-PRCMT']),
                 subMenu: [
                     {
                         title: 'Local Purchase Order',
+                        show: grant(['RPRT-PRCMT']),
                         routerLink: '/app/procurement/reports/lpo-report'
                     },
                     {
                         title: 'Goods Received Note',
+                        show: grant(['RPRT-PRCMT']),
                         routerLink: '/app/procurement/reports/grn-report'
                     },
                 ]
@@ -767,60 +797,73 @@ export const menuItems = [
             },
             {
                 title: 'Cash Collections',
-                show: true,
+                // Each tab needs its CASH-* privilege; without any there is nothing to show
+                show: grant(['CASH-PKNG', 'CASH-MTNC', 'CASH-STRG', 'CASH-BOND', 'CASH-WEGH', 'CASH-WKSHP', 'CASH-RSTRNT', 'CASH-SALES', 'CASH-OTHER']),
                 routerLink: '/app/management/cash-collections'
             },
             {
                 title: 'Reports',
                 url: '#',
-                show: true,
+                show: grant(['RPRT-PKNG', 'RPRT-SALES', 'RPRT-MNGNT', 'RPRT-STORES', 'PKNG-TRIPS']),
                 subMenu: [
                     {
                         title: 'Vehicle Registration',
+                        show: grant(['RPRT-PKNG']),
                         routerLink: '/app/management/vehicle-registration-report'
                     },
                     {
                         title: 'Vehicle Parking',
+                        show: grant(['RPRT-PKNG']),
                         routerLink: '/app/parking-management/reports/parking-report'
                     },
                     {
                         title: 'Sales Listing Report',
+                        show: grant(['RPRT-SALES']),
                         routerLink: '/app/mechandizing/sales-listing-report'
                     },
                     {
                         title: 'Fast Moving Products',
+                        show: grant(['RPRT-SALES']),
                         routerLink: '/app/mechandizing/fast-moving-products-report'
                     },
                     {
                         title: 'Revenue Report',
+                        show: grant(['RPRT-MNGNT']),
                         routerLink: '/app/blank'
                     },
                     {
                         title: 'Sales report',
+                        show: grant(['RPRT-MNGNT']),
                         routerLink: '/app/blank'
                     },
                     {
                         title: 'Invoice Report',
+                        show: grant(['RPRT-MNGNT']),
                         routerLink: '/app/blank'
                     },
                     {
                         title: 'Restaurant Report',
+                        show: grant(['RPRT-SALES']),
                         routerLink: '/app/mechandizing/restaurant-sales-listing-report'
                     },
                     {
                         title: 'Goods Archive Report',
+                        show: grant(['RPRT-STORES']),
                         routerLink: '/app/storage-management/goods-removed-report'
                     },
                     {
                         title: 'Storage Report',
+                        show: grant(['RPRT-STORES']),
                         routerLink: '/app/storage-management/storage-report'
                     },
                     {
                         title: 'Vehicle Archive Report',
+                        show: grant(['RPRT-PKNG']),
                         routerLink: '/app/parking-management/reports/vehicle-removed-report'
                     },
                     {
                         title: 'Vehicle Trips Report',
+                        show: grant(['PKNG-TRIPS']),
                         routerLink: '/app/parking-management/reports/vehicle-trip-report'
                     }
                 ]
@@ -1100,10 +1143,11 @@ export const menuItems = [
             {
                 title: 'Reports',
                 url: '#',
-                show: true,
+                show: grant(['RPRT-PKNG']),
                 subMenu: [
                     {
                         title: 'Vehicle Parking Report',
+                        show: grant(['RPRT-PKNG']),
                         routerLink: '/app/parking-management/reports/parking-report'
                     },
                 ]

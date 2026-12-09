@@ -23,7 +23,7 @@ public class Object_ {
 	public static String RCPTN = "RCPTN-ACCESS";
 	public static String PKNG = "PKNG-ACCESS MODIFY ARCHIVE SENDOUT SENDIN TRIPS INSPECT REGISTER"; // SENDOUT/SENDIN: temporary trips out of the yard; TRIPS: trip report; INSPECT: inspect arriving vehicles; REGISTER: register and check them in
 	public static String BND = "BND-MODIFY ARCHIVE";
-	public static String MTNC = "MTNC-ACCESS";
+	public static String MTNC = "MTNC-ACCESS RECEPTION REOPEN HISTORY"; // RECEPTION: reception maintenance jobs; REOPEN: reopen a closed job card; HISTORY: a vehicle's maintenance history
 	public static String TCHN = "TCHN-ACCESS";
 	public static String FINC = "FINC-ACCESS";
 	public static String SERVBAY = "SERVBAY-ACCESS";
@@ -46,6 +46,8 @@ public class Object_ {
 	public static String STRG = "STRG-UPDATE ARCHIVE";
 	public static String PRCMT = "PRCMT-ACCESS";
 	public static String MNGNT = "MNGNT-ACCESS"; 
+	public static String RPRT = "RPRT-PKNG FINC SALES STORES PRCMT MNGNT MTNC"; // reports, one per group: parking, finance (collections), sales, stores, procurement, management, maintenance
+	public static String CASH = "CASH-ALLCASHIERS PKNG MTNC STRG BOND WEGH WKSHP RSTRNT SALES OTHER"; // cash collections: one per service; ALLCASHIERS shows every cashier, without it only one's own
 	public static String SHPSTK = "SHPSTK-ALL UPDATE";
 	public static String SHPPRDCT = "SHPPRDCT-ALL CREATE UPDATE DELETE";
 	public static String AUDIT = "AUDIT-ACCESS READ UPDATE"; // audit log: view entries; UPDATE turns recording on and off

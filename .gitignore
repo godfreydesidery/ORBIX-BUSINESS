@@ -3,6 +3,8 @@ target/
 *.class
 dist/
 out-tsc/
+# Release bundles (ORBddMMyyyy: API jar + web browser/ folder, and their zips)
+releases/
 
 # Dependencies
 node_modules/

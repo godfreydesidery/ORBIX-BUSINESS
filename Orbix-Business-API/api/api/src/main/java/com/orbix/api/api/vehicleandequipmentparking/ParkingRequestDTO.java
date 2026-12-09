@@ -102,10 +102,20 @@ public class ParkingRequestDTO {
     /**Inspection*/
     String interiorDetails;
     String bodyCondition;
+    /** NEW, STILL-GOOD or WORN-OUT; left out keeps what is saved */
+    String tyreCondition;
+    /** The car's accessories (seats, radio): AVAILABLE or NOT-AVAILABLE; left out keeps what is saved */
+    String accessories;
     /** How many tracking devices are attached, when deviceStatus says attached */
     Integer deviceCount;
     /** The attached tracking devices' reference numbers, when deviceStatus says attached */
     String deviceReference;
+
+    /**
+     * Two-step flow: the inspection form also carries the registration (owner, agent, Sub T1, driver, parking zone
+     * and slot), so the vehicle is registered when it is inspected. Without it, create/update keep the old behaviour.
+     */
+    Boolean includesRegistration;
 
     /**Driver*/
     String driverName;

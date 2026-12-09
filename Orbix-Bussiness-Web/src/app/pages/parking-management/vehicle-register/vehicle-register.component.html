@@ -11,679 +11,278 @@
                     Ask the system administrator to add it to your role.
                 </div>
 
-                <div class="row">
-                    <div class="col-sm-12">
-                        <!-- <button type="button" class="btn btn-outline-success btn-round-custom" (click)="clearParkingData()" data-toggle="modal" data-target="#parkingZone-modal">New Vehicle</button> -->
-                        <br><br>
+                <!-- Vehicles awaiting check-in and checked-in vehicles, in the same card list as Vehicle Register -->
+                <div class="form-card list-card">
+                    <div class="form-card-header">
+                        <span class="step"><i class="fa fa-car"></i></span>
+                        <div class="list-title">
+                            <div class="form-card-title">Vehicles in the yard</div>
+                            <div class="form-card-sub">Registered vehicles awaiting check-in, and checked-in vehicles.</div>
+                        </div>
+                        <div class="icon-field list-search">
+                            <i class="fa fa-search"></i>
+                            <input type="text" class="form-control" [(ngModel)]="filterRecords" (ngModelChange)="searchList()" placeholder="Search by chassis no...">
+                        </div>
                     </div>
-                </div>
 
-                <div class="row">
-                    <div class="col-sm-8">
-                    </div>
-                    <div class="col-sm-4">
-                        <input type="text" class="form-control pull-right" [(ngModel)]="filterRecords" (ngModelChange)="searchList()" placeholder="Search by chassis no..." style="max-width: 8cm;">
-                    </div>
-                </div>
-
-                <br>    
-
-                <div class="table-responsive table-striped table-sm">
-                    <table class="table table-bordered parking-list">
-                        <thead>
-                            <tr>
-                                <th>SN</th>
-                                <th>No</th>
-                                <th>Owner/Driver Name</th>
-                                <th>Chasis No</th>
-                                <th>Vehicle Type</th>
-                                <th>Owner Contacts</th>
-                                <!-- <th>Agent Name</th>
-                                <th>Agent Contacts</th> -->
-                                <th>Billing Type</th>
-                                <th>Price</th>
-                                <th>Check Status</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                    <div class="table-responsive grid-wrap">
+                        <table class="table table-bordered table-striped table-hover list-table grid-table parking-list">
+                            <thead>
+                                <tr>
+                                    <th>SN</th>
+                                    <th>No</th>
+                                    <th>Owner</th>
+                                    <th>Chassis No</th>
+                                    <th>Vehicle Type</th>
+                                    <th>Owner Phone</th>
+                                    <th>Billing</th>
+                                    <th class="text-right">Price</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
                                 <tr *ngFor="let p of $any(parkings) | paginate: { itemsPerPage: pageSize, currentPage: page, totalItems: totalParkings }; trackBy: trackById">
-                                    <td>{{p.sn}}</td>
-                                    <td>{{p.no}}</td>
-                                    <td><span *ngIf="!ownerPending(p)">{{p.ownerFirstName}} {{p.ownerLastName}}</span></td>
-                                    <td><b style="color: rgb(228, 85, 8);">{{p.chasisNo}}</b></td>
-                                    <td><b class="text-primary">{{p.vehicleEquipmentTypeName}}</b></td>
-                                    <td>{{p.ownerPhoneNo}}</td>
-                                    <!-- <td>{{p.agentName}}</td>
-                                    <td>{{p.agentAddress}} {{p.agentPhoneNo}} {{p.agentEmail}}</td> -->
-                                    <td><span class="badge badge-primary">{{p.billingType}}</span></td>
-                                    <td style="text-align: right;"><b class="text-danger">{{p.billingAmount | currency:'':''}}</b></td>
+                                    <td class="text-muted">{{p.sn}}</td>
+                                    <td class="text-nowrap"><b>{{p.no}}</b></td>
+                                    <td><span *ngIf="!ownerPending(p)">{{p.ownerFirstName}} {{p.ownerLastName}}</span><span *ngIf="ownerPending(p)" class="text-muted">—</span></td>
+                                    <td class="chassis">{{p.chasisNo}}</td>
+                                    <td>{{p.vehicleEquipmentTypeName}}</td>
+                                    <td class="text-nowrap">{{p.ownerPhoneNo || '—'}}</td>
+                                    <td><span class="billing-pill">{{p.billingType}}</span></td>
+                                    <td class="text-right text-nowrap"><b>{{p.billingAmount | currency:'':''}}</b></td>
                                     <td>
-                                        <span class="badge badge-warning" *ngIf="p.status === 'PENDING'">AWAITING REGISTRATION</span>
-                                        <span class="badge badge-info" *ngIf="p.status === 'REGISTERED'">AWAITING CHECK-IN</span>
-                                        <span class="badge badge-success" *ngIf="p.status === 'CHECKED-IN'">{{p.status}}</span>
-                                        <span class="badge badge-danger" *ngIf="p.status === 'CHECKED-IN' && p.custody === 'OUTSIDE'" style="margin-left: 3px;">OUTSIDE YARD</span>
-                                        <span class="badge badge-danger" *ngIf="p.status === 'CHECKED-OUT'">{{p.status}}</span>
-                                    </td>                                    
+                                        <span class="status-pill st-{{p.status}}">{{ statusLabel(p.status) }}</span>
+                                        <span class="status-pill st-OUTSIDE ml-1" *ngIf="p.status === 'CHECKED-IN' && p.custody === 'OUTSIDE'">Outside yard</span>
+                                    </td>
                                     <td>
-                                        <table style="border-style: none;">
-                                            <tr>
-                                                <td><button type="button" class="btn btn-primary btn-round-custom btn-sm text-nowrap" (click)="get(p.id)" data-toggle="modal" data-target="#view-modal" style="cursor: pointer;"><i class="fa fa-eye"></i> View</button></td>
-                                                <td *ngIf="p.status === 'CHECKED-IN' && grant(['PKNG-MODIFY'])"><button type="button" class="btn btn-warning btn-round-custom btn-sm text-nowrap" (click)="openModify(p.id)" data-toggle="modal" data-target="#modify-modal" style="cursor: pointer;"><i class="fa fa-wrench"></i> Modify</button></td>
-                                                <td *ngIf="p.status === 'REGISTERED' && grant(['PKNG-REGISTER'])"><button type="button" class="btn btn-success btn-round-custom btn-sm text-nowrap" (click)="openCheckIn(p.id)" data-toggle="modal" data-target="#check-in-step-modal" style="cursor: pointer; margin-left: 3px;"><i class="fa fa-sign-in"></i> Check In</button></td>
-                                                <td *ngIf="p.status === 'REGISTERED' && !grant(['PKNG-REGISTER'])"><small class="text-muted text-nowrap" style="margin-left: 3px;">No permission</small></td>
-                                                <td *ngIf="p.status === 'CHECKED-IN' && grant(['PKNG-ARCHIVE'])"><button type="button" class="btn btn-warning btn-round-custom btn-sm text-nowrap" (click)="get(p.id)" (click)="clearRemove()" data-toggle="modal"data-target="#remove-modal"><i class="fa fa-cogs"></i> Archive</button></td>
-                                                <!-- <td><button type="button" class="btn btn-danger btn-round-custom" *ngIf="p.status === 'CHECKED-IN'" (click)="get(p.id)" data-toggle="modal" data-target="#check-out-modal" style="cursor: pointer; margin-left: 3px;">Check Out</button></td> -->
-                                            </tr>
-                                        </table>
+                                        <div class="row-actions">
+                                            <button type="button" class="btn btn-outline-primary btn-sm text-nowrap" (click)="get(p.id)" data-toggle="modal" data-target="#view-modal"><i class="fa fa-eye"></i> View</button>
+                                            <button type="button" class="btn btn-success btn-sm text-nowrap" *ngIf="p.status === 'REGISTERED' && grant(['PKNG-REGISTER'])" (click)="openCheckIn(p.id)" data-toggle="modal" data-target="#check-in-step-modal"><i class="fa fa-sign-in"></i> Check In</button>
+                                            <small class="text-muted text-nowrap" *ngIf="p.status === 'REGISTERED' && !grant(['PKNG-REGISTER'])">No permission to check in</small>
+                                            <button type="button" class="btn btn-outline-warning btn-sm text-nowrap" *ngIf="p.status === 'CHECKED-IN' && grant(['PKNG-MODIFY'])" (click)="openModify(p.id)" data-toggle="modal" data-target="#modify-modal"><i class="fa fa-wrench"></i> Modify</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" *ngIf="p.status === 'CHECKED-IN' && grant(['PKNG-ARCHIVE'])" (click)="get(p.id); clearRemove()" data-toggle="modal" data-target="#remove-modal"><i class="fa fa-archive"></i> Archive</button>
+                                        </div>
                                     </td>
                                 </tr>
-                        </tbody> 
-                    </table>
-                    <div class="row">
-                        <div class="col-sm-12" style="text-align: right;">
-                            <pagination-controls (pageChange)="pageChanged($event)"></pagination-controls>
-                        </div>
+                                <tr *ngIf="parkings.length === 0">
+                                    <td colspan="10" class="text-center text-muted empty-row">
+                                        <i class="fa fa-inbox"></i> {{ filterRecords ? 'No vehicle matches "' + filterRecords + '"' : 'No vehicles awaiting check-in or checked in' }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
-
+                    <div class="text-right">
+                        <pagination-controls (pageChange)="pageChanged($event)"></pagination-controls>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="edit-modal" data-backdrop="static" tabindex="-1" role="dialog" aria-labelledby="modal-large-label" style="top: 0;">
+
+<div class="modal fade" id="view-modal" data-backdrop="static" tabindex="-1" role="dialog" aria-labelledby="view-modal-label" style="top: 0;">
     <div class="modal-dialog modal-xl" role="document" style="top: 0;">
+
         <div class="modal-content">
-            <div class="modal-header state modal-default">                                    
-                <h4 class="modal-title" id="modal-large-label">Edit Inspection | {{parkingNo}}</h4>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">×</span></button>
-            </div>
-            <div class="modal-body">
-                <!-- The owner and agent are entered at registration -->
-                <div class="row" *ngIf="false">
-                    <!-- <input type="hidden" [(ngModel)]="parkingId"> -->
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>First Name</label>
-                            <input class="form-control" type="text" [(ngModel)]="ownerFirstName" autocomplete="nope">
-                        </div>
-                    </div>     
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Last Name</label>
-                            <input class="form-control" type="text" [(ngModel)]="ownerLastName" autocomplete="nope">
-                        </div>
-                    </div>   
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>ID No</label>
-                            <input class="form-control" type="text" [(ngModel)]="ownerIdNo" autocomplete="nope">
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>ID Type</label>
-                            <select class="form-control" [(ngModel)]="ownerIdType">
-                                <option></option>
-                                <option>NATIONAL ID</option>
-                                <option>VOTER ID</option>
-                                <option>PASSPORT</option>
-                                <option>DRIVING LICENCE</option>
-                                <option>LETTER</option>
-                            </select>
-                        </div>
-                    </div> 
-                    
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Phone No</label>
-                            <input class="form-control" type="tel" [(ngModel)]="ownerPhoneNo" autocomplete="nope">
-                        </div>
-                    </div> 
-                </div>
-
-                <!-- The transit document (Sub T1) is entered at registration -->
-                <input type="hidden" [(ngModel)]="parkingId">
-                <div class="row" *ngIf="false">
-                    <div class="col-lg-6" *ngIf="false">
-                        <div class="form-group">
-                            <label>Agent Name</label>
-                            <input class="form-control" type="text" [(ngModel)]="agentName" autocomplete="nope">
-                        </div>
-                    </div>     
-                    <div class="col-lg-3" *ngIf="false">
-                        <div class="form-group">
-                            <label>Agent Address</label>
-                            <input class="form-control" type="text" [(ngModel)]="agentAddress" autocomplete="nope">
-                        </div>
-                    </div> 
-                    <div class="col-lg-3" *ngIf="false">
-                        <div class="form-group">
-                            <label>Agent Phone</label>
-                            <input class="form-control" type="tel" [(ngModel)]="agentPhoneNo" autocomplete="nope">
-                        </div>
-                    </div>   
-                    <!-- <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Agent Email</label>
-                            <input class="form-control" type="email" [(ngModel)]="agentEmail" autocomplete="nope">
-                        </div>
-                    </div>  -->
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Sub T1 Number</label>
-                            <input class="form-control" type="text" [(ngModel)]="tformNumber" autocomplete="nope">
-                        </div>
-                    </div> 
-                </div>
-                <h6>Vehicle Information</h6><hr>
-                <div class="row">
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Front Lamp</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>Left</td><td>Right</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="leftFrontLamp">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="rightFrontLamp">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Rear Lamp</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>Left</td><td>Right</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="leftRearLamp">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="rightRearLamp">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Side Mirror</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>Left</td><td>Right</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="leftSideMirror">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="rightSideMirror">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Wipers</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>Left</td><td>Right</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="leftWiper">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="rightWiper">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Back Wipers</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>|</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="backWiper">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Fuel Cap</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>|</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="fuelCap">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Spare Tires</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>|</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="spareTire">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Battery</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>|</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="battery">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Starter</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>|</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="starter">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Aerial</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>|</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="aerial">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div>  
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Wheel Cap</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>|</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="wheelCap">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Round Mirror</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>|</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="roundMirror">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Tire Indicator</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>|</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="tireIndicator">
-                                            <option>YES</option>
-                                            <option>NO</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Device Status</label>
-                            <table class="table table-sm table-bordered">
-                                <thead><td>|</td></thead>
-                                <tbody>
-                                    <td>
-                                        <select class="form-control" [(ngModel)]="deviceStatus">
-                                            <option>ATTACHED</option>
-                                            <option>NOT-ATTACHED</option>
-                                        </select>
-                                    </td>
-                                </tbody>    
-                            </table>
-                        </div>
-                    </div> 
-                    
-                </div>
-                <hr>
-                <div class="row">
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Select Vehicle Type</label>
-                            <!-- <select class="form-control" [(ngModel)]="vehicleEquipmentTypeName">
-                                <option></option>
-                                <option *ngFor="let option of vehicleEquipmentTypes" [value]="option.name">{{ option.name }}</option>
-                            </select> -->
-                            <input class="form-control" type="text" list="venames" [(ngModel)]="vehicleEquipmentTypeName"/>
-                                    <datalist id="venames">
-                                        <option *ngFor="let option of vehicleEquipmentTypes; trackBy: trackById" [value]="option.name">
-                                    </datalist>
-                        </div>
-                    </div>
-                    
-
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Category*</label>
-                            <select class="form-control" [(ngModel)]="vehicleEquipmentCategory">
-                                <option></option>
-                                <option>IN-TRANSIT</option>
-                                <option>LOCAL</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Chasis No</label>
-                            <input class="form-control" type="text" [(ngModel)]="chasisNo" autocomplete="nope">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Vehicle Image</label>
-                            <input class="form-control" type="file" autocomplete="nope">
-                        </div>
-                    </div>  
-                </div>
-                <hr>
-                <h6>Inspection</h6><hr>
-                <div class="row">
-                    <div class="col-lg-6">
-                        <div class="form-group">
-                            <label>Interior Details</label>
-                            <textarea class="form-control" rows="3" [(ngModel)]="interiorDetails" autocomplete="nope"></textarea>
-                        </div>
-                    </div>
-                    <div class="col-lg-6">
-                        <div class="form-group">
-                            <label>Body Condition*</label>
-                            <textarea class="form-control" rows="3" [(ngModel)]="bodyCondition" autocomplete="nope"></textarea>
-                        </div>
-                    </div>
-                    <div class="col-lg-3" *ngIf="deviceStatus === 'ATTACHED'">
-                        <div class="form-group">
-                            <label>Number of Devices</label>
-                            <input class="form-control" type="number" min="1" [(ngModel)]="deviceCount">
-                        </div>
-                    </div>
-                    <div class="col-lg-6" *ngIf="deviceStatus === 'ATTACHED'">
-                        <div class="form-group">
-                            <label>Device Reference</label>
-                            <input class="form-control" type="text" maxlength="255" [(ngModel)]="deviceReference" placeholder="e.g. ECTS-44821, ECTS-44822" autocomplete="nope">
-                        </div>
-                    </div>
-                    <div class="col-lg-6">
-                        <label>Signatures</label>
-                        <div *ngFor="let signature of signaturesOf('INSPECTION')" style="margin-bottom: 6px;">
-                            <img *ngIf="signature.image" [src]="signature.image" alt="Signature" style="border: 1px solid #ddd; max-width: 200px;"><span *ngIf="!signature.image" class="text-muted" style="display: inline-block; padding: 8px 0;"><i>Signature image removed</i></span><br>
-                            <small><b>{{ roleLabel(signature.role) }}:</b> {{ signature.signerName || "Driver's name is added at registration" }} · {{ signature.signedAt | date:'dd-MM-yyyy HH:mm' }}</small>
-                        </div>
-                        <div class="text-muted" *ngIf="inspectionLoaded && signaturesOf('INSPECTION').length === 0">No signature (inspected before electronic signatures)</div>
-                        <small class="text-muted">Editing does not need new signatures.</small>
+            <!-- Who and what at a glance: parking no, the vehicle, the status -->
+            <div class="modal-header view-head">
+                <div class="view-head-main">
+                    <span class="view-head-icon"><i class="fa fa-car"></i></span>
+                    <div>
+                        <h4 class="modal-title" id="view-modal-label">{{ parkingNo || 'Parking' }} <span class="status-pill st-{{status}}">{{ statusLabel(status) }}</span></h4>
+                        <div class="view-head-sub">{{ vehicleEquipmentTypeName }}<span *ngIf="chasisNo"> · Chassis <b>{{ chasisNo }}</b></span><span *ngIf="parkingZoneName"> · {{ parkingZoneName }}<span *ngIf="parkingSlotNo">, Slot {{ parkingSlotNo }}</span></span></div>
                     </div>
                 </div>
-            </div>
-            <div class="modal-footer">
-                <span class="text-danger mr-auto" *ngIf="inspectionEditProblem() !== ''">{{ inspectionEditProblem() }}</span>
-                <button type="button" class="btn btn-primary" [disabled]="inspectionEditProblem() !== ''" (click)="save()" data-dismiss="modal">Update Inspection</button>
-                <button type="button" class="btn btn-danger" data-dismiss="modal">Close</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-
-<div class="modal fade" id="view-modal" data-backdrop="static" tabindex="-1" role="dialog" aria-labelledby="modal-large-label" style="top: 0;">
-    <div class="modal-dialog modal-xl" role="document" style="top: 0;">
-        
-        <div class="modal-content">
-            <div class="modal-header state modal-default">                                    
-                <h4 class="modal-title" id="modal-large-label">View</h4>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">×</span></button>
             </div>
 
-            <div class="modal-body">
-                <hr>
-                <div class="row">
-                    <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            <thead *ngIf="status !== 'PENDING'">
-                                <p><b>Driver/Owner Information</b></p>
-                            </thead>
-                            <tbody *ngIf="status !== 'PENDING'">
-                                <tr><td><b>First Name</b></td><td>{{ownerFirstName}}</td></tr>
-                                <tr><td><b>Last Name</b></td><td>{{ownerLastName}}</td></tr> 
-                                <tr><td><b>ID Type</b></td><td>{{ownerIdType}}</td></tr>
-                                <tr><td><b>ID No</b></td><td>{{ownerIdNo}}</td></tr>   
-                                <tr><td><b>Phone No</b></td><td>{{ownerPhoneNo}}</td></tr>   
-                                <tr><td><b>Email</b></td><td>{{ownerEmail}}</td></tr>    
-                            </tbody>
-                            <thead *ngIf="status !== 'PENDING'">
-                                <p><b>Agent Information</b></p>
-                            </thead>
-                            <tbody *ngIf="status !== 'PENDING'">
-                                <tr><td><b>Name</b></td><td>{{agentName}}</td></tr>
-                                <tr><td><b>Phone No</b></td><td>{{agentPhoneNo}}</td></tr>
-                                <tr><td><b>Email</b></td><td>{{agentEmail}}</td></tr> 
-                            </tbody>
-                            <thead>
-                                <p><b>Device Information</b></p>
-                            </thead>
-                            <tbody>
-                                <tr><td><b>Sub T1 Number</b></td><td>{{tformNumber}}</td></tr>
-                                <tr><td><b>Device Status</b></td><td>{{ deviceText() }}</td></tr>
-                            </tbody>
-                        </table>
+            <div class="modal-body view-body">
+                <!-- The three steps and how far the vehicle has come -->
+                <div class="progress-steps">
+                    <div class="progress-step done">
+                        <span class="progress-dot"><i class="fa fa-check"></i></span>
+                        <div><div class="progress-name">Inspection</div><div class="progress-when">{{ stageSignedAt('INSPECTION') ? (stageSignedAt('INSPECTION') | date:'dd-MM-yyyy HH:mm') : 'Done' }}</div></div>
                     </div>
-                    <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            <thead>
-                                <p><b>Parking Information</b></p>
-                            </thead>
-                            <tbody>
-                                <tr><td><b>Parking No</b></td><td>{{parkingNo}}</td></tr>
-                                <tr><td><b>Model/Type</b></td><td>{{vehicleEquipmentTypeName}}</td></tr>
-                                <tr><td><b>Chassis No</b></td><td style="color: red;"><b>{{chasisNo}}</b></td></tr>
-                                <tr><td><b>Billing Type</b></td><td>{{billingType}}</td></tr>
-                                <tr><td><b>Billing Start Date</b></td><td style="color: red;"><b>{{startBillingAt}}</b></td></tr> 
-                                <tr><td><b>Parking Zone</b></td><td>{{parkingZoneName}}<span *ngIf="parkingSlotNo"> · Slot {{parkingSlotNo}}</span></td></tr>   
-                                <tr><td><b>Parking No</b></td><td>{{parkingNo}}</td></tr>   
-                                <tr><td><b>Vhc/Eq Category</b></td><td>{{vehicleEquipmentCategory}}</td></tr>
-                                <tr><td><b>Keys</b></td><td>{{hasKeys}}</td></tr>
-                                <tr><td><b>Card No</b></td><td style="color: red;"><b>{{cardNo}}</b></td></tr>   
-                                <tr><td><b>Status</b></td><td>{{status}}</td></tr>    
-                            </tbody>
-                        </table>
+                    <div class="progress-line" [class.done]="status !== 'PENDING'"></div>
+                    <div class="progress-step" [class.done]="status !== 'PENDING'">
+                        <span class="progress-dot"><i class="fa" [ngClass]="status !== 'PENDING' ? 'fa-check' : 'fa-clock-o'"></i></span>
+                        <div><div class="progress-name">Registration</div><div class="progress-when">{{ status === 'PENDING' ? 'Waiting' : (stageSignedAt('REGISTRATION') ? (stageSignedAt('REGISTRATION') | date:'dd-MM-yyyy HH:mm') : 'Done') }}</div></div>
                     </div>
-                    <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            <thead>
-                                <p><b>Check List</b></p>
-                            </thead>
-                            <tbody>
-                                <tr><td><b>Front Lamps</b></td><td><span>L: {{leftFrontLamp}}</span><span> R: {{rightFrontLamp}}</span></td></tr>
-                                <tr><td><b>Rear Lamps</b></td><td><span>L: {{leftRearLamp}}</span><span> R: {{rightRearLamp}}</span></td></tr>
-                                <tr><td><b>Front Indicators</b></td><td><span>L: {{leftFrontLamp}}</span><span> R: {{rightFrontLamp}}</span></td></tr>
-                                <tr><td><b>Rear Indicators</b></td><td><span>L: {{leftRearLamp}}</span><span> R: {{rightRearLamp}}</span></td></tr>
-                                <tr><td><b>Side Mirrors</b></td><td><span>L: {{leftSideMirror}}</span><span> R: {{rightSideMirror}}</span></td></tr>
-                                <tr><td><b>Wipers</b></td><td><span>L: {{leftWiper}}</span><span> R: {{rightWiper}}</span></td></tr> 
-                                <tr><td><b>Back Wipers</b></td><td>{{backWiper}}</td></tr> 
-                                <tr><td><b>Fuel Cap</b></td><td>{{fuelCap}}</td></tr> 
-                                <tr><td><b>Spare Tyre</b></td><td>{{spareTire}}</td></tr>  
-                                <tr><td><b>Battery</b></td><td>{{battery}}</td></tr> 
-                                <tr><td><b>Starter</b></td><td>{{starter}}</td></tr>  
-                                <tr><td><b>Aerial</b></td><td>{{aerial}}</td></tr> 
-                                <tr><td><b>Wheel Cap</b></td><td>{{wheelCap}}</td></tr> 
-                                <tr><td><b>Round Mirror</b></td><td>{{roundMirror}}</td></tr> 
-                                <tr><td><b>Tire Indicator</b></td><td>{{tireIndicator}}</td></tr> 
-                                
-                            </tbody>
-                        </table>
+                    <div class="progress-line" [class.done]="status === 'CHECKED-IN' || status === 'CHECKED-OUT'"></div>
+                    <div class="progress-step" [class.done]="status === 'CHECKED-IN' || status === 'CHECKED-OUT'">
+                        <span class="progress-dot"><i class="fa" [ngClass]="status === 'CHECKED-IN' || status === 'CHECKED-OUT' ? 'fa-check' : 'fa-clock-o'"></i></span>
+                        <div><div class="progress-name">Check-in</div><div class="progress-when">{{ status === 'CHECKED-IN' || status === 'CHECKED-OUT' ? (stageSignedAt('CHECK_IN') ? (stageSignedAt('CHECK_IN') | date:'dd-MM-yyyy HH:mm') : 'Done') : 'Waiting' }}</div></div>
                     </div>
-                    <div class="col-lg-12">
-                        <p><b>Comments</b></p>
-                        <textarea class="form-control" placeholder="Comments" [(ngModel)]="comments" readonly style="background-color: white;"></textarea>
-                    </div>
-                    <!-- The steps in order: inspection, registration and check-in, then later modifications -->
-                    <div class="col-lg-12"><hr><h6><b>1. Inspection</b></h6></div>
-                    <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            <tbody>
-                                <tr><td><b>Interior Details</b></td><td style="white-space: pre-wrap;">{{interiorDetails}}</td></tr>
-                                <tr><td><b>Body Condition</b></td><td style="white-space: pre-wrap;">{{bodyCondition}}</td></tr>
-                                <tr><td><b>Tracking Device</b></td><td>{{ deviceText() }}</td></tr>
-                                <tr><td><b>Category</b></td><td>{{vehicleEquipmentCategory}}</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="col-lg-4" *ngFor="let signature of signaturesOf('INSPECTION')">
-                        <label><b>{{ roleLabel(signature.role) }}</b></label>
-                        <div><img *ngIf="signature.image" [src]="signature.image" alt="Signature" style="border: 1px solid #ddd; max-width: 200px;"><span *ngIf="!signature.image" class="text-muted" style="display: inline-block; padding: 8px 0;"><i>Signature image removed</i></span></div>
-                        <small>{{ signature.signerName || "Driver's name is added at registration" }} · {{ signature.signedAt | date:'dd-MM-yyyy HH:mm' }}</small>
-                    </div>
-                    <div class="col-lg-8 text-muted" *ngIf="inspectionLoaded && signaturesOf('INSPECTION').length === 0">No signature: inspected before electronic signatures were introduced.</div>
+                </div>
 
-                    <div class="col-lg-12"><hr><h6><b>2. Registration</b></h6></div>
+                <!-- People and vehicle -->
+                <div class="row view-columns">
                     <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            <tbody>
-                                <tr><td><b>Driver</b></td><td>{{driverName}}</td></tr>
-                                <tr><td><b>Driver Phone</b></td><td>{{driverPhoneNo}}</td></tr>
-                                <tr><td><b>Driver ID</b></td><td>{{driverIdType}} {{driverIdNo}}</td></tr>
-                                <tr><td><b>Sub T1 Number</b></td><td>{{tformNumber}}</td></tr>
-                                <tr *ngIf="status !== 'PENDING'"><td><b>Parking Zone</b></td><td>{{parkingZoneName}}<span *ngIf="parkingSlotNo"> · Slot {{parkingSlotNo}}</span></td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="col-lg-4" *ngFor="let signature of signaturesOf('REGISTRATION')">
-                        <label><b>{{ roleLabel(signature.role) }}</b></label>
-                        <div><img *ngIf="signature.image" [src]="signature.image" alt="Signature" style="border: 1px solid #ddd; max-width: 200px;"><span *ngIf="!signature.image" class="text-muted" style="display: inline-block; padding: 8px 0;"><i>Signature image removed</i></span></div>
-                        <small>{{ signature.signerName || "Driver's name is added at registration" }} · {{ signature.signedAt | date:'dd-MM-yyyy HH:mm' }}</small>
-                    </div>
-                    <div class="col-lg-8 text-muted" *ngIf="inspectionLoaded && status !== 'PENDING' && signaturesOf('REGISTRATION').length === 0">No signature: registered before electronic signatures were introduced.</div>
-                    <div class="col-lg-8 text-muted" *ngIf="status === 'PENDING'">Waiting for registration.</div>
-
-                    <div class="col-lg-12"><hr><h6><b>3. Check-in</b></h6></div>
-                    <div class="col-lg-4" *ngIf="status === 'CHECKED-IN'">
-                        <table class="table table-striped table-sm">
-                            <tbody>
-                                <tr><td><b>Card No</b></td><td>{{cardNo}}</td></tr>
-                                <tr><td><b>Keys</b></td><td>{{hasKeys}}</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="col-lg-4" *ngFor="let signature of signaturesOf('CHECK_IN')">
-                        <label><b>{{ roleLabel(signature.role) }}</b></label>
-                        <div><img *ngIf="signature.image" [src]="signature.image" alt="Signature" style="border: 1px solid #ddd; max-width: 200px;"><span *ngIf="!signature.image" class="text-muted" style="display: inline-block; padding: 8px 0;"><i>Signature image removed</i></span></div>
-                        <small>{{ signature.signerName }} · {{ signature.signedAt | date:'dd-MM-yyyy HH:mm' }}</small>
-                    </div>
-                    <div class="col-lg-8 text-muted" *ngIf="status === 'PENDING' || status === 'REGISTERED'">Waiting for check-in.</div>
-
-                    <ng-container *ngIf="signaturesOf('MODIFICATION').length > 0">
-                        <div class="col-lg-12"><hr><h6><b>4. Modifications</b></h6></div>
-                        <div class="col-lg-12" *ngFor="let signature of signaturesOf('MODIFICATION')">
-                            <table class="table table-sm table-bordered">
-                                <tbody>
-                                    <tr>
-                                        <td style="width: 220px;">
-                                            <img *ngIf="signature.image" [src]="signature.image" alt="Signature" style="max-width: 200px;"><span *ngIf="!signature.image" class="text-muted" style="display: inline-block; padding: 8px 0;"><i>Signature image removed</i></span><br>
-                                            <small>{{ signature.signerName || "Driver's name is added at registration" }} · {{ signature.signedAt | date:'dd-MM-yyyy HH:mm' }}</small>
-                                        </td>
-                                        <td style="white-space: pre-wrap;">{{ signature.changes }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                        <div class="form-card">
+                            <div class="form-card-header"><span class="step"><i class="fa fa-user"></i></span><span class="form-card-title">Owner &amp; Agent</span></div>
+                            <div class="form-card-body">
+                                <p class="text-muted mb-2" *ngIf="status === 'PENDING'">Added at registration.</p>
+                                <dl class="kv" *ngIf="status !== 'PENDING'">
+                                    <dt>Owner</dt><dd>{{ ownerFullName() || '—' }}</dd>
+                                    <ng-container *ngIf="ownerCompanyName"><dt>Company</dt><dd>{{ ownerCompanyName }}</dd></ng-container>
+                                    <dt>ID</dt><dd>{{ ownerIdType || ownerIdNo ? (ownerIdType + ' ' + ownerIdNo) : '—' }}</dd>
+                                    <dt>Phone</dt><dd>{{ ownerPhoneNo || '—' }}</dd>
+                                    <dt>Email</dt><dd>{{ ownerEmail || '—' }}</dd>
+                                    <ng-container *ngIf="ownerAddress"><dt>Address</dt><dd>{{ ownerAddress }}</dd></ng-container>
+                                </dl>
+                                <div class="kv-divider" *ngIf="status !== 'PENDING'"></div>
+                                <dl class="kv" *ngIf="status !== 'PENDING'">
+                                    <dt>Agent</dt><dd>{{ agentName || '—' }}</dd>
+                                    <dt>Phone</dt><dd>{{ agentPhoneNo || '—' }}</dd>
+                                    <dt>Email</dt><dd>{{ agentEmail || '—' }}</dd>
+                                </dl>
+                            </div>
                         </div>
-                    </ng-container>
+                    </div>
+                    <div class="col-lg-4">
+                        <div class="form-card">
+                            <div class="form-card-header"><span class="step"><i class="fa fa-id-card-o"></i></span><span class="form-card-title">Driver</span></div>
+                            <div class="form-card-body">
+                                <dl class="kv">
+                                    <dt>Name</dt><dd>{{ driverName || '—' }}</dd>
+                                    <dt>Phone</dt><dd>{{ driverPhoneNo || '—' }}</dd>
+                                    <dt>ID</dt><dd>{{ driverIdType || driverIdNo ? (driverIdType + ' ' + driverIdNo) : '—' }}</dd>
+                                </dl>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <div class="form-card">
+                            <div class="form-card-header"><span class="step"><i class="fa fa-truck"></i></span><span class="form-card-title">Vehicle</span></div>
+                            <div class="form-card-body">
+                                <dl class="kv">
+                                    <dt>Type</dt><dd>{{ vehicleEquipmentTypeName || '—' }}</dd>
+                                    <dt>Category</dt><dd>{{ vehicleEquipmentCategory || '—' }}</dd>
+                                    <dt>Chassis No</dt><dd class="chassis">{{ chasisNo }}</dd>
+                                    <ng-container *ngIf="registrationNo"><dt>Reg No</dt><dd>{{ registrationNo }}</dd></ng-container>
+                                    <dt>Colour</dt><dd><span *ngIf="vehicleEquipmentColor" class="swatch" [style.background]="colourSwatch(vehicleEquipmentColor)"></span>{{ vehicleEquipmentColor ? colourLabel(vehicleEquipmentColor) : '—' }}</dd>
+                                    <dt>Sub T1 No</dt><dd>{{ tformNumber || '—' }}</dd>
+                                    <dt>Tracking</dt><dd>{{ deviceText() }}</dd>
+                                </dl>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Condition checklist, as tiles -->
+                <div class="form-card">
+                    <div class="form-card-header">
+                        <span class="step"><i class="fa fa-check-square-o"></i></span><span class="form-card-title">Condition Checklist</span>
+                        <span class="checklist-summary" [class.has-missing]="missingItems() > 0">{{ missingItems() === 0 ? 'All items present' : missingItems() + (missingItems() === 1 ? ' item missing' : ' items missing') }}</span>
+                    </div>
+                    <div class="form-card-body">
+                        <div class="view-checklist">
+                            <div class="view-check" *ngFor="let item of checklist(); trackBy: trackByName" [class.missing]="item.sides.length > 0 && !(item.sides[0].value === 'YES' && (item.sides.length === 1 || item.sides[1].value === 'YES'))">
+                                <span class="view-check-name">{{ item.name }}</span>
+                                <span class="view-check-values">
+                                    <span *ngFor="let s of item.sides; trackBy: trackBySide" class="mark" [class.yes]="s.value === 'YES'" [class.no]="s.value !== 'YES'">
+                                        <span *ngIf="s.side" class="mark-side">{{ s.side }}</span><i class="fa" [ngClass]="s.value === 'YES' ? 'fa-check' : 'fa-times'"></i>
+                                    </span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- A signature already given -->
+                <ng-template #givenSignature let-signature>
+                    <div class="given-signature">
+                        <label>{{ roleLabel(signature.role) }}</label>
+                        <div><img *ngIf="signature.image" [src]="signature.image" alt="Signature"><span *ngIf="!signature.image" class="text-muted no-image"><i>Signature image removed</i></span></div>
+                        <small>{{ signature.signerName || "Driver's name is added at registration" }} · {{ signature.signedAt | date:'dd-MM-yyyy HH:mm' }}</small>
+                    </div>
+                </ng-template>
+
+                <!-- 1. Inspection -->
+                <div class="form-card">
+                    <div class="form-card-header"><span class="step">1</span><span class="form-card-title">Inspection</span></div>
+                    <div class="form-card-body row">
+                        <div class="col-lg-5">
+                            <dl class="kv">
+                                <dt>Tyre condition</dt><dd>{{ choiceLabel(tyreCondition) }}</dd>
+                                <dt>Car's accessories</dt><dd>{{ choiceLabel(accessories) }}</dd>
+                                <dt>Interior</dt><dd class="pre">{{ interiorDetails || '—' }}</dd>
+                                <dt>Body condition</dt><dd class="pre">{{ bodyCondition || '—' }}</dd>
+                                <dt>Comments</dt><dd class="pre">{{ comments || '—' }}</dd>
+                            </dl>
+                        </div>
+                        <div class="col-lg-7">
+                            <div class="row">
+                                <div class="col-sm-6" *ngFor="let signature of signaturesOf('INSPECTION')"><ng-container *ngTemplateOutlet="givenSignature; context: { $implicit: signature }"></ng-container></div>
+                                <div class="col-12 view-note" *ngIf="inspectionLoaded && signaturesOf('INSPECTION').length === 0">No signature: inspected before electronic signatures were introduced.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Registration -->
+                <div class="form-card">
+                    <div class="form-card-header"><span class="step" [class.step-warning]="status === 'PENDING'">2</span><span class="form-card-title">Registration</span></div>
+                    <div class="form-card-body row">
+                        <div class="col-12 view-note" *ngIf="status === 'PENDING'"><i class="fa fa-clock-o"></i> Waiting for registration.</div>
+                        <ng-container *ngIf="status !== 'PENDING'">
+                            <div class="col-lg-5">
+                                <dl class="kv">
+                                    <dt>Parking zone</dt><dd>{{ parkingZoneName || '—' }}<span *ngIf="parkingSlotNo"> · Slot {{ parkingSlotNo }}</span></dd>
+                                    <dt>Billing type</dt><dd>{{ billingType || '—' }}</dd>
+                                    <dt>Billing from</dt><dd>{{ startBillingAt ? (startBillingAt | date:'dd-MM-yyyy') : '—' }}</dd>
+                                </dl>
+                            </div>
+                            <div class="col-lg-7">
+                                <div class="row">
+                                    <div class="col-sm-6" *ngFor="let signature of signaturesOf('REGISTRATION')"><ng-container *ngTemplateOutlet="givenSignature; context: { $implicit: signature }"></ng-container></div>
+                                    <div class="col-12 view-note" *ngIf="inspectionLoaded && signaturesOf('REGISTRATION').length === 0 && signaturesOf('INSPECTION').length > 0"><i class="fa fa-info-circle"></i> Registered together with the inspection: signed by the inspector and the driver above.</div>
+                                    <div class="col-12 view-note" *ngIf="inspectionLoaded && signaturesOf('REGISTRATION').length === 0 && signaturesOf('INSPECTION').length === 0">No signature: registered before electronic signatures were introduced.</div>
+                                </div>
+                            </div>
+                        </ng-container>
+                    </div>
+                </div>
+
+                <!-- 3. Check-in -->
+                <div class="form-card">
+                    <div class="form-card-header"><span class="step" [class.step-warning]="status === 'PENDING' || status === 'REGISTERED'">3</span><span class="form-card-title">Check-in</span></div>
+                    <div class="form-card-body row">
+                        <div class="col-12 view-note" *ngIf="status === 'PENDING' || status === 'REGISTERED'"><i class="fa fa-clock-o"></i> Waiting for check-in.</div>
+                        <ng-container *ngIf="status === 'CHECKED-IN' || status === 'CHECKED-OUT'">
+                            <div class="col-lg-5">
+                                <dl class="kv">
+                                    <dt>Card No</dt><dd>{{ cardNo || '—' }}</dd>
+                                    <dt>Keys</dt><dd>{{ hasKeys === 'YES' ? 'Handed in' : 'Not handed in' }}</dd>
+                                </dl>
+                            </div>
+                            <div class="col-lg-7">
+                                <div class="row">
+                                    <div class="col-sm-6" *ngFor="let signature of signaturesOf('CHECK_IN')"><ng-container *ngTemplateOutlet="givenSignature; context: { $implicit: signature }"></ng-container></div>
+                                    <div class="col-12 view-note" *ngIf="inspectionLoaded && signaturesOf('CHECK_IN').length === 0">Checked in without a signature.</div>
+                                </div>
+                            </div>
+                        </ng-container>
+                    </div>
+                </div>
+
+                <!-- 4. Modifications, when there are any -->
+                <div class="form-card" *ngIf="signaturesOf('MODIFICATION').length > 0">
+                    <div class="form-card-header"><span class="step">4</span><span class="form-card-title">Modifications</span></div>
+                    <div class="form-card-body">
+                        <div class="modification" *ngFor="let signature of signaturesOf('MODIFICATION')">
+                            <div class="modification-sign"><ng-container *ngTemplateOutlet="givenSignature; context: { $implicit: signature }"></ng-container></div>
+                            <div class="modification-changes">{{ signature.changes }}</div>
+                        </div>
+                    </div>
                 </div>
             </div>
-            
+
             <div class="modal-footer">
-                <button type="button" class="btn btn-danger" data-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Close</button>
             </div>
         </div>
 
@@ -762,11 +361,9 @@
                             <tbody>
                                 <tr><td><b>Front Lamps</b></td><td><span>L: {{leftFrontLamp}}</span><span> R: {{rightFrontLamp}}</span></td></tr>
                                 <tr><td><b>Rear Lamps</b></td><td><span>L: {{leftRearLamp}}</span><span> R: {{rightRearLamp}}</span></td></tr>
-                                <tr><td><b>Front Indicators</b></td><td><span>L: {{leftFrontLamp}}</span><span> R: {{rightFrontLamp}}</span></td></tr>
-                                <tr><td><b>Rear Indicators</b></td><td><span>L: {{leftRearLamp}}</span><span> R: {{rightRearLamp}}</span></td></tr>
                                 <tr><td><b>Side Mirrors</b></td><td><span>L: {{leftSideMirror}}</span><span> R: {{rightSideMirror}}</span></td></tr>
                                 <tr><td><b>Wipers</b></td><td><span>L: {{leftWiper}}</span><span> R: {{rightWiper}}</span></td></tr> 
-                                <tr><td><b>Back Wipers</b></td><td>{{backWiper}}</td></tr> 
+                                <tr><td><b>Back Wiper</b></td><td>{{backWiper}}</td></tr> 
                                 <tr><td><b>Fuel Cap</b></td><td>{{fuelCap}}</td></tr> 
                                 <tr><td><b>Spare Tyre</b></td><td>{{spareTire}}</td></tr>  
                                 <tr><td><b>Battery</b></td><td>{{battery}}</td></tr> 
@@ -774,7 +371,7 @@
                                 <tr><td><b>Aerial</b></td><td>{{aerial}}</td></tr> 
                                 <tr><td><b>Wheel Cap</b></td><td>{{wheelCap}}</td></tr> 
                                 <tr><td><b>Round Mirror</b></td><td>{{roundMirror}}</td></tr> 
-                                <tr><td><b>Tire Indicator</b></td><td>{{tireIndicator}}</td></tr> 
+                                <tr><td><b>Tyre Indicator</b></td><td>{{tireIndicator}}</td></tr> 
                             </tbody>
                         </table>
                     </div>
@@ -784,251 +381,6 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-primary" (click)="checkOut()">Check Out</button>
                 <!-- <button type="button" class="btn btn-primary">Print Gate Pass</button> -->
-                <button type="button" class="btn btn-danger" data-dismiss="modal">Close</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Opens the registration when Vehicle Register › Awaiting Registration › Register brings the user here -->
-<button type="button" id="open-registration" class="d-none" data-toggle="modal" data-target="#check-in-modal"></button>
-<div class="modal fade" id="check-in-modal" data-backdrop="static" tabindex="-1" role="dialog" aria-labelledby="modal-large-label" style="top: 0;">
-    <div class="modal-dialog modal-xl" role="document" style="top: 0;">
-        <div class="modal-content">
-            <div class="modal-header state modal-default">                                    
-                <h4 class="modal-title" id="modal-large-label">Register | {{parkingNo}}</h4>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">×</span></button>
-            </div>
-            <div class="modal-body">
-                <h6>Owner Details</h6><hr>
-                <div class="row">
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Owner First Name*</label>
-                            <input class="form-control" type="text" [(ngModel)]="ownerFirstName" autocomplete="nope">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Owner Last Name*</label>
-                            <input class="form-control" type="text" [(ngModel)]="ownerLastName" autocomplete="nope">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Owner ID Type</label>
-                            <select class="form-control" [(ngModel)]="ownerIdType">
-                                <option></option>
-                                <option>NATIONAL ID</option>
-                                <option>VOTER ID</option>
-                                <option>PASSPORT</option>
-                                <option>DRIVING LICENCE</option>
-                                <option>LETTER</option>
-                                <option>VISA</option>
-                                <option>NONE</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Owner ID No</label>
-                            <input class="form-control" type="text" [(ngModel)]="ownerIdNo" autocomplete="nope">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Owner Phone No</label>
-                            <input class="form-control" type="tel" [(ngModel)]="ownerPhoneNo" autocomplete="nope">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Agent Name</label>
-                            <input class="form-control" type="text" [(ngModel)]="agentName" autocomplete="nope">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Agent Phone</label>
-                            <input class="form-control" type="tel" [(ngModel)]="agentPhoneNo" autocomplete="nope">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Sub T1 Number</label>
-                            <input class="form-control" type="text" [(ngModel)]="tformNumber" autocomplete="nope">
-                        </div>
-                    </div>
-                </div>
-                <h6>Driver Details</h6><hr>
-                <div class="row">
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Driver Name*</label>
-                            <input class="form-control" type="text" [(ngModel)]="driverName" autocomplete="nope">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Driver Phone</label>
-                            <input class="form-control" type="tel" [(ngModel)]="driverPhoneNo" autocomplete="nope">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Driver ID Type</label>
-                            <select class="form-control" [(ngModel)]="driverIdType">
-                                <option></option>
-                                <option>NATIONAL ID</option>
-                                <option>VOTER ID</option>
-                                <option>PASSPORT</option>
-                                <option>DRIVING LICENCE</option>
-                                <option>LETTER</option>
-                                <option>VISA</option>
-                                <option>NONE</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label>Driver ID No</label>
-                            <input class="form-control" type="text" [(ngModel)]="driverIdNo" autocomplete="nope">
-                        </div>
-                    </div>
-                </div>
-                <h6>Parking</h6><hr>
-                <div class="row">
-                    <div class="col-lg-6">
-                        <div class="form-group">
-                            <label>Parking Zone*</label>
-                            <select class="form-control" [(ngModel)]="parkingZoneName" (ngModelChange)="parkingSlotNo = null">
-                                <option></option>
-                                <option *ngFor="let zone of availableZones; trackBy: trackById" [value]="zone.name">{{ zoneLabel(zone) }}</option>
-                            </select>
-                            <small class="text-danger" *ngIf="availableZones.length === 0">No parking zone has space</small>
-                        </div>
-                    </div>
-                    <div class="col-lg-6" *ngIf="parkingZoneName">
-                        <div class="form-group">
-                            <label>Parking Slot<span *ngIf="slotOptions().length > 0">*</span></label>
-                            <select class="form-control" [(ngModel)]="parkingSlotNo" *ngIf="slotOptions().length > 0">
-                                <option [ngValue]="null"></option>
-                                <option *ngFor="let slot of slotOptions()" [ngValue]="slot">Slot {{ slot }}</option>
-                            </select>
-                            <select class="form-control" disabled *ngIf="slotOptions().length === 0"><option>No slots set for this zone</option></select>
-                            <small class="text-muted" *ngIf="slotOptions().length === 0">This zone has no numbered slots (No of Slots is 0 in Parking Zones), so no slot is needed.</small>
-                        </div>
-                    </div>
-                </div>
-                <!-- The registrar signs here, between the details entered and the inspection shown below -->
-                <div class="row justify-content-center registrar-signature">
-                    <div class="col-lg-5 col-md-8">
-                        <az-signature-pad label="Registrar Signature" [caption]="userName" pendingNote="Your name is added when saved" [(signature)]="registrarSignature"></az-signature-pad>
-                        <small class="text-muted d-block text-center">Check the owner, driver and inspection details before signing.</small>
-                    </div>
-                </div>
-                <hr>
-                <h6>Inspection (read only)</h6>
-                <hr>
-                <div class="row">
-                    <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            <thead *ngIf="false">
-                                <p><b>Driver/Owner Information</b></p>
-                            </thead>
-                            <tbody *ngIf="false">
-                                <tr><td><b>First Name</b></td><td>{{ownerFirstName}}</td></tr>
-                                <!-- <tr><td><b>Middle Name</b></td><td>{{ownerMiddleName}}</td></tr> -->
-                                <tr><td><b>Last Name</b></td><td>{{ownerLastName}}</td></tr> 
-                                <tr><td><b>ID Type</b></td><td>{{ownerIdType}}</td></tr>
-                                <tr><td><b>ID No</b></td><td>{{ownerIdNo}}</td></tr>   
-                                <tr><td><b>Phone No</b></td><td>{{ownerPhoneNo}}</td></tr>   
-                                <!-- <tr><td><b>Email</b></td><td>{{ownerEmail}}</td></tr>     -->
-                            </tbody>
-                            <thead *ngIf="false">
-                                <p><b>Agent Information</b></p>
-                            </thead>
-                            <tbody *ngIf="false">
-                                <tr><td><b>Name</b></td><td>{{agentName}}</td></tr>
-                                <tr><td><b>Phone No</b></td><td>{{agentPhoneNo}}</td></tr>
-                                <tr><td><b>Email</b></td><td>{{agentEmail}}</td></tr> 
-                            </tbody>
-                            <thead>
-                                <p><b>Device Information</b></p>
-                            </thead>
-                            <tbody>
-                                <tr><td><b>Sub T1 Number</b></td><td>{{tformNumber}}</td></tr>
-                                <tr><td><b>Device Status</b></td><td>{{ deviceText() }}</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            <thead>
-                                <p><b>Parking Information</b></p>
-                            </thead>
-                            <tbody>
-                                <tr><td><b>Model/Type</b></td><td>{{vehicleEquipmentTypeName}}</td></tr>
-                                <tr><td><b>Color</b></td><td>{{vehicleEquipmentColor}}</td></tr>
-                                <tr><td><b>Billing Type</b></td><td>{{billingType}}</td></tr>
-                                <tr><td><b>Billing Amount</b></td><td style="text-align: right;">{{billingAmount}}</td></tr> 
-                                <tr><td><b>Parking Zone</b></td><td>{{parkingZoneName}}<span *ngIf="parkingSlotNo"> · Slot {{parkingSlotNo}}</span></td></tr>   
-                                <tr><td><b>Parking No</b></td><td>{{parkingNo}}</td></tr>   
-                                <tr><td><b>Vhc/Eq Category</b></td><td>{{vehicleEquipmentCategory}}</td></tr>   
-                                <tr><td><b>Keys</b></td><td>{{hasKeys}}</td></tr>  
-                                <tr><td><b>Card No</b></td><td>{{cardNo}}</td></tr>    
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            <thead>
-                                <p><b>Check List</b></p>
-                            </thead>
-                            <tbody>
-                                <tr><td><b>Front Lamps</b></td><td><span>L: {{leftFrontLamp}}</span><span> R: {{rightFrontLamp}}</span></td></tr>
-                                <tr><td><b>Rear Lamps</b></td><td><span>L: {{leftRearLamp}}</span><span> R: {{rightRearLamp}}</span></td></tr>
-                                <tr><td><b>Front Indicators</b></td><td><span>L: {{leftFrontLamp}}</span><span> R: {{rightFrontLamp}}</span></td></tr>
-                                <tr><td><b>Rear Indicators</b></td><td><span>L: {{leftRearLamp}}</span><span> R: {{rightRearLamp}}</span></td></tr>
-                                <tr><td><b>Side Mirrors</b></td><td><span>L: {{leftSideMirror}}</span><span> R: {{rightSideMirror}}</span></td></tr>
-                                <tr><td><b>Wipers</b></td><td><span>L: {{leftWiper}}</span><span> R: {{rightWiper}}</span></td></tr> 
-                                <tr><td><b>Back Wipers</b></td><td>{{backWiper}}</td></tr> 
-                                <tr><td><b>Fuel Cap</b></td><td>{{fuelCap}}</td></tr> 
-                                <tr><td><b>Spare Tyre</b></td><td>{{spareTire}}</td></tr>  
-                                <tr><td><b>Battery</b></td><td>{{battery}}</td></tr> 
-                                <tr><td><b>Starter</b></td><td>{{starter}}</td></tr>  
-                                <tr><td><b>Aerial</b></td><td>{{aerial}}</td></tr> 
-                                <tr><td><b>Wheel Cap</b></td><td>{{wheelCap}}</td></tr> 
-                                <tr><td><b>Round Mirror</b></td><td>{{roundMirror}}</td></tr> 
-                                <tr><td><b>Tire Indicator</b></td><td>{{tireIndicator}}</td></tr> 
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                
-                
-                <div class="row">
-                    <div class="col-lg-4">
-                        <table class="table table-striped table-sm">
-                            <tbody>
-                                <tr><td><b>Interior Details</b></td><td style="white-space: pre-wrap;">{{interiorDetails}}</td></tr>
-                                <tr><td><b>Body Condition</b></td><td style="white-space: pre-wrap;">{{bodyCondition}}</td></tr>
-                                <tr><td><b>Tracking Device</b></td><td>{{ deviceText() }}</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="col-lg-4" *ngFor="let signature of signaturesOf('INSPECTION')">
-                        <label><b>{{ roleLabel(signature.role) }}</b></label>
-                        <div><img *ngIf="signature.image" [src]="signature.image" alt="Signature" style="border: 1px solid #ddd; max-width: 200px;"><span *ngIf="!signature.image" class="text-muted" style="display: inline-block; padding: 8px 0;"><i>Signature image removed</i></span></div>
-                        <small>{{ signature.signerName || "Driver's name is added at registration" }} · {{ signature.signedAt | date:'dd-MM-yyyy HH:mm' }}</small>
-                    </div>
-                    <div class="col-lg-8 text-muted" *ngIf="inspectionLoaded && signaturesOf('INSPECTION').length === 0">No signature: inspected before electronic signatures were introduced.</div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <span class="text-danger mr-auto" *ngIf="registrationProblem() !== ''">{{ registrationProblem() }}</span>
-                <button type="button" class="btn btn-success" [disabled]="registrationProblem() !== ''" (click)="register()" data-dismiss="modal"><i class="fa fa-check"></i> Register</button>
                 <button type="button" class="btn btn-danger" data-dismiss="modal">Close</button>
             </div>
         </div>
@@ -1096,8 +448,8 @@
                     <div class="col-lg-4">
                         <div class="form-group">
                             <label>Billing Start Date</label>
-                            <input type="date" class="form-control" [(ngModel)]="startBillingAt" [min]="inspectedOn" [max]="todayDay()">
-                            <small class="text-muted">From the inspection day<span *ngIf="inspectedOn"> ({{ inspectedOn | date:'dd-MM-yyyy' }})</span> up to today</small>
+                            <input type="date" class="form-control" [(ngModel)]="startBillingAt" [max]="todayDay()">
+                            <small class="text-muted">Today or an earlier day</small>
                         </div>
                     </div>
                 </div>
@@ -1336,7 +688,7 @@
                     </div> 
                     <div class="col-lg-3">
                         <div class="form-group">
-                            <label>Back Wipers</label>
+                            <label>Back Wiper</label>
                             <table class="table table-sm table-bordered">
                                 <thead><td>|</td></thead>
                                 <tbody>
@@ -1464,7 +816,7 @@
                     </div> 
                     <div class="col-lg-3">
                         <div class="form-group">
-                            <label>Tire Indicator</label>
+                            <label>Tyre Indicator</label>
                             <table class="table table-sm table-bordered">
                                 <thead><td>|</td></thead>
                                 <tbody>
@@ -1550,7 +902,7 @@
                     </div> 
                     <div class="col-lg-3">
                         <div class="form-group">
-                            <label>Chasis No</label>
+                            <label>Chassis No</label>
                             <input class="form-control" type="text" [(ngModel)]="chasisNo" autocomplete="nope">
                         </div>
                     </div>
@@ -1587,8 +939,8 @@
                             <input type="date" class="form-control"
                                 [ngModel]="billingDay(startBillingAt)"
                                 (ngModelChange)="startBillingAt = $event"
-                                [min]="inspectedOn" [max]="todayDay()">
-                            <small class="text-muted">From the inspection day<span *ngIf="inspectedOn"> ({{ inspectedOn | date:'dd-MM-yyyy' }})</span> up to today</small>
+                                [max]="todayDay()">
+                            <small class="text-muted">Today or an earlier day</small>
                         </div>
                     </div>
                 </div>

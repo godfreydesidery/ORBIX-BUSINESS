@@ -14,6 +14,7 @@ import { version } from 'moment';
 import { trackById } from 'src/app/common/utils/track-by-id';
 import { IPage } from 'src/app/domain/page';
 import { pageParams } from 'src/app/common/utils/page-params';
+import { colourLabel, colourSwatch } from 'src/app/common/utils/vehicle-colours';
 
 const API_URL = environment.apiUrl;
 @Component({
@@ -168,6 +169,13 @@ page: number = 1; // Initialize the current page to 1
     )
   }
 
+  Math = Math
+
+  pageSizeChanged() {
+    this.page = 1
+    this.getAllCheckedInMaintenances()
+  }
+
   pageChanged(page : number){
     this.page = page
     this.getAllCheckedInMaintenances()
@@ -227,7 +235,43 @@ page: number = 1; // Initialize the current page to 1
     )
   }
 
+  // View: the whole record, and its condition on arrival as Yes / No chips
+  view : IMaintenance | null = null
+  condition : { label : string, ok : boolean }[] = []
+  colourLabel = colourLabel
+  colourSwatch = colourSwatch
+  private checklist = [
+    { label: 'Front Lamp (L)', key: 'leftFrontLamp' }, { label: 'Front Lamp (R)', key: 'rightFrontLamp' },
+    { label: 'Rear Lamp (L)', key: 'leftRearLamp' }, { label: 'Rear Lamp (R)', key: 'rightRearLamp' },
+    { label: 'Side Mirror (L)', key: 'leftSideMirror' }, { label: 'Side Mirror (R)', key: 'rightSideMirror' },
+    { label: 'Wiper (L)', key: 'leftWiper' }, { label: 'Wiper (R)', key: 'rightWiper' },
+    { label: 'Back Wiper', key: 'backWiper' }, { label: 'Fuel Cap', key: 'fuelCap' }, { label: 'Spare Tyre', key: 'spareTire' },
+    { label: 'Battery', key: 'battery' }, { label: 'Starter', key: 'starter' }, { label: 'Aerial', key: 'aerial' },
+    { label: 'Wheel Cap', key: 'wheelCap' }, { label: 'Round Mirror', key: 'roundMirror' }, { label: 'Tyre Indicator', key: 'tireIndicator' },
+  ]
+
+  // The checklist comes as '1' / '0'
+  yes(value : any) : boolean {
+    return value === true || value === '1' || value === 'true'
+  }
+
+  // 'NONE' is what the forms store when nothing was given
+  clean(value : string | null | undefined) : string {
+    const v = (value ?? '').trim()
+    return v === 'NONE' ? '' : v
+  }
+
+  get ownerName() : string {
+    return [this.view?.ownerFirstName, this.view?.ownerMiddleName, this.view?.ownerLastName].filter(v => v && v.trim()).join(' ')
+  }
+
+  get missing() : { label : string, ok : boolean }[] {
+    return this.condition.filter(c => !c.ok)
+  }
+
   showMaintenanceData(data : IMaintenance){
+    this.view = data ?? null
+    this.condition = data ? this.checklist.map(c => ({ label: c.label, ok: (data as any)[c.key] !== '0' && (data as any)[c.key] !== false })) : []
 
     this.maintenanceId = data?.id
     this.maintenanceNo = data?.no

@@ -1,0 +1,158 @@
+/* Inspection form: sections as cards */
+.form-section { border: 1px solid #e3e7ec; border-radius: 10px; background: #fff; padding: 14px 16px 6px; margin: 14px 0; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+.form-section-title { font-weight: 600; font-size: 15px; color: #23324a; margin: -2px 0 12px; padding-bottom: 8px; border-bottom: 1px solid #eef1f4; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.form-section-title .fa { color: #1f7a4d; }
+.form-section label { display: block; font-weight: 500; color: #4a5560; font-size: 13px; }
+.form-section .req { color: #dc3545; margin-left: 2px; }
+
+/* Condition checklist: tiles with Yes / No toggles */
+.checklist-summary { margin-left: auto; font-size: 12px; font-weight: 600; color: #28a745; background: #eaf7ee; border-radius: 12px; padding: 2px 10px; }
+.checklist-summary.has-missing { color: #b02a37; background: #fdecee; }
+.checklist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.check-tile { border: 1px solid #e3e7ec; border-radius: 8px; padding: 10px 12px; background: #fbfcfd; transition: border-color .15s, background .15s; }
+.check-tile.missing { border-color: #f1aeb5; background: #fff6f7; }
+.check-name { font-weight: 600; font-size: 13px; color: #2c3e50; margin-bottom: 8px; }
+.check-sides { display: flex; flex-direction: column; gap: 6px; }
+.check-side { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.side-name { font-size: 12px; color: #6c7a89; width: 38px; }
+.yes-no { display: inline-flex; border: 1px solid #ced4da; border-radius: 16px; overflow: hidden; }
+.yes-no button { border: 0; background: #fff; color: #6c7a89; font-size: 12px; font-weight: 600; padding: 4px 14px; cursor: pointer; }
+.yes-no button + button { border-left: 1px solid #ced4da; }
+.yes-no button.yes { background: #28a745; color: #fff; }
+.yes-no button.no { background: #dc3545; color: #fff; }
+
+/* Tracking device: Attached / Not attached */
+.segmented { display: inline-flex; border: 1px solid #ced4da; border-radius: 6px; overflow: hidden; }
+.segmented button { border: 0; background: #fff; color: #4a5560; font-weight: 600; padding: 7px 16px; cursor: pointer; }
+.segmented button + button { border-left: 1px solid #ced4da; }
+.segmented button.active { background: #1f7a4d; color: #fff; }
+.segmented .fa { margin-right: 4px; }
+
+/* Page actions and lists */
+.top-actions { margin-bottom: 14px; }
+.action-button { margin: 3px; padding: 8px 18px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.action-button .fa { margin-right: 5px; }
+.list-card { border: 1px solid #e3e7ec; border-radius: 8px; padding: 12px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+/* Form heading: icon, title and a short hint */
+.form-heading { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; }
+.form-heading-icon { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 16px; flex: 0 0 auto; }
+.form-heading-icon.kind-new { background: #28a745; }
+.form-heading-icon.kind-existing { background: #17a2b8; }
+.form-heading-icon.kind-edit { background: #ffc107; color: #23324a; }
+.form-heading-title { font-size: 18px; font-weight: 600; color: #23324a; line-height: 1.2; }
+.form-heading-sub { font-size: 13px; color: #6c7a89; }
+
+/* Numbered sections and even field heights */
+.step { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #1f7a4d; color: #fff; font-size: 12px; font-weight: 700; }
+.form-section .form-group { margin-bottom: 12px; }
+.form-section label { margin-bottom: 4px; }
+.form-section input.form-control, .form-section select.form-control { height: 38px; }
+.form-section .form-control::placeholder { color: #aab4be; }
+.form-section .form-control[readonly] { background: #f4f6f8; }
+.form-section ::ng-deep .ng-select .ng-select-container { min-height: 38px; height: 38px; }
+.form-buttons { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+
+/* Existing Vehicle search */
+.search-box { position: relative; }
+.search-results { max-height: 240px; overflow-y: auto; width: calc(100% - 30px); }
+.chosen-vehicle { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; }
+
+/* Job card status */
+.status-pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 12px; padding: 2px 10px; }
+.status-pill.card-OPEN, .status-pill.card-PENDING { color: #1f5fa8; background: #e8f1fb; }
+.status-pill.card-CLOSED { color: #1f7a4d; background: #eaf7ee; }
+.status-pill.card-NONE { color: #6c7a89; background: #f1f3f5; }
+
+/* The saved job */
+.job-actions { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.job-actions .fa, .entry-add .fa, .lines-table .fa { margin-right: 3px; }
+.checkout-hint { font-size: 12px; color: #6c7a89; margin-left: 4px; }
+.details .details-date { margin-left: auto; font-size: 12px; font-weight: 400; color: #6c7a89; }
+.details-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; margin-bottom: 12px; }
+.details-grid div, .details-block { display: flex; flex-direction: column; }
+.details-grid span, .details-block span { font-size: 12px; color: #6c7a89; }
+.details-grid b, .details-block b { font-weight: 600; color: #23324a; }
+.details-block { margin-bottom: 10px; }
+
+/* The saved job: owner and vehicle tables */
+.table-title { font-weight: 600; font-size: 13px; color: #4a5560; margin: 4px 0 4px; }
+.info-table th { width: 40%; font-weight: 500; color: #6c7a89; background: #f8f9fb; font-size: 13px; }
+.info-table td { font-weight: 600; color: #23324a; font-size: 13px; word-break: break-word; }
+.last-visit { padding: 8px 10px; margin-bottom: 10px; border-radius: 6px; background: #f4f7fb; color: #4a5560; font-size: 13px; }
+.last-visit .fa { color: #1f7a4d; margin-right: 4px; }
+
+/* Condition checklist: read-only table */
+.checklist-table th { background: #f8f9fb; font-size: 13px; }
+.checklist-table td { font-size: 13px; }
+.checklist-table .mark { text-align: center; width: 70px; font-weight: 700; color: #28a745; }
+.checklist-table td.mark.bad { color: #dc3545; background: #fff6f7; }
+
+/* Job card: the entry row and the lines */
+.entry-row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+.entry-row label { margin-bottom: 2px; }
+.entry-issue { flex: 2 1 180px; min-width: 0; }
+.entry-cost { flex: 1 1 110px; }
+.entry-days { flex: 0 1 70px; }
+.entry-tech { flex: 1.5 1 140px; }
+.entry-add { flex: 0 0 auto; }
+.entry-add .btn { margin: 0; }
+.entry-cost input { text-align: right; }
+.lines-table th { background: #f8f9fb; font-size: 13px; }
+.lines-table td { font-size: 13px; vertical-align: middle; }
+.lines-table .num { text-align: right; }
+.lines-table .action-cell { width: 1%; white-space: nowrap; }
+.pay-pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 12px; padding: 1px 8px; }
+.pay-pill.pay-PAID { color: #1f7a4d; background: #eaf7ee; }
+.pay-pill.pay-PARTIAL { color: #8a5a00; background: #fff4dc; }
+.pay-pill.pay-UNPAID { color: #b02a37; background: #fdecee; }
+.pay-pill.pay-NONE { color: #6c7a89; background: #f1f3f5; }
+
+/* ---------------------------------------------------------------- the form, as cards */
+.form-columns { margin-top: 4px; }
+.form-columns > [class*="col-"] { display: flex; }
+.form-columns .form-card { flex: 1; }
+.form-card { background: #fff; border: 1px solid #e3e7ec; border-radius: 10px; margin: 12px 0; box-shadow: 0 2px 6px rgba(35, 50, 74, .05); }
+/* No overflow: hidden on the card, or the dropdowns (Vehicle Type, Colour) are cut off at its edge; the header rounds its own corners */
+.form-card-header { border-radius: 10px 10px 0 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 11px 16px; background: linear-gradient(180deg, #f9fbfa, #f3f6f5); border-bottom: 1px solid #e8ecef; }
+.form-card-header .step { width: 26px; height: 26px; font-size: 13px; flex: 0 0 auto; }
+.form-card-header .step .fa { font-size: 11px; }
+.form-card-title { font-weight: 600; font-size: 15px; color: #23324a; line-height: 1.2; }
+.form-card-sub { font-size: 12px; color: #8592a0; }
+.form-card-header .checklist-summary { margin-left: auto; }
+.form-card-header .btn { margin: 0; }
+.form-card-body { padding: 14px 16px 4px; }
+.form-card-body.row { margin: 0; padding: 14px 4px 4px; }
+.form-card .form-group { margin-bottom: 14px; }
+.form-card label { display: block; font-weight: 600; color: #34404c; font-size: 13px; margin-bottom: 4px; }
+.form-card .req { color: #dc3545; margin-left: 2px; }
+.form-card textarea.form-control { margin-bottom: 12px; resize: vertical; }
+
+/* Fields: an icon inside, even heights, a soft green focus */
+.icon-field { position: relative; }
+.icon-field > .fa { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #a3aeb9; font-size: 14px; pointer-events: none; width: 14px; text-align: center; }
+.icon-field > .form-control { padding-left: 34px; }
+.form-card input.form-control, .form-card select.form-control { height: 38px; }
+.form-card .form-control { border-color: #d5dbe1; border-radius: 6px; transition: border-color .15s, box-shadow .15s; }
+.form-card .form-control:focus { border-color: #1f7a4d; box-shadow: 0 0 0 3px rgba(31, 122, 77, .12); }
+.icon-field:focus-within > .fa { color: #1f7a4d; }
+.form-card .form-control::placeholder { color: #b3bcc5; }
+.form-card select.form-control.is-empty { color: #b3bcc5; }
+.form-card select.form-control option { color: #23324a; }
+.form-card .form-control[readonly] { background: #f4f6f8; }
+.form-card ::ng-deep .ng-select .ng-select-container { min-height: 38px; height: 38px; border-color: #d5dbe1; border-radius: 6px; }
+.form-card ::ng-deep .ng-select.ng-select-focused .ng-select-container { border-color: #1f7a4d; box-shadow: 0 0 0 3px rgba(31, 122, 77, .12); }
+.form-card .segmented { display: flex; height: 38px; border-color: #d5dbe1; }
+.form-card .segmented button { flex: 1; }
+.checklist-summary .fa { margin-right: 3px; }
+/* All 18 colours in view without scrolling */
+.form-card ::ng-deep .colour-select .ng-dropdown-panel .ng-dropdown-panel-items { max-height: 560px; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #c5ccd3; vertical-align: -2px; margin-right: 6px; }
+.check-tile.single { display: flex; align-items: center; justify-content: space-between; }
+.check-tile.single .check-name { margin-bottom: 0; }
+
+/* Footer: the hint and the buttons, kept in view */
+.form-footer { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 12px 0 0; padding: 10px 16px; background: rgba(255, 255, 255, .96); border: 1px solid #e3e7ec; border-radius: 10px; box-shadow: 0 -2px 10px rgba(35, 50, 74, .08); }
+.form-footer-hint { margin-right: auto; font-size: 13px; color: #b02a37; }
+.form-footer-hint.ok { color: #1f7a4d; }
+.form-footer .btn { margin: 0; }

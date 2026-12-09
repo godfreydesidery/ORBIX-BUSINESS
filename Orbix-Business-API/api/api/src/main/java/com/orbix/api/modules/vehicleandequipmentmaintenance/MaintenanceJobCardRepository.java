@@ -11,4 +11,8 @@ public interface MaintenanceJobCardRepository extends JpaRepository<MaintenanceJ
 
 	Optional<MaintenanceJobCard> findFirstByMaintenanceAndStatusIn(Maintenance maintenance, List<String> statuses);
 
+	Optional<MaintenanceJobCard> findFirstByMaintenanceAndStatusInOrderByIdDesc(Maintenance maintenance, List<String> statuses);
+
+	List<MaintenanceJobCard> findAllByMaintenanceOrderByIdAsc(Maintenance maintenance);
+
 }

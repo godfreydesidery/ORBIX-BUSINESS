@@ -35,6 +35,8 @@
                                         </a>
                                         <ul class="sidebar-sublist subitem-submenu-list">
                                             @for (subSubitem of subitem.subMenu; track $index) {
+                                                <!-- A report hides without its privilege, as the items above do -->
+                                                @if (subSubitem.show !== false) {
                                                 <li (mouseenter)="hoverItem($event, item)"> 
                                                     @if (subSubitem.routerLink) {
                                                         <a (mouseenter)="hoverItem($event, item)" [attr.target]="subSubitem.target || ''" [routerLink]="[subSubitem.routerLink]" routerLinkActive="active-link">{{ subSubitem.title }}</a>
@@ -42,6 +44,7 @@
                                                         <a (mouseenter)="hoverItem($event, item)" [attr.href]="subSubitem.url || ''" [attr.target]="subSubitem.target || ''">{{ subSubitem.title }}</a>
                                                     }                                                 
                                                 </li>
+                                                }
                                             }                                           
                                         </ul>
                                     }
