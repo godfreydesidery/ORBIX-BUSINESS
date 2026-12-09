@@ -4,214 +4,114 @@
             <div class="card-header">
                 <span>Management Board</span>
             </div>
-            <div class="card-body widget-body text-white">
-
-                <div class="row">
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label class="form-control">From</label>
-                            <input type="date" class="form-control" [(ngModel)]="from">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label class="form-control">To</label>
-                            <input type="date" class="form-control" [(ngModel)]="to">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <br><br>
-                            <button class="btn btn-success btn-round-custom" (click)="getTotalsByDates(from, to)"
-                                (click)="getStorageTotalsByDates(from, to)"><i class="fa fa-refresh"></i>
-                                Update</button>
-                            <!-- <button class="btn btn-success" (click)="exportToPdf()" style="margin: 3px;">Test</button> -->
-                        </div>
-                    </div>
-                </div>
-                <hr>
-
-                <div class="row">
-                    <div class="col-lg-3" style="padding: 2px;">
-                        <div class="card-deck-wrapper">
-                            <div class="card-deck">
-                                <div class="card card-info">
-                                    <div class="card-body" style="text-align: center;">
-                                        <h4 class="card-title"><i class="fa fa-group"></i></h4>
-                                        <h4 class="card-title">Registered Vehicles</h4>
-                                        <h1 class="card-title">{{registered}}</h1>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-lg-3" style="padding: 2px;">
-                        <div class="card-deck-wrapper">
-                            <div class="card-deck">
-                                <div class="card card-success">
-                                    <div class="card-body" style="text-align: center;">
-                                        <h4 class="card-title"><i class="fa fa-group"></i></h4>
-                                        <h4 class="card-title">Paid Vehicles</h4>
-                                        <h1 class="card-title">{{paid}}</h1>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-lg-3" style="padding: 2px;">
-                        <div class="card-deck-wrapper">
-                            <div class="card-deck">
-                                <div class="card card-danger">
-                                    <div class="card-body" style="text-align: center;">
-                                        <h4 class="card-title"><i class="fa fa-group"></i></h4>
-                                        <h4 class="card-title">Checked Out Vehicles</h4>
-                                        <h1 class="card-title">{{checkedOut}}</h1>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-lg-3" style="padding: 2px;">
-                        <div class="card-deck-wrapper">
-                            <div class="card-deck">
-                                <div class="card card-warning">
-                                    <div class="card-body" style="text-align: center;">
-                                        <h4 class="card-title"><i class="fa fa-group"></i></h4>
-                                        <h4 class="card-title">Current Unpaid Vehicles</h4>
-                                        <h1 class="card-title">{{currentUnpaid}}</h1>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-lg-3" style="padding: 2px;">
-                        <div class="card-deck-wrapper">
-                            <div class="card-deck">
-                                <div class="card card-primary">
-                                    <div class="card-body" style="text-align: center;">
-                                        <h4 class="card-title"><i class="fa fa-group"></i></h4>
-                                        <h4 class="card-title">Current Vehicles in Yards</h4>
-                                        <h1 class="card-title">{{currentTotalInYards}}</h1>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-lg-3" style="padding: 2px;">
-                        <div class="card-deck-wrapper">
-                            <div class="card-deck">
-                                <div class="card card-info">
-                                    <div class="card-body" style="text-align: center;">
-                                        <h4 class="card-title"><i class="fa fa-group"></i></h4>
-                                        <h4 class="card-title">Shop Sales</h4>
-                                        <h1 class="card-title">NA</h1>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-lg-3" style="padding: 2px;">
-                        <div class="card-deck-wrapper">
-                            <div class="card-deck">
-                                <div class="card card-primary">
-                                    <div class="card-body" style="text-align: center;">
-                                        <h4 class="card-title"><i class="fa fa-group"></i></h4>
-                                        <h4 class="card-title">Total Goods</h4>
-                                        <h1 class="card-title">{{storageCheckedIn}}</h1>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!--  -->
-
-                <div class="row">
-                    <div class="col-sm-3">
-                        <br>
-                        <select class="form-control" [(ngModel)]="year" (change)="refreshYearlyStats()">
-                            <option *ngFor="let y of availableYears; trackBy: trackById" [ngValue]="y">
-                                {{ y }}
-                            </option>
-                        </select>
-                        <br>
-                    </div>
-                </div>
-                <div class="row">
-                    <div class="col-xl-6 col-lg-6 col-12 bottom-30">
-                        <div widget class="card">
-                            <div class="card-header">
-                                <span>Parking Summary</span>
-                                <div class="widget-controls">
-                                    <a data-widgster="expand" href="#" class="transition"><i
-                                            class="fa fa-chevron-down"></i></a>
-                                    <a data-widgster="collapse" href="#" class="transition"><i
-                                            class="fa fa-chevron-up"></i></a>
-                                    <a data-widgster="close" href="#" class="transition"><i class="fa fa-times"></i></a>
-                                </div>
-                            </div>
-                            <div class="card-body widget-body">
-                                <canvas baseChart [data]="verticalBarChartData" [options]="verticalBarChartOptions"
-                                    [plugins]="verticalBarChartPlugins" [legend]="verticalBarChartLegend"
-                                    [type]="verticalBarChartType" (chartHover)="chartHovered($event)"
-                                    (chartClick)="chartClicked($event)">
-                                </canvas>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-xl-6 col-lg-6 col-12 bottom-30">
-                        <div widget class="card">
-                            <div class="card-header">
-                                <span>Storage Summary</span>
-                                <div class="widget-controls">
-                                    <a data-widgster="expand" href="#" class="transition"><i
-                                            class="fa fa-chevron-down"></i></a>
-                                    <a data-widgster="collapse" href="#" class="transition"><i
-                                            class="fa fa-chevron-up"></i></a>
-                                    <a data-widgster="close" href="#" class="transition"><i class="fa fa-times"></i></a>
-                                </div>
-                            </div>
-                            <div class="card-body widget-body">
-                                <canvas baseChart [type]="lineChartType" [data]="lineChartData"
-                                    [legend]="lineChartLegend" [options]="lineChartOptions"
-                                    (chartHover)="chartHovered($event)" (chartClick)="chartClicked($event)">
-                                </canvas>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- <div class="col-xl-6 col-lg-6 col-12 bottom-30">
-        <div widget class="card">
-            <div class="card-header">
-                <span>Horizontal Bar Chart</span>
-                <div class="widget-controls">              
-                    <a data-widgster="expand" href="#" class="transition"><i class="fa fa-chevron-down"></i></a>
-                    <a data-widgster="collapse" href="#" class="transition"><i class="fa fa-chevron-up"></i></a>              
-                    <a data-widgster="close" href="#" class="transition"><i class="fa fa-times"></i></a>
-                </div>        
-            </div>
             <div class="card-body widget-body">
-                <canvas baseChart
-                        [data]="horizontalBarChartData"
-                        [options]="horizontalBarChartOptions"
-                        [plugins]="horizontalBarChartPlugins"
-                        [legend]="horizontalBarChartLegend"
-                        [type]="horizontalBarChartType"
-                        (chartHover)="chartHovered($event)"
-                        (chartClick)="chartClicked($event)">
-                </canvas>
-            </div>
-        </div>
-    </div> -->
+
+                <!-- Filters -->
+                <div class="filter-bar">
+                    <div class="filter-field">
+                        <label><i class="fa fa-calendar"></i> From</label>
+                        <input type="date" class="form-control" [(ngModel)]="from">
+                    </div>
+                    <div class="filter-field">
+                        <label><i class="fa fa-calendar"></i> To</label>
+                        <input type="date" class="form-control" [(ngModel)]="to">
+                    </div>
+                    <div class="filter-action">
+                        <button class="btn btn-success btn-round-custom" [disabled]="updating" (click)="update()">
+                            <i class="fa fa-refresh" [class.fa-spin]="updating"></i> Update
+                        </button>
+                    </div>
                 </div>
 
+                <!-- Parking for the chosen dates -->
+                <div class="section-title">
+                    <span><i class="fa fa-calendar-check-o"></i> Parking for the selected dates</span>
+                    <small>{{ rangeLabel }}</small>
+                </div>
+                <div class="kpi-row">
+                    <div class="kpi info">
+                        <div class="kpi-icon"><i class="fa fa-sign-in"></i></div>
+                        <div class="kpi-text">
+                            <span>Registered Vehicles</span>
+                            <b>{{ registered || 0 }}</b>
+                        </div>
+                    </div>
+                    <div class="kpi success">
+                        <div class="kpi-icon"><i class="fa fa-check-circle"></i></div>
+                        <div class="kpi-text">
+                            <span>Paid Vehicles</span>
+                            <b>{{ paid || 0 }}</b>
+                        </div>
+                    </div>
+                    <div class="kpi danger">
+                        <div class="kpi-icon"><i class="fa fa-sign-out"></i></div>
+                        <div class="kpi-text">
+                            <span>Checked Out Vehicles</span>
+                            <b>{{ checkedOut || 0 }}</b>
+                        </div>
+                    </div>
+                </div>
 
+                <!-- What is in the yards now -->
+                <div class="section-title">
+                    <span><i class="fa fa-clock-o"></i> Right now</span>
+                    <small>Whatever the dates</small>
+                </div>
+                <div class="kpi-row">
+                    <div class="kpi warning">
+                        <div class="kpi-icon"><i class="fa fa-exclamation-circle"></i></div>
+                        <div class="kpi-text">
+                            <span>Current Unpaid Vehicles</span>
+                            <b>{{ currentUnpaid || 0 }}</b>
+                        </div>
+                    </div>
+                    <div class="kpi primary">
+                        <div class="kpi-icon"><i class="fa fa-car"></i></div>
+                        <div class="kpi-text">
+                            <span>Current Vehicles in Yards</span>
+                            <b>{{ currentTotalInYards || 0 }}</b>
+                        </div>
+                    </div>
+                    <div class="kpi teal">
+                        <div class="kpi-icon"><i class="fa fa-cubes"></i></div>
+                        <div class="kpi-text">
+                            <span>Goods in Storage</span>
+                            <b>{{ storageCheckedIn || 0 }}</b>
+                        </div>
+                    </div>
+                </div>
 
-                <!--  -->
+                <!-- The year -->
+                <div class="section-title">
+                    <span><i class="fa fa-bar-chart"></i> Yearly summary</span>
+                    <div class="year-field">
+                        <label>Year</label>
+                        <select class="form-control form-control-sm" [(ngModel)]="year" (change)="refreshYearlyStats()">
+                            <option *ngFor="let y of availableYears; trackBy: trackById" [ngValue]="y">{{ y }}</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-xl-6 col-12">
+                        <div class="chart-card">
+                            <div class="chart-card-header"><i class="fa fa-car"></i> Parking Summary <small>{{ year }}</small></div>
+                            <canvas baseChart [data]="verticalBarChartData" [options]="verticalBarChartOptions"
+                                [plugins]="verticalBarChartPlugins" [legend]="verticalBarChartLegend"
+                                [type]="verticalBarChartType" (chartHover)="chartHovered($event)"
+                                (chartClick)="chartClicked($event)">
+                            </canvas>
+                        </div>
+                    </div>
+                    <div class="col-xl-6 col-12">
+                        <div class="chart-card">
+                            <div class="chart-card-header"><i class="fa fa-archive"></i> Storage Summary <small>{{ year }}</small></div>
+                            <canvas baseChart [type]="lineChartType" [data]="lineChartData"
+                                [legend]="lineChartLegend" [options]="lineChartOptions"
+                                (chartHover)="chartHovered($event)" (chartClick)="chartClicked($event)">
+                            </canvas>
+                        </div>
+                    </div>
+                </div>
 
             </div>
         </div>

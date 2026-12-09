@@ -1,0 +1,97 @@
+// Reception maintenance: one maintenance with its job card and problems (see RECEPTION_MAINTENANCE_PLAN.md).
+// The checklist values come as '1' / '0', as in IMaintenance responses.
+export interface IMaintenanceRecord {
+    id : string
+    sn : number
+    no : string
+    source : string // RECEPTION or WORKSHOP
+    status : string
+
+    ownerFirstName : string
+    ownerMiddleName : string
+    ownerLastName : string
+    ownerCompanyName : string
+    ownerIdNo : string
+    ownerIdType : string
+    ownerPhoneNo : string
+    ownerEmail : string
+    ownerAddress : string
+
+    registrationNo : string
+    chasisNo : string
+    cardNo : string
+    vehicleEquipmentId : string
+    vehicleEquipmentTypeName : string
+    vehicleEquipmentColor : string
+    comments : string
+    hasKeys : string
+    deviceStatus : string
+    [checklistKey : string] : any
+
+    createdAt : string
+    createdBy : string
+    checkedInAt : string
+    checkedInBy : string
+    checkedOutAt : string
+    checkedOutBy : string
+    lastVisitAt : string // the vehicle's previous maintenance, '' on its first visit
+    lastVisitNo : string
+
+    jobCardId : string
+    jobCardNo : string
+    jobCardStatus : string // PENDING / OPEN / CLOSED
+    technicianName : string // every technician on the lines, joined
+    closedBy : string
+    closedAt : string
+    totalAmount : number
+    paidAmount : number
+    dueAmount : number
+    payStatus : string // NONE / UNPAID / PARTIAL / PAID
+    lines : IMaintenanceRecordLine[]
+}
+
+export interface IMaintenanceRecordLine {
+    id : string
+    no : string
+    maintenanceIssueTypeName : string
+    description : string
+    price : number
+    noOfDays : number
+    technicianName : string
+    status : string // PENDING: a draft line, not billed yet; CLOSED: billed
+    serviceSpecialist : string
+    billNo : string
+    payStatus : string
+}
+
+// The A4 invoice: what is still unpaid, with the company header
+export interface IMaintenanceInvoice {
+    invoiceNo : string
+    invoiceDate : string
+    companyName : string
+    branchName : string
+    physicalAddress : string
+    postalAddress : string
+    telephone : string
+    mobile : string
+    email : string
+    website : string
+    tin : string
+    vrn : string
+    logo : string
+    customerName : string
+    customerCompanyName : string
+    customerPhoneNo : string
+    customerAddress : string
+    maintenanceNo : string
+    jobCardNo : string
+    chasisNo : string
+    registrationNo : string
+    vehicleEquipmentTypeName : string
+    vehicleEquipmentColor : string
+    technicianName : string
+    checkedInAt : string
+    lines : { sn : number, billNo : string, description : string, amount : number }[]
+    total : number
+    preparedBy : string
+}

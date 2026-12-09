@@ -1,5 +1,6 @@
 package com.orbix.api.modules.warehouse;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -53,6 +54,7 @@ public class StorageReportResource {
 	}
 	
 	@PostMapping("/storage_reports/get_registration_report")
+	@PreAuthorize("hasAnyAuthority('RPRT-STORES')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<RegistrationResponseDTO>>getRegistrationReportByDateAndReceptionist(
 			@RequestBody DateRange dateRange,
@@ -105,6 +107,7 @@ public class StorageReportResource {
 	}
 	
 	@PostMapping("/storage_reports/get_storage_report")
+	@PreAuthorize("hasAnyAuthority('RPRT-STORES')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<StorageResponseDTO>>getStorageReportByDateAndReceptionist(
 			@RequestBody DateRange dateRange,
@@ -175,6 +178,7 @@ public class StorageReportResource {
 	}
 	
 	@PostMapping("/storage_reports/get_goods_removed_report")
+	@PreAuthorize("hasAnyAuthority('RPRT-STORES')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<GoodsRemovedResponseDTO>>getGoodsRemovedReport(
 			@RequestBody DateRange dateRange,
