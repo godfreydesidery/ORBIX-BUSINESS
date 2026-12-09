@@ -44,8 +44,8 @@
                                     </tr>
                                     <tr>
                                         <th>Address</th><td>{{ vehicle.ownerAddress || '—' }}</td>
-                                        <ng-container *ngIf="vehicle.ownerCompanyName; else ownerId"><th>Company</th><td>{{ vehicle.ownerCompanyName }}</td></ng-container>
-                                        <ng-template #ownerId><th>ID</th><td>{{ ownerId || '—' }}</td></ng-template>
+                                        <ng-container *ngIf="vehicle.ownerCompanyName; else ownerIdCell"><th>Company</th><td>{{ vehicle.ownerCompanyName }}</td></ng-container>
+                                        <ng-template #ownerIdCell><th>ID</th><td>{{ ownerId || '—' }}</td></ng-template>
                                     </tr>
                                 </tbody>
                             </table>

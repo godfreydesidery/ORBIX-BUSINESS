@@ -166,9 +166,12 @@ public class ParkingResource {
 		return ResponseEntity.ok().body(parkingService.getInspection(id, request));
 	}
 	
-	/** Submits a vehicle's inspection: it is then PENDING, waiting for registration */
+	/**
+	 * Submits a vehicle's inspection. With its registration (owner, driver, parking zone and slot) it is REGISTERED,
+	 * waiting for check-in; without it (the old flow) PENDING, waiting for registration
+	 */
 	@PostMapping("/parkings/create")
-	@Audited(category = "OPERATIONS", action = "VEHICLE_INSPECTED", entityType = "Parking", entityId = "result.id", entityRef = "result.no", summary = "Inspected parking {result.no} ({result.chasisNo})", details = {"result.chasisNo", "result.registrationNo"})
+	@Audited(category = "OPERATIONS", action = "VEHICLE_INSPECTED", entityType = "Parking", entityId = "result.id", entityRef = "result.no", summary = "Inspected parking {result.no} ({result.chasisNo}), now {result.status}", details = {"result.chasisNo", "result.registrationNo", "result.driverName", "result.parkingZoneName", "result.parkingSlotNo"})
 	@PreAuthorize("hasAnyAuthority('PKNG-INSPECT')")
 	public ResponseEntity<ParkingResponseDTO>create(
 			@RequestBody ParkingRequestDTO parkingRequest,
@@ -177,7 +180,7 @@ public class ParkingResource {
 		return ResponseEntity.created(uri).body(parkingService.createParking(parkingRequest, request));
 	}
 	
-	/** Edits the inspection of a PENDING vehicle; no new signatures */
+	/** Edits the inspection (and, with includesRegistration, the registration) of a vehicle not yet checked in; no new signatures */
 	@PostMapping("/parkings/update")
 	@Audited(category = "OPERATIONS", action = "INSPECTION_EDITED", entityType = "Parking", entityRef = "result.no", summary = "Edited the inspection of parking {ref}", changeOf = Parking.class, changeId = "parkingRequest.id")
 	@PreAuthorize("hasAnyAuthority('PKNG-INSPECT')")
