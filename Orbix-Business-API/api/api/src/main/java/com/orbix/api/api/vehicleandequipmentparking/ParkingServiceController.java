@@ -264,8 +264,8 @@ public class ParkingServiceController implements ParkingService {
 		}
 		if(statuses.isEmpty()) statuses.addAll(ACTIVE_STATUSES);
 
-		// One page, newest first (the screen showed the full list reversed), searched on the shown columns
-		Page<Parking> parkings = parkingRepository.getPageByStatusIn(statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		// One page, newest first (the order is in the query), searched on the shown columns
+		Page<Parking> parkings = parkingRepository.getPageByStatusIn(statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.unsorted()));
 		List<ParkingResponseDTO> parkingResponses = new ArrayList<>();
 
 		for(Parking parking : parkings) {
@@ -280,8 +280,8 @@ public class ParkingServiceController implements ParkingService {
 		List<String> statuses = new ArrayList<>();
 		statuses.add("CHECKED-IN");
 
-		// One page, newest first (the screen showed the full list reversed), searched on the shown columns
-		Page<Parking> parkings = parkingRepository.getPageByStatusIn(statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		// One page, newest first (the order is in the query), searched on the shown columns
+		Page<Parking> parkings = parkingRepository.getPageByStatusIn(statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.unsorted()));
 		List<ParkingResponseDTO> parkingResponses = new ArrayList<>();
 
 		for(Parking parking : parkings) {
@@ -297,7 +297,7 @@ public class ParkingServiceController implements ParkingService {
 		statuses.add("CHECKED-IN");
 
 		// Checked-in parkings with a requested discount; one page, newest first, searched on the shown columns
-		Page<Parking> parkings = parkingRepository.getPageByStatusInAndDiscountStatus(statuses, "Requested", PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		Page<Parking> parkings = parkingRepository.getPageByStatusInAndDiscountStatus(statuses, "Requested", PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.unsorted()));
 		List<ParkingResponseDTO> parkingResponses = new ArrayList<>();
 
 		for(Parking parking : parkings) {
