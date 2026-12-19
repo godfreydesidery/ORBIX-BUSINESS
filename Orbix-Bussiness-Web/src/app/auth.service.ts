@@ -1,12 +1,13 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http'
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http'
 import { Injectable } from '@angular/core'
 import * as moment from "moment"
-import { BehaviorSubject, Observable } from 'rxjs'
+import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs'
 import { map } from 'rxjs/operators'
 import { JwtHelperService } from '@auth0/angular-jwt'
 import { DatePipe } from '@angular/common'
 import { environment } from '../environments/environment';
 import { IUser } from './domain/user'
+import { SKIP_LOADER } from '@services/loader.interceptor'
 
 const API_URL = environment.apiUrl;
 
@@ -56,6 +57,27 @@ export class AuthService {
 
   public get currentUserValue(): IUser {
     return this.currentUserSubject.value
+  }
+
+  // The company name for the login page, as last received from the server. Kept after sign-out, unlike 'company-name'
+  public get storedLoginCompanyName(): string {
+    return localStorage.getItem('login-company-name') || ''
+  }
+
+  // Reads the name from the company profile and stores it for the next visit.
+  // If the server can't be reached, the stored name is kept
+  async loadLoginCompanyName(): Promise<string> {
+    try {
+      const res = await firstValueFrom(this.http.get<{ name : string }>(API_URL+'/auth/company_name', {
+        context: new HttpContext().set(SKIP_LOADER, true)
+      }))
+      if(res?.name){
+        localStorage.setItem('login-company-name', res.name)
+      }
+    } catch (error) {
+      console.log(error)
+    }
+    return this.storedLoginCompanyName
   }
 
   loginUser(username : string, password : string){

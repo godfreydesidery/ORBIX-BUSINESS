@@ -9,6 +9,7 @@ import com.orbix.api.api.commons.ApiCustomResponse;
 public interface CompanyService {
 	List<CompanyResponseDTO> getAllCompanies(HttpServletRequest request);	
 	CompanyResponseDTO get(Long id, HttpServletRequest request);
+	String getLoginCompanyName();
 	CompanyResponseDTO createCompany(CompanyRequestDTO company, HttpServletRequest request);
 	CompanyResponseDTO updateCompany(CompanyRequestDTO company, HttpServletRequest request);
 	ApiCustomResponse activateCompany(CompanyRequestDTO company, HttpServletRequest request);

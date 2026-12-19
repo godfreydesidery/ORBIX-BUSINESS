@@ -2,42 +2,46 @@
   <div class="col-xl-4 col-md-6 col-10 mx-auto">
     <div class="row">
       <div class="col-md-12" style="text-align: center;">
-        <h1 class="card-title" style="font-weight: bold; color: white;">SIGHMAN SAFARI HAULAGE LTD.</h1>
+        <h1 class="card-title" style="font-weight: bold; color: white;">{{companyName}}</h1>
       </div>
     </div>
-    <div class="card" style="border-radius: 20px;">
-      <div class="card-body text-center">
-        <h2 class="card-title text-primary" style="font-weight: bold;"><i class="fa fa-user"></i> User Login</h2>
-        <br>
-        <span  class="text-success">{{status}}</span>
-          <div class="form-group">
-            <input [formControl]="username" class="form-control checking-field"  placeholder="Username" type="text" style="height: 15mm; text-align: center; border-radius: 15px;">
-            @if (form.get('username')!.touched && form.get('username')!.hasError('required')) {
-              <span class="help-block text-danger">Username is required</span>
-            }
-          </div>
-          <br>
-          <div class="form-group">
-            <input [formControl]="password" class="form-control checking-field" placeholder="Password" type="password" style="height: 15mm; text-align: center; border-radius: 15px;">
-            @if (form.get('password')!.touched && form.get('password')!.hasError('required')) {
-              <span class="help-block text-danger">Password is required</span>
-            }
-            @if (form.get('password')!.touched && form.get('password')!.hasError('minlength')) {
-              <span class="help-block text-danger">Password isn't long enough, minimum of 6 characters</span>
-            }
-          </div>
-          <br>
+    <div class="card">
+      <form class="card-body text-center" [formGroup]="form" (ngSubmit)="loginUser()" (input)="rejected = false" novalidate>
+        <h2 class="card-title text-primary"><i class="fa fa-user" aria-hidden="true"></i> User Login</h2>
 
-          <button class="btn btn-danger btn-block" (click)="resetFields()" style="width: 25%; border-radius: 15px;"><b>Reset</b></button>
-          <br>
-          
-          <div class="form-group">
-            <button [disabled]="!form.valid" class="btn btn-primary btn-block" (click)="loginUser()" style="cursor: pointer; border-radius: 15px;"><b>Log In</b></button>
-          </div>
+        <div class="login-field">
+          <i class="fa fa-user" aria-hidden="true"></i>
+          <input id="login-username" formControlName="username" class="form-control" placeholder="Username" aria-label="Username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"
+            [class.invalid]="rejected || (username.touched && username.invalid)" [attr.aria-invalid]="username.touched && username.invalid" aria-describedby="login-username-error">
+        </div>
+        <div id="login-username-error" class="login-error">
+          @if (username.touched && username.hasError('required')) {
+            Username is required
+          }
+        </div>
 
-          <span style="font-weight: bold;">&copy; Davaghan 2025. All Rights Reserved</span>
+        <div class="login-field">
+          <i class="fa fa-lock" aria-hidden="true"></i>
+          <input id="login-password" formControlName="password" class="form-control" placeholder="Password" aria-label="Password" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password"
+            [class.invalid]="rejected || (password.touched && password.invalid)" [attr.aria-invalid]="password.touched && password.invalid" aria-describedby="login-password-error">
+          <button type="button" class="login-eye" (click)="showPassword = !showPassword" [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'" [title]="showPassword ? 'Hide password' : 'Show password'">
+            <i class="fa" [class.fa-eye]="!showPassword" [class.fa-eye-slash]="showPassword" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div id="login-password-error" class="login-error">
+          @if (password.touched && password.hasError('required')) {
+            Password is required
+          }
+          @if (password.touched && password.hasError('minlength')) {
+            Password isn't long enough, minimum of 6 characters
+          }
+        </div>
 
-      </div>
+        <button type="button" class="btn login-reset" [disabled]="status !== ''" (click)="resetFields()">Reset</button>
+        <button type="submit" class="btn btn-primary login-submit" [disabled]="status !== ''">{{status || 'Log In'}}</button>
+
+        <div class="login-copyright">&copy; Davaghan {{currentYear}}. All Rights Reserved</div>
+      </form>
     </div>
   </div>
 </div>
