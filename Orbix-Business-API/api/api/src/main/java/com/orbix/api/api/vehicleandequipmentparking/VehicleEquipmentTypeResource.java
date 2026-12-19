@@ -72,6 +72,27 @@ public class VehicleEquipmentTypeResource {
 		return ResponseEntity.created(uri).body(vehicleEquipmentTypeService.updateVehicleEquipmentType(vehicleEquipmentTypeRequest, request));
 	}
 	
+	/**
+	 * Tells what an uploaded list would change, without saving anything
+	 */
+	@PostMapping("/vehicle_equipment_types/upload/check")
+	public ResponseEntity<VehicleEquipmentTypeUploadResultDTO>checkUpload(
+			@RequestBody List<VehicleEquipmentTypeUploadRowDTO> rows,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(vehicleEquipmentTypeService.checkUpload(rows, request));
+	}
+
+	/**
+	 * Adds and updates types from an uploaded list: every row, or none if any row has a problem
+	 */
+	@PostMapping("/vehicle_equipment_types/upload")
+	@Audited(category = "SETTINGS", action = "VEHICLE_TYPES_UPLOADED", entityType = "VehicleEquipmentType", entityId = "", summary = "Uploaded vehicle/equipment types from Excel: {result.created} added, {result.updated} updated", details = {"result.created", "result.updated", "result.changes"})
+	public ResponseEntity<VehicleEquipmentTypeUploadResultDTO>upload(
+			@RequestBody List<VehicleEquipmentTypeUploadRowDTO> rows,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(vehicleEquipmentTypeService.upload(rows, request));
+	}
+
 	@PostMapping("/vehicle_equipment_types/activate")
 	@Audited(category = "SETTINGS", action = "RECORD_ACTIVATED", entityType = "VehicleEquipmentType", entityId = "vehicleEquipmentTypeRequest.id", summary = "Activated vehicle/equipment type {ref}", changeOf = VehicleEquipmentType.class, changeId = "vehicleEquipmentTypeRequest.id")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
