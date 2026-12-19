@@ -369,39 +369,54 @@ public class ReceptionMaintenanceService {
 		return records;
 	}
 
-	/** The A4 invoice: what is still unpaid on the maintenance, with the company header. Nothing is stored. */
+	/**
+	 * The A4 invoice: every bill of the maintenance, what was paid and what is still due, with the company header.
+	 * It can be printed before and after payment. Nothing is stored.
+	 */
 	public MaintenanceInvoiceDTO invoice(Long maintenanceId, HttpServletRequest httpRequest) {
 		Maintenance maintenance = maintenanceRepository.findById(maintenanceId).orElseThrow(() -> new NotFoundException("Maintenance not found"));
+		// The header is of the branch that did the job, whoever prints it
+		Branch branch = maintenance.getBranch();
+		if(branch == null || !Objects.equals(branch.getCompany().getId(), userService.getUserCompany(httpRequest).getId())) {
+			throw new InvalidOperationException("This maintenance belongs to another company");
+		}
 		MaintenanceRecordDTO record = record(maintenance);
 
 		MaintenanceInvoiceDTO invoice = new MaintenanceInvoiceDTO();
 		int sn = 0;
-		double total = 0;
+		double total = 0, due = 0;
+		LocalDateTime lastPaid = null;
 		List<MaintenanceJobCardIssueBillReceivable> links = maintenanceJobCardIssueBillReceivableRepository.findAllByMaintenanceJobCardIssue_MaintenanceJobCard_Maintenance(maintenance);
 		links.sort((a, b) -> Long.compare(a.getId(), b.getId()));
 		for(MaintenanceJobCardIssueBillReceivable link : links) {
 			BillReceivable bill = link.getBillReceivable();
-			if(bill.getPayStatus() == PayStatus.PAID || bill.getDue() <= 0) continue;
 			MaintenanceJobCardIssue issue = link.getMaintenanceJobCardIssue();
 			MaintenanceInvoiceLineDTO line = new MaintenanceInvoiceLineDTO();
 			line.setSn(++sn);
 			line.setBillNo(bill.getNo());
 			String description = trim(issue.getDescription());
 			line.setDescription(issue.getMaintenanceIssueType().getName() + (description.isEmpty() ? "" : " - " + description));
-			line.setAmount(bill.getDue());
-			total += bill.getDue();
+			line.setAmount(bill.getAmount());
+			total += bill.getAmount();
+			if(bill.getPayStatus() != PayStatus.PAID) due += bill.getDue();
+			LocalDateTime paidAt = bill.getPaidDateTime();
+			if(paidAt != null && (lastPaid == null || paidAt.isAfter(lastPaid))) lastPaid = paidAt;
 			invoice.getLines().add(line);
 		}
-		if(invoice.getLines().isEmpty()) throw new InvalidOperationException("Nothing to invoice: there is no unpaid bill on this maintenance");
+		if(total <= 0) throw new InvalidOperationException("Nothing to invoice: there is no bill on this maintenance");
 
 		invoice.setInvoiceNo("INV/" + maintenance.getNo());
 		invoice.setInvoiceDate(dayService.getTimeStamp().format(DATE_TIME));
 		invoice.setTotal(total);
+		// Taken from what is due: a payment that completes a part payment keeps only its own amount on the bill
+		invoice.setPaid(total - due);
+		invoice.setDue(due);
+		invoice.setPayStatus(due <= 0 ? "PAID" : due < total ? "PARTIAL" : "UNPAID");
+		invoice.setPaidAt(format(lastPaid));
 		invoice.setPreparedBy(userService.getUser(httpRequest).getNickname());
 
 		// Header: the System Profile, each empty field taken from the branch's company
 		SystemProfile profile = systemProfileService.getSystemProfile(httpRequest);
-		Branch branch = userService.getUserBranch(httpRequest);
 		Company company = branch.getCompany();
 		invoice.setCompanyName(first(profile.getName(), company.getBrandName(), company.getName()));
 		invoice.setBranchName(branch.getName());

@@ -143,10 +143,10 @@
                                 <i class="fa fa-check-circle"></i> Nothing to pay: every bill of this job is paid.
                             </div>
 
-                            <!-- Make Payment receives the money and prints the receipt; Generate Invoice prints an A4 bill to pay later -->
+                            <!-- Make Payment receives the money and prints the receipt; the A4 invoice can be printed before and after payment -->
                             <div class="bill-actions">
                                 <button class="btn btn-outline-secondary btn-round-custom" *ngIf="toPrintReceipt" (click)="printReceipt()"><i class="fa fa-print"></i> Reprint Receipt</button>
-                                <button class="btn btn-outline-primary btn-round-custom" *ngIf="billReceivables.length > 0" (click)="generateInvoice()" [disabled]="generatingInvoice"><i class="fa fa-file-text-o"></i> Generate Invoice</button>
+                                <button class="btn btn-outline-primary btn-round-custom" *ngIf="maintenanceJobCardIssueBillReceivables.length > 0" (click)="generateInvoice()" [disabled]="generatingInvoice"><i class="fa fa-file-text-o"></i> {{ billReceivables.length > 0 ? 'Generate Invoice' : 'Print Invoice' }}</button>
                                 <button class="btn btn-success btn-round-custom" *ngIf="billReceivables.length > 0" (click)="confirmBillsPayment()"><i class="fa fa-money"></i> Make Payment</button>
                             </div>
                         </div>
