@@ -104,8 +104,9 @@ public class ReceptionMaintenanceResource {
 		return ResponseEntity.ok().body(receptionMaintenanceService.history(chasisNo, request));
 	}
 
+	// Also for Maintenance History, where the invoice of a job that has left is printed again
 	@GetMapping("/maintenances/invoice")
-	@PreAuthorize("hasAnyAuthority('FINCMTNC-ACCESS')")
+	@PreAuthorize("hasAnyAuthority('FINCMTNC-ACCESS','MTNC-HISTORY')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<MaintenanceInvoiceDTO> invoice(@RequestParam(name = "id") Long id, HttpServletRequest request) {
 		return ResponseEntity.ok().body(receptionMaintenanceService.invoice(id, request));

@@ -64,7 +64,7 @@ export interface IMaintenanceRecordLine {
     payStatus : string
 }
 
-// The A4 invoice: what is still unpaid, with the company header
+// The A4 invoice: the job's bills, what was paid and what is still due, with the company header
 export interface IMaintenanceInvoice {
     invoiceNo : string
     invoiceDate : string
@@ -93,5 +93,9 @@ export interface IMaintenanceInvoice {
     checkedInAt : string
     lines : { sn : number, billNo : string, description : string, amount : number }[]
     total : number
+    paid : number
+    due : number
+    payStatus : string // UNPAID / PARTIAL / PAID
+    paidAt : string // the last payment, '' when nothing is paid
     preparedBy : string
 }

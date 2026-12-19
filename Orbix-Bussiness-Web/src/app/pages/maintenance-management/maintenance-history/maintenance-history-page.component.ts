@@ -5,7 +5,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { AuthService } from 'src/app/auth.service';
-import { IMaintenanceRecord } from 'src/app/domain/maintenance-record';
+import { IMaintenanceInvoice, IMaintenanceRecord } from 'src/app/domain/maintenance-record';
+import { printMaintenanceInvoice } from 'src/app/common/utils/maintenance-invoice';
 import { IVehicleEquipment } from 'src/app/domain/vehicle-equipment';
 import { environment } from 'src/environments/environment';
 import { colourLabel, colourSwatch } from 'src/app/common/utils/vehicle-colours';
@@ -96,6 +97,7 @@ interface IHistoryVehicle {
                         <span class="entry-pay" [class.text-success]="r.payStatus === 'PAID'" [class.text-danger]="r.payStatus === 'UNPAID' || r.payStatus === 'PARTIAL'">
                           {{ r.totalAmount | number:'1.2-2' }} · {{ payLabel(r.payStatus) }}
                         </span>
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-round-custom" *ngIf="r.totalAmount > 0" (click)="printInvoice(r.id)" [disabled]="printingInvoice"><i class="fa fa-print"></i> Invoice</button>
                       </div>
                       <div class="entry-meta">
                         <span *ngIf="r.ownerFirstName || r.ownerLastName"><i class="fa fa-user"></i> {{ r.ownerFirstName }} {{ r.ownerLastName }}</span>
@@ -163,6 +165,7 @@ export class MaintenanceHistoryPageComponent implements OnInit {
   records : IMaintenanceRecord[] = []
   loading = false
   backUrl = '' // the page that opened this one, for Back
+  printingInvoice = false
 
   constructor(private http : HttpClient, private auth : AuthService, private msg : MsgBoxService,
               private route : ActivatedRoute, private router : Router) {}
@@ -195,6 +198,16 @@ export class MaintenanceHistoryPageComponent implements OnInit {
 
   payLabel(payStatus : string) : string {
     return payStatus === 'NONE' ? 'Not billed' : payStatus === 'PAID' ? 'Paid' : payStatus === 'PARTIAL' ? 'Part paid' : 'Unpaid'
+  }
+
+  // The invoice of one visit, paid or not
+  async printInvoice(id : string) {
+    this.printingInvoice = true
+    await this.http.get<IMaintenanceInvoice>(API_URL + '/maintenances/invoice?id=' + id, this.options)
+      .toPromise()
+      .then(data => printMaintenanceInvoice(data!))
+      .catch(error => this.msg.showErrorMessage(error, 'Could not print the invoice'))
+    this.printingInvoice = false
   }
 
   goBack() {

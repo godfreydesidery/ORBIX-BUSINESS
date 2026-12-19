@@ -56,6 +56,15 @@ public class CompanyServiceController implements CompanyService {
 		return companyResponseDTOMapper(_company.get());	
 	}
 	
+	/**
+	 * The company name shown on the login page: the brand name of the first active company, or empty if there is none
+	 */
+	@Override
+	public String getLoginCompanyName() {
+		List<String> names = companyRepository.findActiveBrandNames();
+		return names.isEmpty() ? "" : names.get(0);
+	}
+	
 	@Override
 	public CompanyResponseDTO createCompany(CompanyRequestDTO companyRequest, HttpServletRequest request) {
 		/**Validate data*/		
