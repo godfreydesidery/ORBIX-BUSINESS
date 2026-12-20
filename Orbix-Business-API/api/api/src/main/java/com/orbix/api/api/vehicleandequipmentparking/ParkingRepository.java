@@ -82,6 +82,9 @@ public interface ParkingRepository extends JpaRepository<Parking, Long> {
 	//boolean existsByChasisNoAndStatus(String chasisNo, String string);
 
 	boolean existsByChasisNoAndStatusIn(String chasisNo, List<String> statuses);
+
+	/** A vehicle with no chassis number is known by its reg number */
+	boolean existsByRegistrationNoAndStatusIn(String registrationNo, List<String> statuses);
 	
 	
 	@Query(value = 
