@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { RECEPTION_ACCESS } from '@data/reception_access';
 import { PagesComponent } from './pages.component';
 import { UserComponent } from './identity-and-access/user/user.component';
 import { RoleComponent } from './identity-and-access/role/role.component';
@@ -332,13 +333,13 @@ export const routes: Routes = [
       {
         path : 'parking-management/vehicle-register',
         loadComponent: () => import('./parking-management/vehicle-and-equipment-register/vehicle-and-equipment-register.component').then(c => c.VehicleEquipmentRegisterComponent),
-        data : { breadcrumb : 'Reception/Vehicle Register'},
+        data : { privileges : RECEPTION_ACCESS.vehicleRegister, breadcrumb : 'Reception/Vehicle Register'},
         canActivate : [AuthGuard]
       },
       {
         path : 'parking-management/parking',
         loadComponent: () => import('./parking-management/vehicle-register/vehicle-register.component').then(c => c.VehicleRegisterComponent),
-        data : { breadcrumb : 'Reception/Parking'},
+        data : { privileges : RECEPTION_ACCESS.parking, breadcrumb : 'Reception/Parking'},
         canActivate : [AuthGuard]
       },
       {
@@ -374,7 +375,8 @@ export const routes: Routes = [
       {
         path : 'parking-management/reports/vehicle-removed-report',
         loadComponent: () => import('./parking-management/reports/vehicle-equipment-removed-report/vehicle-equipment-removed-report.component').then(c => c.VehicleEquipmentRemovedReportComponent),
-        data : { privileges : ['RPRT-PKNG'], breadcrumb : 'Parking Management/Reports/Vehicle Archived Report'},
+        // Reached from Reception › Archives (PKNG-ARCHIVE) and from the parking reports (RPRT-PKNG)
+        data : { privileges : ['RPRT-PKNG', ...RECEPTION_ACCESS.archives], breadcrumb : 'Parking Management/Reports/Vehicle Archived Report'},
         canActivate : [AuthGuard]
       },
       {
@@ -390,15 +392,21 @@ export const routes: Routes = [
         canActivate : [AuthGuard]
       },
       {
+        path : 'maintenance-management/assessment-report',
+        loadComponent: () => import('./maintenance-management/assessment-report/assessment-report.component').then(c => c.AssessmentReportComponent),
+        data : { privileges : ['RPRT-MTNC'], breadcrumb : 'Maintenance/Assessment Report'},
+        canActivate : [AuthGuard]
+      },
+      {
         path : 'maintenance-management/reception-maintenance',
         loadComponent: () => import('./maintenance-management/reception-maintenance/reception-maintenance.component').then(c => c.ReceptionMaintenanceComponent),
-        data : { breadcrumb : 'Reception/Maintenance'},
+        data : { privileges : RECEPTION_ACCESS.maintenance, breadcrumb : 'Reception/Maintenance'},
         canActivate : [AuthGuard]
       },
       {
         path : 'parking-management/outside-yard',
         loadComponent: () => import('./parking-management/outside-yard/outside-yard.component').then(c => c.OutsideYardComponent),
-        data : { breadcrumb : 'Parking Management/Outside Yard'},
+        data : { privileges : RECEPTION_ACCESS.outsideYard, breadcrumb : 'Parking Management/Outside Yard'},
         canActivate : [AuthGuard]
       },
       {

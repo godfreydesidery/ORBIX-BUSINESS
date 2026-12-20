@@ -122,6 +122,7 @@ export interface IBondItemCashCollection {
 export interface IMaintenanceCashCollection {
 
   issueName: string
+  registrationNo: string
   amount: number
   paymentType: string
   cashierName: string

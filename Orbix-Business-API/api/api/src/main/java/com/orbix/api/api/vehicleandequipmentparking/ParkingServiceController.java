@@ -418,14 +418,21 @@ public class ParkingServiceController implements ParkingService {
 	@Override
 	public ParkingResponseDTO createParking(ParkingRequestDTO parkingRequest, HttpServletRequest request) {
 		
-		if (parkingRequest.getChasisNo() != null && !parkingRequest.getChasisNo().trim().isEmpty()) {
-			List<String> statuses = new ArrayList<>();
-			statuses.add("PENDING");
-			statuses.add("REGISTERED");
-			statuses.add("CHECKED-IN");
-		    if (parkingRepository.existsByChasisNoAndStatusIn(parkingRequest.getChasisNo(), statuses)) {
-		        throw new InvalidOperationException("Chasis number already exist");
-		    }
+		// A vehicle is known by its chassis number, or by its reg number when it has none
+		String chasisNo = text(parkingRequest.getChasisNo());
+		String registrationNo = text(parkingRequest.getRegistrationNo());
+		if (chasisNo == null && registrationNo == null) {
+			throw new InvalidEntryException("Enter the chassis number or the reg number");
+		}
+		List<String> statuses = new ArrayList<>();
+		statuses.add("PENDING");
+		statuses.add("REGISTERED");
+		statuses.add("CHECKED-IN");
+		if (chasisNo != null && parkingRepository.existsByChasisNoAndStatusIn(chasisNo, statuses)) {
+			throw new InvalidOperationException("Chasis number already exist");
+		}
+		if (chasisNo == null && parkingRepository.existsByRegistrationNoAndStatusIn(registrationNo, statuses)) {
+			throw new InvalidOperationException("Reg number " + registrationNo + " is already in the yard");
 		}
 		
 		/**Validate data*/
@@ -433,7 +440,6 @@ public class ParkingServiceController implements ParkingService {
 			throw new InvalidEntryException("Validation failed");
 		}
 		// What the inspection must have; the database itself requires none of the new values
-		required(parkingRequest.getChasisNo(), "Chassis number is required");
 		required(parkingRequest.getBodyCondition(), "Body condition is required");
 		String category = category(parkingRequest);
 		byte[] inspectorSignature = SignatureImages.decode(parkingRequest.getInspectorSignature(), "Inspector");
@@ -484,7 +490,7 @@ public class ParkingServiceController implements ParkingService {
 		parking.setAgentEmail(parkingRequest.getAgentEmail());
 		parking.setTformNumber(parkingRequest.getTformNumber());
 		parking.setRegistrationNo(parkingRequest.getRegistrationNo());
-		parking.setChasisNo(parkingRequest.getChasisNo());
+		parking.setChasisNo(chasisNo);
 		parking.setCardNo(parkingRequest.getCardNo());
 		parking.setLeftFrontLamp(parkingRequest.isLeftFrontLamp());
 		parking.setRightFrontLamp(parkingRequest.isRightFrontLamp());
@@ -971,8 +977,11 @@ public class ParkingServiceController implements ParkingService {
 	 * waiting for its inspection, or else a new one. Its owner is the placeholder until registration.
 	 */
 	private VehicleEquipment vehicleForInspection(ParkingRequestDTO parkingRequest, VehicleEquipmentType vehicleEquipmentType, Branch branch, HttpServletRequest request) {
-		String chasisNo = required(parkingRequest.getChasisNo(), "Chassis number is required");
-		List<VehicleEquipment> waiting = vehicleEquipmentRepository.findAwaitingInspection(chasisNo, branch);
+		// Known by its chassis number, or by its reg number when it has none (checked by the caller)
+		String chasisNo = text(parkingRequest.getChasisNo());
+		List<VehicleEquipment> waiting = chasisNo != null
+				? vehicleEquipmentRepository.findAwaitingInspection(chasisNo, branch)
+				: vehicleEquipmentRepository.findAwaitingInspectionByRegistrationNo(text(parkingRequest.getRegistrationNo()), branch);
 		VehicleEquipment vehicleEquipment = waiting.isEmpty() ? new VehicleEquipment() : waiting.get(0);
 		if(vehicleEquipment.getId() == null) {
 			vehicleEquipment.setNo(String.valueOf(Math.random()));

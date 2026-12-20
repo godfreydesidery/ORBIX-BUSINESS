@@ -36,7 +36,7 @@ public interface MaintenanceRepository extends JpaRepository<Maintenance, Long> 
 	List<Maintenance> findAllByStatusInAndClosedMaintenanceJobCardIssuesAndServiceSpecialistUser(@Param("statuses") List<String> statuses, User user, @Param("closedSince") LocalDateTime closedSince);
 
 	// Search on the columns the maintenance lists show (m is the maintenance, t its vehicle or equipment type)
-	String MAINTENANCE_SEARCH = "(:search = '%%' OR LOWER(m.no) LIKE :search OR LOWER(m.chasisNo) LIKE :search"
+	String MAINTENANCE_SEARCH = "(:search = '%%' OR LOWER(m.no) LIKE :search OR LOWER(m.chasisNo) LIKE :search OR LOWER(m.registrationNo) LIKE :search"
 			+ " OR LOWER(m.ownerFirstName) LIKE :search OR LOWER(m.ownerMiddleName) LIKE :search OR LOWER(m.ownerLastName) LIKE :search"
 			+ " OR LOWER(m.ownerPhoneNo) LIKE :search OR LOWER(m.vehicleEquipmentName) LIKE :search OR LOWER(m.status) LIKE :search"
 			+ " OR LOWER(t.name) LIKE :search)";
@@ -61,6 +61,13 @@ public interface MaintenanceRepository extends JpaRepository<Maintenance, Long> 
 	// Maintenance history: every maintenance of the chassis, whichever vehicle record it was opened on
 	@Query("SELECT m FROM Maintenance m WHERE LOWER(TRIM(m.chasisNo)) = LOWER(TRIM(:chasisNo)) ORDER BY m.id DESC")
 	List<Maintenance> findAllByChasisNoNewestFirst(@Param("chasisNo") String chasisNo);
+
+	// A vehicle without a chassis number is known by its registration number
+	@Query("SELECT COUNT(m) > 0 FROM Maintenance m WHERE LOWER(TRIM(m.registrationNo)) = LOWER(TRIM(:registrationNo)) AND m.status IN :statuses")
+	boolean existsByRegistrationNoAndStatusIn(@Param("registrationNo") String registrationNo, @Param("statuses") List<String> statuses);
+
+	@Query("SELECT m FROM Maintenance m WHERE LOWER(TRIM(m.registrationNo)) = LOWER(TRIM(:registrationNo)) ORDER BY m.id DESC")
+	List<Maintenance> findAllByRegistrationNoNewestFirst(@Param("registrationNo") String registrationNo);
 
 	// Maintenances with at least one open job card issue (same rows as findAllByStatusInAndOpenMaintenanceJobCardIssues)
 	@Query("SELECT m FROM Maintenance m LEFT JOIN m.vehicleEquipmentType t WHERE m.status IN :statuses"

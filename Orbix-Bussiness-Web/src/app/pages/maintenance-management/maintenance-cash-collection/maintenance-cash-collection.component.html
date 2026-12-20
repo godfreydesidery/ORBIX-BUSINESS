@@ -67,6 +67,7 @@
                                     <th>Issue</th>
                                     <th>Owner</th>
                                     <th>Phone</th>
+                                    <th>Reg No</th>
                                     <th>Chassis No</th>
                                     <th>Registered</th>
                                     <th class="num">Days</th>
@@ -82,6 +83,7 @@
                                     <td class="issue">{{p.issueName}}</td>
                                     <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
                                     <td>{{p.ownerPhoneNo}}</td>
+                                    <td>{{p.registrationNo}}</td>
                                     <td>{{p.chasisNo}}</td>
                                     <td class="nowrap">{{p.createdDateTime}}</td>
                                     <td class="num">{{p.days}}</td>
@@ -92,7 +94,7 @@
                             </tbody>
                             <tfoot>
                                 <tr class="total-row">
-                                    <td colspan="8">Total</td>
+                                    <td colspan="9">Total</td>
                                     <td class="num">{{total | currency:'':''}}</td>
                                     <td colspan="2"></td>
                                 </tr>

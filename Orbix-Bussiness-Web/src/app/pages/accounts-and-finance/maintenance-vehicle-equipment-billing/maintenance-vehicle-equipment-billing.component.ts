@@ -412,13 +412,16 @@ export class MaintenanceVehicleEquipmentBillingComponent {
     }
     this.billReceivables = [] 
     this.totalBillReceivable = 0
+    this.totalPaid = 0
 
     await this.http.get<IBillReceivable[]>(API_URL+'/bill_receivables/get_all_by_maintenance?maintenance_id=' + maintenanceId, options)
     .toPromise()
     .then(
       data => {
         data?.forEach(element => {
-          if(element.payStatus == 'UNPAID'){ 
+          this.totalPaid = this.totalPaid + (+element.paid || 0)
+          // A part-paid bill stays here until its due is cleared
+          if(element.payStatus == 'UNPAID' || element.payStatus == 'PARTIAL'){ 
             this.billReceivables.push(element)
             this.totalBillReceivable = this.totalBillReceivable + (+element.due)
           }          
@@ -428,6 +431,7 @@ export class MaintenanceVehicleEquipmentBillingComponent {
           element.sn = sn
           sn = sn + 1
         })
+        this.amountReceived = Math.round(this.totalBillReceivable * 100) / 100
         console.log(data)
       }
     )
@@ -452,8 +456,10 @@ export class MaintenanceVehicleEquipmentBillingComponent {
     return this.maintenanceJobCardIssueBillReceivables.reduce((sum, p) => sum + (+p.price || 0), 0)
   }
 
+  // Everything received on the job's bills, part payments included
+  totalPaid : number = 0
   get itemsPaid() : number {
-    return this.maintenanceJobCardIssueBillReceivables.filter(p => p.payStatus === 'PAID').reduce((sum, p) => sum + (+p.price || 0), 0)
+    return this.totalPaid
   }
 
   // 'NONE' is what the forms store when no ID was given
@@ -500,11 +506,53 @@ export class MaintenanceVehicleEquipmentBillingComponent {
 
   payCode = 'CASH'
   payRefNo = ''
+  // What the customer pays now: the whole due, or a part of it (maintenance bills may be paid in parts)
+  amountReceived : number = 0
+
+  get partialPayment() : boolean {
+    return this.round2(+this.amountReceived) < this.round2(this.totalBillReceivable)
+  }
+
+  get balanceAfterPayment() : number {
+    return Math.max(0, this.round2(this.totalBillReceivable - (+this.amountReceived || 0)))
+  }
+
+  private round2(value : number) : number {
+    return Math.round((+value || 0) * 100) / 100
+  }
+
+  // The amount goes to the bills in their order: each is cleared before the next is started
+  private allocatePayment(amount : number) : IBillReceivable[] {
+    const paying : IBillReceivable[] = []
+    let left = this.round2(amount)
+    for (const bill of this.billReceivables) {
+      if (left <= 0) break
+      const part = Math.min(left, this.round2(bill.due))
+      if (part <= 0) continue
+      paying.push({ ...bill, amount: part })
+      left = this.round2(left - part)
+    }
+    return paying
+  }
+
   async confirmBillsPayment(){
 
     this.toPrintReceipt = false
 
-    if(await this.msg.showConfirmMessageDialog('Make Payment', 'Receive ' + this.totalBillReceivable.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' (' + this.payCode + ') and print the receipt?', 'question', 'Yes', 'No') == false){
+    const amount = this.round2(+this.amountReceived)
+    if (!(amount > 0)) {
+      this.msg.showErrorMessage3('Enter the amount received')
+      return
+    }
+    if (amount > this.round2(this.totalBillReceivable)) {
+      this.msg.showErrorMessage3('The amount received is more than the total due of ' + this.totalBillReceivable.toLocaleString('en-US', { minimumFractionDigits: 2 }))
+      return
+    }
+    const fmt = (v : number) => v.toLocaleString('en-US', { minimumFractionDigits: 2 })
+    const question = this.partialPayment
+      ? 'Receive a part payment of ' + fmt(amount) + ' (' + this.payCode + ') and print the receipt? A balance of ' + fmt(this.balanceAfterPayment) + ' will remain, and the vehicle can leave only when it is paid.'
+      : 'Receive ' + fmt(amount) + ' (' + this.payCode + ') and print the receipt?'
+    if(await this.msg.showConfirmMessageDialog('Make Payment', question, 'question', 'Yes', 'No') == false){
       return
     }
     
@@ -512,11 +560,16 @@ export class MaintenanceVehicleEquipmentBillingComponent {
       headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
     }
 
-    this.receiptData = this.billReceivables
+    const paying = this.allocatePayment(amount)
+    // The receipt shows what was paid now on each bill, and what is left of a bill paid in part
+    this.receiptData = paying.map(b => {
+      const left = this.round2(b.due - b.amount)
+      return { ...b, summary: left > 0 ? b.summary + ' (part paid, balance ' + fmt(left) + ')' : b.summary }
+    })
 
 
     //this.spinner.show()
-    await this.http.post<IBillReceivable>(API_URL+'/bill_receivables/confirm_bills_payment?total_amount='+this.totalBillReceivable + '&pay_code=' + this.payCode + '&pay_ref_no=' + this.payRefNo, this.billReceivables, options)
+    await this.http.post<IBillReceivable>(API_URL+'/bill_receivables/confirm_bills_payment?total_amount='+amount + '&pay_code=' + this.payCode + '&pay_ref_no=' + encodeURIComponent(this.payRefNo), paying, options)
     //.pipe(finalize(() => this.spinner.hide()))
     .toPromise()
     .then(

@@ -79,7 +79,7 @@ export class MaintenanceCashCollectionComponent implements OnInit {
         c.sn = i + 1
         this.total += Number(c.amount) || 0
       })
-      this.vehicles = new Set(this.collections.map(c => c.chasisNo || c.cardNo)).size
+      this.vehicles = new Set(this.collections.map(c => c.chasisNo || c.registrationNo || c.cardNo)).size
       this.loaded = true
     } catch (error: any) {
       this.msg.showErrorMessage(error, 'Error')
@@ -101,7 +101,7 @@ export class MaintenanceCashCollectionComponent implements OnInit {
     const cell = (text: any, extra: any = {}) => ({ text: text ?? '', fontSize: 9, alignment: 'left', ...extra })
     const head = (text: string) => ({ text, fontSize: 8, bold: true })
     const body: any[] = [[
-      head('SN'), head('Issue'), head('Vehicle'), head('Name'), head('Chassis No'),
+      head('SN'), head('Issue'), head('Vehicle'), head('Name'), head('Reg No'), head('Chassis No'),
       head('Date Registered'), head('Days'), head('Amount'), head('Cashier'),
     ]]
     this.collections.forEach(c => body.push([
@@ -109,6 +109,7 @@ export class MaintenanceCashCollectionComponent implements OnInit {
       cell(c.issueName),
       cell(c.vehicleEquipmentName),
       cell(`${c.ownerFirstName || ''} ${c.ownerLastName || ''}`),
+      cell(c.registrationNo),
       cell(c.chasisNo),
       cell((c.createdDateTime || '').substring(0, 10)),
       cell(c.days ?? '', { alignment: 'center' }),
@@ -116,7 +117,7 @@ export class MaintenanceCashCollectionComponent implements OnInit {
       cell(c.cashierName),
     ]))
     body.push([
-      {}, {}, {}, {}, {}, {},
+      {}, {}, {}, {}, {}, {}, {},
       cell('Total', { alignment: 'right', bold: true }),
       cell(this.total.toLocaleString('en-US', { minimumFractionDigits: 2 }), { alignment: 'right', bold: true }),
       {},
@@ -129,7 +130,7 @@ export class MaintenanceCashCollectionComponent implements OnInit {
         { text: ' ' },
         { text: 'Maintenance Collection Report', fontSize: 14, bold: true, margin: [0, 10, 0, 10] },
         { text: 'From: ' + this.from + ' To: ' + this.to + (this.nickname ? '   Cashier: ' + this.nickname : ''), fontSize: 10, bold: true, margin: [0, 0, 0, 10] },
-        { table: { headerRows: 1, widths: [25, 90, 100, 100, 100, 70, 35, 80, 80], body } },
+        { table: { headerRows: 1, widths: [25, 80, 85, 90, 65, 90, 60, 30, 70, 70], body } },
       ],
     }).print()
   }

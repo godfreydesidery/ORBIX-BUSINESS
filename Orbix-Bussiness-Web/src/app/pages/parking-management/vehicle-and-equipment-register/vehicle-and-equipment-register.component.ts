@@ -1,3 +1,4 @@
+import { RECEPTION_ACCESS } from '@data/reception_access';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Component } from '@angular/core';
@@ -729,7 +730,7 @@ export class VehicleEquipmentRegisterComponent {
     if (!this.driverName?.trim()) return 'Driver name is required'
     if (!this.vehicleEquipmentTypeName) return 'Vehicle type is required'
     if (this.vehicleEquipmentCategory !== 'IN-TRANSIT' && this.vehicleEquipmentCategory !== 'LOCAL') return 'Select the category'
-    if (!this.chasisNo?.trim()) return 'Chassis number is required'
+    if (!this.chasisNo?.trim() && !this.registrationNo?.trim()) return 'Enter the chassis number or the reg number'
     if (this.deviceStatus === 'ATTACHED' && !(this.deviceCount && this.deviceCount >= 1)) return 'Enter the number of tracking devices attached'
     if (this.deviceStatus === 'ATTACHED' && this.isNewInspection() && !this.deviceReference.trim()) return 'Enter the device reference'
     if (!this.bodyCondition?.trim()) return 'Body condition is required'
@@ -1071,9 +1072,9 @@ export class VehicleEquipmentRegisterComponent {
   }
 
   // Vehicle Register is the parking inspection and registration only: maintenance vehicles are received on
-  // Reception › Maintenance, so there is no service to choose. Inspecting (PKNG-INSPECT) also opens it.
+  // Reception › Maintenance, so there is no service to choose. The same privileges as its menu entry open it.
   checkGivenPrivileges(){
-    if(this.auth.checkPrivilege('PKNG-ACCESS') || this.auth.checkPrivilege('PKNG-INSPECT')){
+    if(this.auth.grant(RECEPTION_ACCESS.vehicleRegister)){
       this.currentService = 'Parking'
       this.currentServiceSelected = true
       this.isServicesAllowed = true

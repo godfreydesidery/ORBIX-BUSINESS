@@ -1,0 +1,8 @@
+
+// Export PDF, Excel and Run on the right of the filters, as in the sketch
+.report-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
