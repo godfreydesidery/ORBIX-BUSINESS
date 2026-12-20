@@ -8,11 +8,7 @@ import { MsgBoxService } from '@services/custom/msg-box.service';
 import { DataService } from '@services/custom/data.service';
 import { environment } from 'src/environments/environment';
 
-import * as XLSX from 'xlsx';
-import * as FileSaver from 'file-saver';
-
-// pdfmake and its fonts are loaded globally (angular.json scripts); use that instance instead of bundling a second copy
-declare var pdfMake: any;
+import { ReportSpec, downloadReportPdf, downloadReportExcel } from 'src/app/common/utils/report-export';
 
 const API_URL = environment.apiUrl;
 
@@ -116,75 +112,49 @@ export class AssessmentReportComponent {
     return (+value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   }
 
-  private get period() : string {
-    return 'From: ' + this.from + ' To: ' + this.to + '   Technician: ' + (this.technician || 'All')
-  }
-
   private get fileName() : string {
     return 'Assessment Report ' + this.from + ' - ' + this.to + (this.technician ? ' - ' + this.technician : '')
   }
 
-  async exportPdf() {
+  // The report as one definition, for the PDF and the Excel file alike
+  private async spec() : Promise<ReportSpec | null> {
     const rows = this.shown
     if (rows.length === 0) {
       this.msg.showErrorMessage3('No data to export: Run the report first')
-      return
+      return null
     }
-    const documentHeader = await this.data.getDocumentHeaderLandScape()
-    const head = (text : string, alignment = 'left') => ({ text, fontSize: 8, bold: true, alignment })
-    const cell = (text : any, alignment = 'left') => ({ text: text ?? '', fontSize: 8, alignment })
-    const body : any[] = [[
-      head('SN'), head('Vehicle Name'), head('Reg No'), head('Owner Name'), head('Phone No'),
-      head('Issue'), head('Amount', 'right'), head('Paid', 'right'), head('Technician'), head('Date'),
-    ]]
-    rows.forEach(r => body.push([
-      cell(r.sn), cell(r.vehicleName), cell(r.registrationNo || r.chasisNo), cell(r.ownerName), cell(r.phoneNo),
-      cell(r.issue), cell(this.money(r.amount), 'right'), cell(this.money(r.paid), 'right'), cell(r.technician), cell(r.date),
-    ]))
-    body.push([
-      { text: 'Total', colSpan: 6, alignment: 'right', fontSize: 9, bold: true }, {}, {}, {}, {}, {},
-      { text: this.money(this.total), alignment: 'right', fontSize: 9, bold: true },
-      { text: this.money(this.totalPaid), alignment: 'right', fontSize: 9, bold: true },
-      { text: '', colSpan: 2 }, {},
-    ])
-    pdfMake.createPdf({
-      pageOrientation: 'landscape',
-      footer: (page : number, pages : number) => ({ text: page + ' of ' + pages, alignment: 'center', fontSize: 8 }),
-      content: [
-        { columns: [documentHeader] },
-        { text: ' ' },
-        { text: 'Assessment Report', fontSize: 14, bold: true, margin: [0, 10, 0, 10] },
-        { text: this.period, fontSize: 10, bold: true, margin: [0, 0, 0, 10] },
-        { table: { headerRows: 1, widths: [20, 85, 60, 85, 60, 95, 60, 60, 70, 65], body } },
+    return {
+      title: 'Assessment Report',
+      filters: ['From ' + this.from + ' to ' + this.to, 'Technician: ' + (this.technician || 'All')],
+      summary: [['Jobs', String(rows.length)], ['Total', this.money(this.total)], ['Paid', this.money(this.totalPaid)]],
+      fileName: this.fileName,
+      brand: await this.data.getReportBrand(),
+      orientation: 'landscape',
+      rows,
+      columns: [
+        { header: 'SN', value: 'sn', width: 22 },
+        { header: 'Job No', value: 'maintenanceNo', excelOnly: true },
+        { header: 'Vehicle Name', value: 'vehicleName', width: '*' },
+        { header: 'Reg No', value: (r : IAssessmentRow) => r.registrationNo || r.chasisNo, width: 62 },
+        { header: 'Chassis No', value: 'chasisNo', excelOnly: true },
+        { header: 'Owner Name', value: 'ownerName', width: '*' },
+        { header: 'Phone No', value: 'phoneNo', width: 64 },
+        { header: 'Issue', value: 'issue', width: '*' },
+        { header: 'Amount', value: 'amount', type: 'money', total: true, width: 62 },
+        { header: 'Paid', value: 'paid', type: 'money', total: true, width: 62 },
+        { header: 'Technician', value: 'technician', width: 70 },
+        { header: 'Date', value: 'date', width: 70 },
       ],
-    }).download(this.fileName + '.pdf')
+    }
   }
 
-  exportExcel() {
-    const rows = this.shown
-    if (rows.length === 0) {
-      this.msg.showErrorMessage3('No data to export: Run the report first')
-      return
-    }
-    const sheetRows : any[] = rows.map(r => ({
-      'SN': r.sn,
-      'Vehicle Name': r.vehicleName,
-      'Reg No': r.registrationNo,
-      'Chassis No': r.chasisNo,
-      'Owner Name': r.ownerName,
-      'Phone No': r.phoneNo,
-      'Issue': r.issue,
-      'Amount': +r.amount || 0,
-      'Paid': +r.paid || 0,
-      'Technician': r.technician,
-      'Date': r.date,
-      'Job No': r.maintenanceNo,
-    }))
-    sheetRows.push({ 'Issue': 'Total', 'Amount': this.total, 'Paid': this.totalPaid })
-    const worksheet : XLSX.WorkSheet = XLSX.utils.json_to_sheet(sheetRows)
-    const workbook : XLSX.WorkBook = { Sheets: { Report: worksheet }, SheetNames: ['Report'] }
-    const excelBuffer : any = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
-    const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8' })
-    FileSaver.saveAs(blob, this.fileName + '.xlsx')
+  async exportPdf() {
+    const spec = await this.spec()
+    if (spec) downloadReportPdf(spec)
+  }
+
+  async exportExcel() {
+    const spec = await this.spec()
+    if (spec) await downloadReportExcel(spec)
   }
 }

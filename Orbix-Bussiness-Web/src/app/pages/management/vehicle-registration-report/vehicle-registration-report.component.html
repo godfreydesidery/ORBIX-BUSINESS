@@ -6,31 +6,38 @@
             </div>
             <div class="card-body widget-body">
 
-                <div class="row align-items-end">
-                    <div class="col-lg-2 col-md-4 form-group">
+                <div class="rpt-filters">
+                    <div class="form-group">
                         <label>From</label>
                         <input type="date" class="form-control" [(ngModel)]="from">
                     </div>
-                    <div class="col-lg-2 col-md-4 form-group">
+                    <div class="form-group">
                         <label>To</label>
                         <input type="date" class="form-control" [(ngModel)]="to">
                     </div>
-                    <div class="col-lg-3 col-md-4 form-group">
+                    <div class="form-group">
                         <label>Registered By</label>
                         <select class="form-control" [(ngModel)]="nickname">
                             <option value="">All</option>
                             <option *ngFor="let name of userNames" [value]="name">{{ name }}</option>
                         </select>
                     </div>
-                    <div class="col-lg-5 form-group report-actions">
-                        <button class="btn btn-outline-danger btn-round-custom" (click)="exportPdf()"><i class="fa fa-file-pdf-o"></i> Export PDF</button>
-                        <button class="btn btn-outline-success btn-round-custom" (click)="exportExcel()"><i class="fa fa-file-excel-o"></i> Excel</button>
-                        <button class="btn btn-primary btn-round-custom" (click)="run()"><i class="fa fa-refresh"></i> Run</button>
+                    <div class="rpt-actions">
+                        <button class="btn-rpt btn-rpt-pdf" (click)="exportPdf()"><i class="fa fa-file-pdf-o"></i> Export PDF</button>
+                        <button class="btn-rpt btn-rpt-excel" (click)="exportExcel()"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                        <button class="btn-rpt btn-rpt-run" (click)="run()" [disabled]="loading"><i class="fa" [ngClass]="loading ? 'fa-spinner fa-spin' : 'fa-refresh'"></i> Run</button>
                     </div>
                 </div>
 
-                <div class="table-responsive" *ngIf="registrations.length > 0">
-                    <table class="table table-sm table-bordered table-striped">
+                <div class="rpt-summary" *ngIf="registrations.length > 0">
+                    <div class="rpt-stat"><span>Registered by</span><b>{{ nickname || 'All users' }}</b></div>
+                    <div class="rpt-stat"><span>Users</span><b>{{ users }}</b></div>
+                    <div class="rpt-stat"><span>Owners</span><b>{{ owners }}</b></div>
+                    <div class="rpt-stat rpt-stat-accent"><span>Total vehicles</span><b>{{ registrations.length }}</b></div>
+                </div>
+
+                <div class="rpt-table-wrap" *ngIf="registrations.length > 0">
+                    <table class="rpt-table">
                         <thead>
                             <tr>
                                 <th>SN</th>
@@ -45,25 +52,30 @@
                         </thead>
                         <tbody>
                             <tr *ngFor="let r of registrations | paginate: { itemsPerPage: pageSize, currentPage: page }; trackBy: trackById">
-                                <td>{{ r.sn }}</td>
+                                <td class="muted">{{ r.sn }}</td>
                                 <td>{{ r.vehicleName }}</td>
                                 <td>{{ r.registrationNo }}</td>
                                 <td>{{ r.chassisNo }}</td>
                                 <td>{{ r.ownerName }}</td>
                                 <td>{{ r.phoneNo }}</td>
-                                <td class="text-nowrap">{{ date(r.registeredDate) }}</td>
+                                <td class="text-nowrap muted">{{ date(r.registeredDate) }}</td>
                                 <td>{{ r.registeredBy }}</td>
                             </tr>
                         </tbody>
                         <tfoot>
-                            <tr>
-                                <td colspan="8"><b>Total vehicles: {{ registrations.length }}</b></td>
+                            <tr class="rpt-total">
+                                <td colspan="8">Total vehicles: {{ registrations.length }}</td>
                             </tr>
                         </tfoot>
                     </table>
-                    <pagination-controls *ngIf="registrations.length > pageSize" (pageChange)="page = $event"></pagination-controls>
                 </div>
-                <div class="alert alert-info text-center" *ngIf="registrations.length === 0">No vehicles registered in this period</div>
+                <div class="rpt-pager" *ngIf="registrations.length > pageSize">
+                    <pagination-controls (pageChange)="page = $event"></pagination-controls>
+                </div>
+                <div class="rpt-empty" *ngIf="!loading && registrations.length === 0">
+                    <i class="fa fa-car"></i>
+                    No vehicles registered in this period{{ nickname ? ' by ' + nickname : '' }}
+                </div>
 
             </div>
         </div>

@@ -318,3 +318,154 @@ z-index: 2000 !important;
   .custom-ng-select .ng-dropdown-panel::-webkit-scrollbar-track {
     background-color: #f1f1f1;
   }
+
+// ---------------------------------------------------------------------------
+// Reports and list tables: one look everywhere (filters bar, buttons, totals,
+// table). Exports use the same colours: common/utils/report-export.ts
+// ---------------------------------------------------------------------------
+$rpt-navy: #1f3b63;
+$rpt-line: #e3e8ef;
+$rpt-muted: #6b7787;
+
+.rpt-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  background: #f7f9fc;
+  border: 1px solid $rpt-line;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+
+  .form-group { margin-bottom: 0; min-width: 160px; }
+  label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: $rpt-muted;
+    margin-bottom: 4px;
+  }
+  .form-control { border-radius: 8px; }
+}
+
+.rpt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+// Elegant pill buttons: Export PDF, Export Excel, Run, and report links
+.btn-rpt {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-weight: 600;
+  font-size: 13px;
+  border: 1px solid transparent;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .08);
+  transition: background-color .15s, color .15s, box-shadow .15s, transform .05s;
+  cursor: pointer;
+  white-space: nowrap;
+
+  i { font-size: 14px; }
+  &:hover { box-shadow: 0 3px 8px rgba(16, 24, 40, .14); text-decoration: none; }
+  &:active { transform: translateY(1px); }
+  &:disabled { opacity: .6; cursor: default; box-shadow: none; }
+}
+.btn-rpt-pdf { color: #b42318; background: #fff; border-color: #f4c7c3; &:hover { background: #b42318; color: #fff; } }
+.btn-rpt-excel { color: #127a45; background: #fff; border-color: #bfe3cf; &:hover { background: #127a45; color: #fff; } }
+.btn-rpt-run { color: #fff; background: $rpt-navy; border-color: $rpt-navy; &:hover { background: #29508a; color: #fff; } }
+.btn-rpt-link { color: $rpt-navy; background: #fff; border-color: #c9d6ea; &:hover { background: $rpt-navy; color: #fff; } }
+
+// Totals at a glance, above the table
+.rpt-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.rpt-stat {
+  min-width: 140px;
+  border: 1px solid $rpt-line;
+  border-radius: 10px;
+  padding: 8px 14px;
+  background: #fff;
+  text-align: right;
+
+  span { display: block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: $rpt-muted; }
+  b { display: block; font-size: 18px; color: $rpt-navy; font-variant-numeric: tabular-nums; }
+  &.rpt-stat-accent { background: $rpt-navy; border-color: $rpt-navy; span { color: #c9d6ea; } b { color: #fff; } }
+}
+
+// The table: navy header that stays in view, soft stripes, money on the right
+.rpt-table-wrap {
+  border: 1px solid $rpt-line;
+  border-radius: 10px;
+  overflow: auto;
+  max-height: 68vh;
+  background: #fff;
+}
+table.rpt-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: $rpt-navy;
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    padding: 10px 12px;
+    border: 0;
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid #eef2f6;
+    vertical-align: middle;
+    color: #1d2530;
+  }
+  tbody tr:nth-child(even) td { background: #f7f9fc; }
+  tbody tr:hover td { background: #eaf1fd; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .muted { color: $rpt-muted; }
+  tr.rpt-total td, tfoot td {
+    font-weight: 700;
+    color: $rpt-navy;
+    background: #e3eaf4 !important;
+    border-top: 2px solid $rpt-navy;
+    border-bottom: 0;
+  }
+}
+.rpt-empty {
+  text-align: center;
+  color: $rpt-muted;
+  padding: 36px 12px;
+  border: 1px dashed $rpt-line;
+  border-radius: 10px;
+  background: #fbfcfe;
+
+  i { display: block; font-size: 28px; margin-bottom: 6px; opacity: .6; }
+}
+.rpt-pager { display: flex; justify-content: flex-end; margin-top: 10px; }
+
+// A search box that does not stretch across the whole card
+.search-compact {
+  width: 100%;
+  max-width: 320px;
+  margin-left: auto;
+}

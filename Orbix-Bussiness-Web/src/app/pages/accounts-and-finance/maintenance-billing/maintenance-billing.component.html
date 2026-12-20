@@ -8,9 +8,14 @@
 
                 <div class="list-toolbar">
                     <span class="list-count"><i class="fa fa-car"></i> {{ totalMaintenances }} {{ totalMaintenances === 1 ? 'vehicle' : 'vehicles' }} checked in</span>
-                    <div class="search-field">
-                        <i class="fa fa-search"></i>
-                        <input type="text" class="form-control" [(ngModel)]="filterRecords" (ngModelChange)="searchList()" placeholder="Search job, chassis, owner, phone…">
+                    <div class="toolbar-right">
+                        <a *ngIf="canSeeAssessmentReport" class="btn-rpt btn-rpt-link" routerLink="/app/maintenance-management/assessment-report" title="Jobs, amounts and payments by technician">
+                            <i class="fa fa-bar-chart"></i> Assessment Report
+                        </a>
+                        <div class="search-field">
+                            <i class="fa fa-search"></i>
+                            <input type="text" class="form-control" [(ngModel)]="filterRecords" (ngModelChange)="searchList()" placeholder="Search job, chassis, owner, phone…">
+                        </div>
                     </div>
                 </div>
 

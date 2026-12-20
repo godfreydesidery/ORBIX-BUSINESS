@@ -35,6 +35,7 @@
     "datamaps": "0.5.9",
     "dragula": "3.7.3",
     "dropzone": "5.9.3",
+    "exceljs": "^4.4.0",
     "file-saver": "^2.0.5",
     "font-awesome": "4.7.0",
     "fullcalendar": "3.10.1",

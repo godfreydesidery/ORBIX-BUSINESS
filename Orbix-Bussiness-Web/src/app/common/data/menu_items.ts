@@ -479,11 +479,6 @@ export const menuItems = [
                         title: 'Maintenance Collection',
                         show: grant(['RPRT-MTNC']) && grant(['CASH-MTNC']),
                         routerLink: '/app/maintenance-management/cash-collections'
-                    },
-                    {
-                        title: 'Assessment Report',
-                        show: grant(['RPRT-MTNC']),
-                        routerLink: '/app/maintenance-management/assessment-report'
                     }
                 ]
             }

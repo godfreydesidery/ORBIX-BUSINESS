@@ -9,11 +9,7 @@ import { DataService } from '@services/custom/data.service';
 import { trackById } from 'src/app/common/utils/track-by-id';
 import { environment } from 'src/environments/environment';
 
-import * as XLSX from 'xlsx';
-import * as FileSaver from 'file-saver';
-
-// pdfmake and its fonts are loaded globally (angular.json scripts); use that instance instead of bundling a second copy
-declare var pdfMake: any;
+import { ReportSpec, downloadReportPdf, downloadReportExcel } from 'src/app/common/utils/report-export';
 
 const API_URL = environment.apiUrl;
 
@@ -40,6 +36,7 @@ export class VehicleRegistrationReportComponent {
   userNames : string[] = []
   page = 1
   pageSize = 20
+  loading = false
 
   constructor(
     private http : HttpClient,
@@ -71,11 +68,23 @@ export class VehicleRegistrationReportComponent {
     }
     this.registrations = []
     this.page = 1
+    this.loading = true
     await this.http.post<IRegistration[]>(API_URL + '/parking_reports/get_registration_report?nickname=' + encodeURIComponent(this.nickname ?? ''),
         { from: this.from, to: this.to }, this.options)
       .toPromise()
       .then(data => this.registrations = data ?? [])
       .catch(error => this.msg.showErrorMessage(error, 'Could not load the report'))
+    this.loading = false
+  }
+
+  // How many different users registered the vehicles shown
+  get users() : number {
+    return new Set(this.registrations.map(r => r.registeredBy).filter(n => !!n?.trim())).size
+  }
+
+  // How many different owners the vehicles shown belong to
+  get owners() : number {
+    return new Set(this.registrations.map(r => (r.ownerName ?? '').trim().toUpperCase()).filter(n => !!n)).size
   }
 
   async getBranchUserNames() {
@@ -90,59 +99,44 @@ export class VehicleRegistrationReportComponent {
     return (value ?? '').replace('T', ' ').substring(0, 16)
   }
 
-  private get period() : string {
-    return 'From: ' + this.from + ' To: ' + this.to + (this.nickname ? '   Registered by: ' + this.nickname : '')
+  // The report as one definition, for the PDF and the Excel file alike
+  private async spec() : Promise<ReportSpec | null> {
+    const rows = this.registrations
+    if (rows.length === 0) {
+      this.msg.showErrorMessage3('No data to export: Run the report first')
+      return null
+    }
+    return {
+      title: 'Vehicle Registration Report',
+      filters: ['From ' + this.from + ' to ' + this.to, 'Registered by: ' + (this.nickname || 'All')],
+      summary: [['Total vehicles', String(rows.length)], ['Users', String(this.users)], ['Owners', String(this.owners)]],
+      fileName: 'Vehicle Registration Report ' + this.from + ' - ' + this.to,
+      brand: await this.data.getReportBrand(),
+      orientation: 'landscape',
+      rows,
+      columns: [
+        { header: 'SN', value: 'sn', width: 22 },
+        { header: 'Vehicle Name', value: 'vehicleName', width: '*' },
+        { header: 'Registration No', value: 'registrationNo', width: 75 },
+        { header: 'Chassis No', value: 'chassisNo', width: 95 },
+        { header: 'Owner Name', value: 'ownerName', width: '*' },
+        { header: 'Phone No', value: 'phoneNo', width: 70 },
+        { header: 'Vehicle Type', value: 'vehicleType', excelOnly: true },
+        { header: 'Key Status', value: 'keyStatus', excelOnly: true },
+        { header: 'Date', value: (r : IRegistration) => this.date(r.registeredDate), width: 75 },
+        { header: 'Registered By', value: 'registeredBy', width: 80 },
+      ],
+    }
   }
 
   async exportPdf() {
-    if (this.registrations.length === 0) {
-      this.msg.showErrorMessage3('No data to export: Run the report first')
-      return
-    }
-    const documentHeader = await this.data.getDocumentHeaderLandScape()
-    const head = (text : string) => ({ text, fontSize: 8, bold: true })
-    const cell = (text : any) => ({ text: text ?? '', fontSize: 9 })
-    const body : any[] = [[
-      head('SN'), head('Vehicle Name'), head('Registration No'), head('Chassis No'), head('Owner Name'),
-      head('Phone No'), head('Date'), head('Registered By'),
-    ]]
-    this.registrations.forEach(r => body.push([
-      cell(r.sn), cell(r.vehicleName), cell(r.registrationNo), cell(r.chassisNo), cell(r.ownerName),
-      cell(r.phoneNo), cell(this.date(r.registeredDate)), cell(r.registeredBy),
-    ]))
-    pdfMake.createPdf({
-      pageOrientation: 'landscape',
-      footer: (page : number, pages : number) => ({ text: page + ' of ' + pages, alignment: 'center', fontSize: 8 }),
-      content: [
-        { columns: [documentHeader] },
-        { text: ' ' },
-        { text: 'Vehicle Registration Report', fontSize: 14, bold: true, margin: [0, 10, 0, 10] },
-        { text: this.period, fontSize: 10, bold: true, margin: [0, 0, 0, 10] },
-        { table: { headerRows: 1, widths: [25, 110, 80, 100, 120, 75, 80, 80], body } },
-        { text: 'Total vehicles: ' + this.registrations.length, fontSize: 10, bold: true, margin: [0, 8, 0, 0] },
-      ],
-    }).download('Vehicle Registration Report ' + this.from + ' - ' + this.to + '.pdf')
+    const spec = await this.spec()
+    if (spec) downloadReportPdf(spec)
   }
 
-  exportExcel() {
-    if (this.registrations.length === 0) {
-      this.msg.showErrorMessage3('No data to export: Run the report first')
-      return
-    }
-    const worksheet : XLSX.WorkSheet = XLSX.utils.json_to_sheet(this.registrations.map(r => ({
-      'SN': r.sn,
-      'Vehicle Name': r.vehicleName,
-      'Registration No': r.registrationNo,
-      'Chassis No': r.chassisNo,
-      'Owner Name': r.ownerName,
-      'Phone No': r.phoneNo,
-      'Date': this.date(r.registeredDate),
-      'Registered By': r.registeredBy,
-    })))
-    const workbook : XLSX.WorkBook = { Sheets: { Report: worksheet }, SheetNames: ['Report'] }
-    const excelBuffer : any = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
-    const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8' })
-    FileSaver.saveAs(blob, 'Vehicle Registration Report ' + this.from + ' - ' + this.to + '.xlsx')
+  async exportExcel() {
+    const spec = await this.spec()
+    if (spec) await downloadReportExcel(spec)
   }
 }
 
