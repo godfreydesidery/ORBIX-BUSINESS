@@ -282,7 +282,8 @@ public class ParkingReportResource {
 	
 	
 	@PostMapping("/parking_reports/get_vehicle_equipment_removed_report")
-	@PreAuthorize("hasAnyAuthority('RPRT-PKNG')")
+	// Also Reception › Archives, opened with PKNG-ARCHIVE
+	@PreAuthorize("hasAnyAuthority('RPRT-PKNG','PKNG-ARCHIVE')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<VehicleEquipmentRemovedResponseDTO>>getVehicleEquipmentRemovedReport(
 			@RequestBody DateRange dateRange,

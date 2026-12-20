@@ -1,3 +1,4 @@
+import { RECEPTION_ACCESS } from '@data/reception_access';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Component } from '@angular/core';
@@ -1071,9 +1072,9 @@ export class VehicleEquipmentRegisterComponent {
   }
 
   // Vehicle Register is the parking inspection and registration only: maintenance vehicles are received on
-  // Reception › Maintenance, so there is no service to choose. Inspecting (PKNG-INSPECT) also opens it.
+  // Reception › Maintenance, so there is no service to choose. The same privileges as its menu entry open it.
   checkGivenPrivileges(){
-    if(this.auth.checkPrivilege('PKNG-ACCESS') || this.auth.checkPrivilege('PKNG-INSPECT')){
+    if(this.auth.grant(RECEPTION_ACCESS.vehicleRegister)){
       this.currentService = 'Parking'
       this.currentServiceSelected = true
       this.isServicesAllowed = true

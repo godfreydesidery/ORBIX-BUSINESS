@@ -3,6 +3,7 @@ import { DataService } from "@services/custom/data.service";
 
 
 import { AuthService } from "src/app/auth.service";
+import { RECEPTION_ACCESS, ANY_RECEPTION_PAGE } from "@data/reception_access";
 
 // Declared before menuItems, which calls grant() while this module loads
 let cachedAccessToken: string = '';
@@ -283,28 +284,29 @@ export const menuItems = [
         icon: 'fa-keyboard-o',
         selected: false,
         expanded: false,
-        show: grant(['RCPTN-ACCESS']),
+        // The menu shows only when at least one page inside it may be opened
+        show: grant(['RCPTN-ACCESS']) && grant(ANY_RECEPTION_PAGE),
         order: 100,
         subMenu: [
             {
                 title: 'Vehicle Register',
-                show: true,
+                show: grant(RECEPTION_ACCESS.vehicleRegister),
                 routerLink: '/app/parking-management/vehicle-register'
             },
             {
                 title: 'Parking',
-                show: true,
+                show: grant(RECEPTION_ACCESS.parking),
                 routerLink: '/app/parking-management/parking'
             },
             {
                 title: 'Vehicle Outside Yard',
-                show: true,
+                show: grant(RECEPTION_ACCESS.outsideYard),
                 routerLink: '/app/parking-management/outside-yard'
             },
             {
                 // Reception runs the maintenance job: opens it, closes the job card and sends the bill to the cashier
                 title: 'Maintenance',
-                show: grant(['MTNC-RECEPTION']),
+                show: grant(RECEPTION_ACCESS.maintenance),
                 routerLink: '/app/maintenance-management/reception-maintenance'
             },
             {
@@ -322,12 +324,12 @@ export const menuItems = [
             {
                 // A direct entry, not under Reports: the menu applies "show" only one level down
                 title: 'Vehicle Trips Report',
-                show: grant(['PKNG-TRIPS']),
+                show: grant(RECEPTION_ACCESS.trips),
                 routerLink: '/app/parking-management/reports/vehicle-trip-report'
             },
             {
                 title: 'Archives',
-                show: grant(['PKNG-ARCHIVE']),
+                show: grant(RECEPTION_ACCESS.archives),
                 routerLink: '/app/parking-management/reports/vehicle-removed-report'
             },
         ]
