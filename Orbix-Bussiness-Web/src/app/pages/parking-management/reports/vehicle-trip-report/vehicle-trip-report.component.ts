@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { NgxPaginationModule } from 'ngx-pagination';
 import { AuthService } from 'src/app/auth.service';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { DataService } from '@services/custom/data.service';
@@ -9,11 +10,7 @@ import { environment } from 'src/environments/environment';
 import { trackById } from 'src/app/common/utils/track-by-id';
 import { IParkingTrip, tripDateTime, tripDuration, tripReasonLabel, tripStatusLabel } from 'src/app/domain/parking-trip';
 
-import * as XLSX from 'xlsx';
-import * as FileSaver from 'file-saver';
-
-// pdfmake and its fonts are loaded globally (angular.json scripts); use that instance instead of bundling a second copy
-declare var pdfMake: any;
+import { ReportSpec, openReportPdf, downloadReportExcel } from 'src/app/common/utils/report-export';
 
 const API_URL = environment.apiUrl;
 
@@ -26,7 +23,8 @@ const API_URL = environment.apiUrl;
   standalone: true,
   imports: [
     FormsModule,
-    CommonModule
+    CommonModule,
+    NgxPaginationModule
   ],
   templateUrl: './vehicle-trip-report.component.html',
   styleUrl: './vehicle-trip-report.component.scss'
@@ -44,6 +42,9 @@ export class VehicleTripReportComponent {
 
   trips: IParkingTrip[] = []
   loaded: boolean = false
+  loading = false
+  page = 1
+  pageSize = 20
 
   constructor(
     private http: HttpClient,
@@ -72,6 +73,11 @@ export class VehicleTripReportComponent {
     }
   }
 
+  // How many trips of the period are in a status (OVERDUE: still out after the expected time)
+  count(status: string): number {
+    return status === 'OVERDUE' ? this.trips.filter(t => t.overdue).length : this.trips.filter(t => t.status === status).length
+  }
+
   async runReport() {
     if (!this.from || !this.to) {
       this.msg.showErrorMessage3('Select the period')
@@ -80,6 +86,8 @@ export class VehicleTripReportComponent {
     const options = {
       headers: new HttpHeaders().set('Authorization', 'Bearer ' + this.auth.user.access_token),
     }
+    this.loading = true
+    this.page = 1
     await this.http.post<IParkingTrip[]>(API_URL + '/parking_reports/get_trip_report', { from: this.from, to: this.to }, options)
       .toPromise()
       .then(data => {
@@ -89,6 +97,7 @@ export class VehicleTripReportComponent {
       .catch(error => {
         this.msg.showErrorMessage(error, 'Error')
       })
+    this.loading = false
   }
 
   private rows() {
@@ -115,71 +124,64 @@ export class VehicleTripReportComponent {
     }))
   }
 
-  printReport = async () => {
+  // The report as one definition, for the PDF and the Excel file alike
+  private async spec(): Promise<ReportSpec | null> {
     const rows = this.rows()
     if (rows.length === 0) {
-      this.msg.showErrorMessage3('No data to export')
-      return
+      this.msg.showErrorMessage3('No data to export: Run the report first')
+      return null
     }
-    const documentHeader = await this.data.getDocumentHeaderLandScape()
-    const head = ['SN', 'Pass No', 'Chasis No', 'Vehicle', 'Driver', 'Driver ID', 'Reason', 'Docs Left', 'Time Out', 'Out By', 'Expected Back', 'Back At', 'Received By', 'Time Outside', 'Status']
-    const body: any[] = [head.map(h => ({ text: h, fontSize: 7, bold: true }))]
-    rows.forEach(r => {
-      body.push([
-        r.sn.toString(), r.passNo, r.chasisNo, r.vehicle, r.driver + '\n' + r.driverPhone, r.driverId, r.reason,
-        r.documentsLeft, r.sentOutAt, r.sentOutBy, r.expectedReturnAt, r.receivedAt, r.receivedBy, r.timeOutside, r.status
-      ].map(v => ({ text: v ?? '', fontSize: 7 })))
-    })
-
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'landscape',
-      footer: (currentPage: any, pageCount: any) => ({ text: `${currentPage} of ${pageCount}`, alignment: 'center', fontSize: 8 }),
-      content: [
-        { columns: [documentHeader] },
-        { text: ' ' },
-        { text: 'Vehicle Trips Out of the Yard', fontSize: 14, bold: true, margin: [0, 10, 0, 5] },
-        { text: 'From: ' + this.from + '  To: ' + this.to + (this.statusFilter !== 'ALL' ? '  (' + this.filterLabel() + ')' : ''), fontSize: 10, bold: true, margin: [0, 0, 0, 10] },
-        { table: { headerRows: 1, widths: [18, 45, 55, 50, 60, 55, 60, 25, 45, 35, 45, 45, 35, 35, 45], body: body } },
+    return {
+      title: 'Vehicle Trips Out of the Yard',
+      filters: ['From ' + this.from + ' to ' + this.to, 'Status: ' + this.filterLabel()],
+      summary: [
+        [this.statusFilter === 'ALL' ? 'Trips' : this.filterLabel(), String(rows.length)],
+        ['Outside', String(this.count('OUT'))],
+        ['Overdue', String(this.count('OVERDUE'))],
+        ['Returned', String(this.count('RETURNED'))],
+        ['Not returned', String(this.count('NOT_RETURNED'))],
+      ],
+      fileName: 'Vehicle Trips Report ' + this.from + ' - ' + this.to,
+      brand: await this.data.getReportBrand(),
+      orientation: 'landscape',
+      rows,
+      columns: [
+        { header: 'SN', value: 'sn', width: 18 },
+        { header: 'Pass No', value: 'passNo', width: 45 },
+        { header: 'Chasis No', value: 'chasisNo', width: 60 },
+        { header: 'Vehicle', value: 'vehicle', width: '*' },
+        { header: 'Owner', value: 'owner', excelOnly: true },
+        { header: 'Driver', value: (r: any) => (r.driver ?? '') + (r.driverPhone ? '\n' + r.driverPhone : ''), width: '*', pdfOnly: true },
+        { header: 'Driver', value: 'driver', excelOnly: true },
+        { header: 'Driver Phone', value: 'driverPhone', excelOnly: true },
+        { header: 'Driver ID', value: 'driverId', width: 55 },
+        { header: 'Reason', value: 'reason', width: '*' },
+        { header: 'Docs Left', value: 'documentsLeft', width: 28 },
+        { header: 'Documents Returned', value: 'documentsReturned', excelOnly: true },
+        { header: 'Time Out', value: 'sentOutAt', width: 50 },
+        { header: 'Out By', value: 'sentOutBy', width: 40 },
+        { header: 'Expected Back', value: 'expectedReturnAt', width: 50 },
+        { header: 'Back At', value: 'receivedAt', width: 50 },
+        { header: 'Received By', value: 'receivedBy', width: 40 },
+        { header: 'Time Outside', value: 'timeOutside', width: 40 },
+        { header: 'Status', value: 'status', width: 50 },
+        { header: 'Return Notes', value: 'notes', excelOnly: true },
       ],
     }
-    pdfMake.createPdf(docDefinition).print()
   }
 
-  exportToExcel(): void {
-    const rows = this.rows()
-    if (rows.length === 0) {
-      this.msg.showErrorMessage3('No data to export')
-      return
-    }
-    const worksheet: XLSX.WorkSheet = XLSX.utils.json_to_sheet(rows.map(r => ({
-      'S/N': r.sn,
-      'Pass No': r.passNo,
-      'Chasis No': r.chasisNo,
-      'Vehicle': r.vehicle,
-      'Owner': r.owner,
-      'Driver': r.driver,
-      'Driver Phone': r.driverPhone,
-      'Driver ID': r.driverId,
-      'Reason': r.reason,
-      'Documents Left': r.documentsLeft,
-      'Documents Returned': r.documentsReturned,
-      'Time Out': r.sentOutAt,
-      'Sent Out By': r.sentOutBy,
-      'Expected Back': r.expectedReturnAt,
-      'Back At': r.receivedAt,
-      'Received By': r.receivedBy,
-      'Time Outside': r.timeOutside,
-      'Status': r.status,
-      'Return Notes': r.notes,
-    })))
-    const workbook: XLSX.WorkBook = { Sheets: { Report: worksheet }, SheetNames: ['Report'] }
-    const excelBuffer: any = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
-    const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8' })
-    FileSaver.saveAs(blob, 'Vehicle Trips Report ' + this.from + ' - ' + this.to + '.xlsx')
+  // Opens the PDF in a new tab, for printing
+  printReport = async () => {
+    const spec = await this.spec()
+    if (spec) openReportPdf(spec)
   }
 
-  private filterLabel(): string {
+  async exportToExcel() {
+    const spec = await this.spec()
+    if (spec) await downloadReportExcel(spec)
+  }
+
+  filterLabel(): string {
     switch (this.statusFilter) {
       case 'OUT': return 'Still outside'
       case 'OVERDUE': return 'Overdue'

@@ -3,7 +3,8 @@
 .list-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .list-count { font-weight: 600; color: #23324a; }
 .list-count .fa { color: #1f7a4d; margin-right: 6px; }
-.search-field { position: relative; flex: 0 1 340px; }
+.toolbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 0 1 auto; }
+.search-field { position: relative; width: 300px; max-width: 100%; }
 .search-field .fa { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #a3aeb9; pointer-events: none; }
 .search-field .form-control { padding-left: 34px; height: 38px; border-radius: 6px; }
 .search-field .form-control:focus { border-color: #1f7a4d; box-shadow: 0 0 0 3px rgba(31, 122, 77, .12); }

@@ -9,16 +9,12 @@ import { AuthService } from 'src/app/auth.service';
 import { SearchFilterPipe } from 'src/app/custom-pipes/search-filter';
 import { HttpHeaders } from '@angular/common/http';
 
-// pdfmake and its fonts are loaded globally (angular.json scripts); use that instance instead of bundling a second copy
-declare var pdfMake: any;
-
 import { environment } from 'src/environments/environment';
 import { ICashCollection, IParkingCashCollection, IParkingServiceCashCollection } from 'src/app/domain/cash-collection';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { DataService } from '@services/custom/data.service';
 
-import * as XLSX from 'xlsx';
-import * as FileSaver from 'file-saver';
+import { ReportSpec, openReportPdf, downloadReportExcel, money } from 'src/app/common/utils/report-export';
 import { trackById } from 'src/app/common/utils/track-by-id';
 
 
@@ -39,7 +35,11 @@ const API_URL = environment.apiUrl;
 })
 export class ParkingReportComponent {
   trackById = trackById
-  documentHeader! : any
+  money = money
+
+  page = 1
+  pageSize = 20
+  loading = false
 
   from : Date | string | null = null
   to : Date | string | null = null
@@ -85,14 +85,15 @@ export class ParkingReportComponent {
     }
 
     this.parkingReports = []
-    
+    this.page = 1
+    this.loading = true
 
     await this.http.post<IParkingReport[]>(API_URL+'/parking_reports/get_parking_report?nickname=' + this.nickname + '&payment_status=' + this.payStatus, args, options)
         .toPromise()
         .then(
           data => {
 
-            this.parkingReports = data!
+            this.parkingReports = data ?? []
 
             console.log(data)
           }
@@ -104,9 +105,17 @@ export class ParkingReportComponent {
             console.log(error)
           }
         )
+    this.loading = false
 
+    return 0;
+  }
 
-    return 0; 
+  get totalPrice() : number {
+    return this.parkingReports.reduce((sum, r) => sum + (+r.billingAmount || 0), 0)
+  }
+
+  get totalPaid() : number {
+    return this.parkingReports.reduce((sum, r) => sum + (+r.paidAmount || 0), 0)
   }
 
  
@@ -135,219 +144,60 @@ export class ParkingReportComponent {
 
   }
 
-  print = async () => {
-    if (this.parkingReports.length === 0) {
-      this.msg.showErrorMessage3('No data to export');
-      return;
-    }
-    this.documentHeader = await this.data.getDocumentHeader();
-    const title = 'Vehicle Registration Report';
-    const fromTo = 'From: ' +this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-  
-    const report: any[] = [];
-  
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Chassis No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Vehicle', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Key Status', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Registered', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Registered By', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
-  
-    // Add rows dynamically
-    this.parkingReports.forEach((element) => {
-      // total += parseFloat(element.amount) || 0;
-      // discount += parseFloat(element.discount) || 0;
-
-    
-  
-      report.push([
-        { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.chasisNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.vehicleEquipmentTypeName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.keyStatus || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.checkedInAt.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdBy || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-  
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'potrait', // landscape for Landscape
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        {text : ' '},
-        {text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {text: fromTo , fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [25, 100, 100, 60, 80, 90],
-            body: report,
-          },
-        },
-      ],
-    };
-  
-    pdfMake.createPdf(docDefinition).print();
-  };
-
-
-  printParkingReport = async () => {
-    if (this.parkingReports.length === 0) {
-      this.msg.showErrorMessage3('No data to export');
-      return;
-    }
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Vehicle Parking Report';
-    const fromTo = 'From: ' +this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-  
-    const report: any[] = [];
-  
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Category', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Vehicle Type', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Owner Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Phone', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Card No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Chassis No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Sub T1 Form', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Device Status', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Price', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Start Date', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'End Date', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      // { text: 'Remarks', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
-
-    
-  
-    // Add rows dynamically
-    this.parkingReports.forEach((element) => {
-      // total += parseFloat(element.amount) || 0;
-      // discount += parseFloat(element.discount) || 0;
-
-    
-  
-      report.push([
-        { text: element.sn || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.vehicleEquipmentCategory || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.vehicleEquipmentTypeName || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.ownerFirstName + ' ' + element.ownerLastName || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.ownerPhoneNo || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.cardNo || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.chasisNo || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.tformNumber || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.deviceStatus || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.billingAmount || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.checkedInAt.substring(0, 10) || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.checkedOutAt.substring(0, 10) || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        // { text: element.status || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-  
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'landscape', // landscape for Landscape
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        {text : ' '},
-        {text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {text: fromTo , fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [25, 50, 80, 90, 80, 60, 50, 50, 30, 50, 50, 50],
-            body: report,
-          },
-        },
-      ],
-    };
-  
-    pdfMake.createPdf(docDefinition).print();
-  };
-
-
-  
-
-  
-
-  exportToExcel(): void {
-    if (this.parkingReports.length === 0) {
-      this.msg.showErrorMessage3('No data to export');
-      return;
-    }
-
-    const worksheet: XLSX.WorkSheet = XLSX.utils.json_to_sheet(this.parkingReports.map((item)=>({
-    'S/N': item.sn,
-    'Category': item.vehicleEquipmentCategory,
-    'Type': item.vehicleEquipmentTypeName,
-    'Owner Name': `${item.ownerFirstName} ${item.ownerLastName}`,
-    'Phone': item.ownerPhoneNo,
-    'Card Number': item.cardNo,
-    'Chasis Number': item.chasisNo,
-    'T-Form Number': item.tformNumber,
-    'Device Status': item.deviceStatus,
-    'Billing Amount': Number(item.billingAmount),
-    'Pay Status': item.payStatus,
-    'Paid Amount': Number(item.paidAmount),
-    'Checked In': item.checkedInAt,
-    'Checked Out': item.checkedOutAt,
-    'Status': item.status
-    })));
-    const workbook: XLSX.WorkBook = {
-      Sheets: { 'Report': worksheet },
-      SheetNames: ['Report']
-    };
-
-    const excelBuffer: any = XLSX.write(workbook, {
-      bookType: 'xlsx',
-      type: 'array'
-    });
-
-    const fileName = 'Vehicle Parking Report ' + this.from + ' - ' + this.to + '.xlsx';
-    this.saveAsExcelFile(excelBuffer, fileName);
-
-    // const blob = new Blob([excelBuffer], {
-    //   type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8'
-    // });
-  
-    // const url = window.URL.createObjectURL(blob);
-    // window.open(url); // Try to open in new tab (Excel MIME handler might catch it)
-  
-    // saveAs(blob, 'vehicle-report.xlsx'); // Also prompt user to save/download
+  // 2026-12-01T10:15:30 -> 2026-12-01 10:15
+  date(value : string) : string {
+    return (value ?? '').replace('T', ' ').substring(0, 16)
   }
 
-  private saveAsExcelFile(buffer: any, fileName: string): void {
-    const data: Blob = new Blob([buffer], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8'
-    });
-    FileSaver.saveAs(data, fileName);
+  // The report as one definition, for the PDF and the Excel file alike
+  private async spec() : Promise<ReportSpec | null> {
+    const rows = this.parkingReports
+    if (rows.length === 0) {
+      this.msg.showErrorMessage3('No data to export: Run the report first')
+      return null
+    }
+    return {
+      title: 'Vehicle Parking Report',
+      filters: ['From ' + this.from + ' to ' + this.to, 'Payment status: ' + (this.payStatus === '--All--' ? 'All' : this.payStatus)],
+      summary: [
+        ['Vehicles', String(rows.length)],
+        ['Total price', money(this.totalPrice)],
+        ['Paid', money(this.totalPaid)],
+        ['Balance', money(this.totalPrice - this.totalPaid)],
+      ],
+      fileName: 'Vehicle Parking Report ' + this.from + ' - ' + this.to,
+      brand: await this.data.getReportBrand(),
+      orientation: 'landscape',
+      rows,
+      columns: [
+        { header: 'SN', value: 'sn', width: 20 },
+        { header: 'Category', value: 'vehicleEquipmentCategory', width: 50 },
+        { header: 'Vehicle Type', value: 'vehicleEquipmentTypeName', width: '*' },
+        { header: 'Owner Name', value: (r : IParkingReport) => ((r.ownerFirstName ?? '') + ' ' + (r.ownerLastName ?? '')).trim(), width: '*' },
+        { header: 'Phone', value: 'ownerPhoneNo', width: 60 },
+        { header: 'Card No', value: 'cardNo', width: 50 },
+        { header: 'Chassis No', value: 'chasisNo', width: 75 },
+        { header: 'Sub T1 Form', value: 'tformNumber', width: 50 },
+        { header: 'Device Status', value: 'deviceStatus', width: 45 },
+        { header: 'Price', value: 'billingAmount', type: 'money', total: true, width: 55 },
+        { header: 'Pay Status', value: 'payStatus', excelOnly: true },
+        { header: 'Paid Amount', value: 'paidAmount', type: 'money', total: true, excelOnly: true },
+        { header: 'Start Date', value: (r : IParkingReport) => this.date(r.checkedInAt), width: 62 },
+        { header: 'End Date', value: (r : IParkingReport) => this.date(r.checkedOutAt), width: 62 },
+        { header: 'Remarks', value: 'status', excelOnly: true },
+      ],
+    }
+  }
+
+  // Opens the PDF in a new tab, for printing
+  printParkingReport = async () => {
+    const spec = await this.spec()
+    if (spec) openReportPdf(spec)
+  }
+
+  async exportToExcel() {
+    const spec = await this.spec()
+    if (spec) await downloadReportExcel(spec)
   }
 
 

@@ -729,6 +729,19 @@ export class DataService {
     return header
   }
 
+  /** The company name, contact line and logo printed at the top of every report (common/utils/report-export.ts) */
+  async getReportBrand() : Promise<{ name : string, contact : string, logo : string }> {
+    await this.getCompanyProfile()
+    const contact = [
+      this.physicalAddress,
+      this.postCode ? 'P.O. Box ' + this.postCode : '',
+      this.telephone ? 'Tel: ' + this.telephone : '',
+      this.email,
+      this.website,
+    ].filter(v => v && String(v).trim() !== '' && String(v) !== 'null').join('  ·  ')
+    return { name : this.companyName ?? '', contact, logo : await this.getLogo() }
+  }
+
   async getDocumentHeaderLandScape(){
     await this.getCompanyProfile()
     var cName = this.companyName
