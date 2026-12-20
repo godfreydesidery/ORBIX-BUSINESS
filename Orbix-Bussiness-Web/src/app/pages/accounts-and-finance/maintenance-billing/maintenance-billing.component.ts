@@ -123,12 +123,16 @@ page: number = 1; // Initialize the current page to 1
   maintenancesRequest : number = 0 // number of the latest list request; answers to older ones are ignored
   // maintenanceBillReceivables : IMaintenanceBillReceivable[] = []
 
+  canSeeAssessmentReport : boolean = false
+
   constructor(
     private http :HttpClient,
     private auth : AuthService,
     private router : Router,
     private msg : MsgBoxService
-  ) {}
+  ) {
+    this.canSeeAssessmentReport = this.auth.grant(['RPRT-MTNC'])
+  }
 
 
   ngOnInit(){

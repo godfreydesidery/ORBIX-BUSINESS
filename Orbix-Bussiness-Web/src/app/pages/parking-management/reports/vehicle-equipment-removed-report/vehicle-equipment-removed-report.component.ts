@@ -9,17 +9,13 @@ import { AuthService } from 'src/app/auth.service';
 import { SearchFilterPipe } from 'src/app/custom-pipes/search-filter';
 import { HttpHeaders } from '@angular/common/http';
 
-// pdfmake and its fonts are loaded globally (angular.json scripts); use that instance instead of bundling a second copy
-declare var pdfMake: any;
-
 import { environment } from 'src/environments/environment';
 import { ICashCollection, IStorageCashCollection } from 'src/app/domain/cash-collection';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { DataService } from '@services/custom/data.service';
 import { TimePipe } from 'src/app/custom-pipes/time.pipe';
 
-import * as XLSX from 'xlsx';
-import * as FileSaver from 'file-saver';
+import { ReportSpec, openReportPdf, downloadReportExcel, money } from 'src/app/common/utils/report-export';
 import { trackById } from 'src/app/common/utils/track-by-id';
 
 
@@ -41,7 +37,12 @@ const API_URL = environment.apiUrl;
 })
 export class VehicleEquipmentRemovedReportComponent {
   trackById = trackById
-documentHeader!: any;
+  money = money
+
+  page = 1
+  pageSize = 20
+  loading = false
+  loaded = false // Run at least once
 
   from: Date | string | null = null;
   to: Date | string | null = null;
@@ -82,6 +83,8 @@ documentHeader!: any;
     };
 
     this.vehicleEquipmentRemovedReports = [];
+    this.page = 1;
+    this.loading = true;
 
     await this.http
       .post<IVehicleEquipmentRemoved[]>(
@@ -98,116 +101,69 @@ documentHeader!: any;
         this.msg.showErrorMessage(error, 'Error');
         console.log(error);
       });
+    this.loading = false;
+    this.loaded = true;
 
     return 0;
   }
 
-  printStorageReport = async () => {
-    if (this.vehicleEquipmentRemovedReports.length === 0) {
-      this.msg.showErrorMessage3('No data to export');
-      return;
-    }
-
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Vehicle Equipment Archived Report';
-    const fromTo = 'From: ' + this.from?.toString() + ' To: ' + this.to?.toString();
-
-
-    const report: any[] = [];
-
-    report.push([
-      { text: 'SN', fontSize: 8, bold: true },
-      { text: 'Owner Name', fontSize: 8, bold: true },
-      { text: 'Phone No', fontSize: 8, bold: true },
-      { text: 'Vehicle Name', fontSize: 8, bold: true },
-      { text: 'Price', fontSize: 8, bold: true },
-      { text: 'Chasis/Reg No', fontSize: 8, bold: true },
-      { text: 'Reason', fontSize: 8, bold: true },
-      { text: 'Date Time', fontSize: 8, bold: true },
-      { text: 'Registered By', fontSize: 8, bold: true },
-      { text: 'Archived By', fontSize: 8, bold: true },
-    ]);
-
-    this.vehicleEquipmentRemovedReports.forEach((element) => {
-      report.push([
-        { text: element.sn || '', fontSize: 8 },
-        { text: element.ownerName || '', fontSize: 8 },
-        { text: element.phoneNo || '', fontSize: 8 },
-        { text: element.vehicleName || '', fontSize: 8 },
-        { text: element.price || '', fontSize: 8 },
-        { text: element.regNo || '', fontSize: 8 },
-        { text: element.reason || '', fontSize: 8 },
-        { text: element.dateTime || '', fontSize: 8 },
-        { text: element.registeredBy || '', fontSize: 8 },
-        { text: element.removedBy || '', fontSize: 8 },
-      ]);
-    });
-
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'landscape',
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        { columns: [this.documentHeader] },
-        { text: ' ' },
-        { text: title, fontSize: 14, bold: true, margin: [0, 10, 0, 10] },
-        { text: fromTo, fontSize: 10, bold: true, margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [30, 90, 60, 100, 50, 60, 100, 90, 90, 90],
-            body: report,
-          },
-        },
-      ],
-    };
-
-    pdfMake.createPdf(docDefinition).print();
-  };
-
-  exportToExcel(): void {
-    if (this.vehicleEquipmentRemovedReports.length === 0) {
-      this.msg.showErrorMessage3('No data to export');
-      return;
-    }
-
-    const worksheet: XLSX.WorkSheet = XLSX.utils.json_to_sheet(
-      this.vehicleEquipmentRemovedReports.map((item) => ({
-        'S/N': item.sn,
-        'Owner Name': item.ownerName,
-        'Phone No': item.phoneNo,
-        'Vehicle Name': item.vehicleName,
-        'Price': item.price,
-        'Chasis/Reg No': item.regNo,
-        'Reason': item.reason,
-        'Date Time': item.dateTime,
-        'Registered By': item.registeredBy,
-        'Archived By': item.removedBy,
-      }))
-    );
-
-    const workbook: XLSX.WorkBook = {
-      Sheets: { Report: worksheet },
-      SheetNames: ['Report'],
-    };
-
-    const excelBuffer: any = XLSX.write(workbook, {
-      bookType: 'xlsx',
-      type: 'array',
-    });
-
-    const fileName = 'Vehicle Equipment Archived Report ' + this.from + ' - ' + this.to + '.xlsx';
-    this.saveAsExcelFile(excelBuffer, fileName);
+  get totalPrice(): number {
+    return this.vehicleEquipmentRemovedReports.reduce((sum, r) => sum + (+r.price || 0), 0);
   }
 
-  private saveAsExcelFile(buffer: any, fileName: string): void {
-    const data: Blob = new Blob([buffer], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8',
-    });
-    FileSaver.saveAs(data, fileName);
+  // How many different users archived the vehicles shown
+  get archivers(): number {
+    return new Set(this.vehicleEquipmentRemovedReports.map((r) => r.removedBy).filter((n) => !!n?.trim())).size;
+  }
+
+  // The report as one definition, for the PDF and the Excel file alike
+  // 2026-02-09T08:31:03 -> 2026-02-09 08:31
+  stamp(value: string): string {
+    return (value || '').substring(0, 16).replace('T', ' ');
+  }
+
+  private async spec(): Promise<ReportSpec | null> {
+    const rows = this.vehicleEquipmentRemovedReports;
+    if (rows.length === 0) {
+      this.msg.showErrorMessage3('No data to export: Run the report first');
+      return null;
+    }
+    return {
+      title: 'Vehicle Equipment Archived Report',
+      filters: ['From ' + this.from + ' to ' + this.to],
+      summary: [
+        ['Vehicles archived', String(rows.length)],
+        ['Archived by', this.archivers + (this.archivers === 1 ? ' user' : ' users')],
+        ['Total price', money(this.totalPrice)],
+      ],
+      fileName: 'Vehicle Equipment Archived Report ' + this.from + ' - ' + this.to,
+      brand: await this.data.getReportBrand(),
+      orientation: 'landscape',
+      rows,
+      columns: [
+        { header: 'SN', value: 'sn', width: 22 },
+        { header: 'Owner Name', value: 'ownerName', width: '*' },
+        { header: 'Phone No', value: 'phoneNo', width: 62 },
+        { header: 'Vehicle Name', value: 'vehicleName', width: '*' },
+        { header: 'Price', value: 'price', type: 'money', total: true, width: 60 },
+        { header: 'Chasis/Reg No', value: 'regNo', width: 80 },
+        { header: 'Reason', value: 'reason', width: '*' },
+        { header: 'Date Time', value: (r : IVehicleEquipmentRemoved) => this.stamp(r.dateTime), width: 80 },
+        { header: 'Registered By', value: 'registeredBy', width: 70 },
+        { header: 'Archived By', value: 'removedBy', width: 70 },
+      ],
+    };
+  }
+
+  // Opens the PDF in a new tab, for printing
+  printStorageReport = async () => {
+    const spec = await this.spec();
+    if (spec) openReportPdf(spec);
+  };
+
+  async exportToExcel() {
+    const spec = await this.spec();
+    if (spec) await downloadReportExcel(spec);
   }
 }
 
