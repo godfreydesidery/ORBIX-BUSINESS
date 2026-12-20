@@ -8,15 +8,17 @@
             </div>
             <div class="card-body widget-body"> 
 
-                <div class="row">
-                    <div class="col-sm-12">
+                <div class="row mb-3">
+                    <div class="col-sm-6">
                         <button type="button" class="btn btn-outline-success btn-round-custom" (click)="clearMaintenanceIssueTypeData()" data-toggle="modal" data-target="#parkingZone-modal">New Type</button>
-                    <br><br>
+                    </div>
+                    <div class="col-sm-6">
+                        <input type="text" class="form-control" placeholder="Search code, name, company…" [(ngModel)]="filterRecords" (ngModelChange)="searchChanged()" autocomplete="off">
                     </div>
                 </div>
 
                 <div class="table-responsive">
-                    <table class="table">
+                    <table class="table table-bordered table-striped table-sm">
                         <thead>
                             <tr>
                                 <th>SN</th>
@@ -28,7 +30,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @for (v of maintenanceIssueTypes; track v.id) {
+                            @for (v of filteredIssueTypes | paginate: { itemsPerPage: pageSize, currentPage: page }; track v.id) {
                                 <tr>
                                     <td>{{v.sn}}</td>
                                     <td>{{v.code}}</td>
@@ -44,6 +46,8 @@
                             }
                         </tbody>
                     </table>
+                    <div class="alert alert-info text-center" *ngIf="filteredIssueTypes.length === 0">{{ filterRecords.trim() ? 'No issue type matches the search' : 'No issue types yet' }}</div>
+                    <pagination-controls *ngIf="filteredIssueTypes.length > pageSize" (pageChange)="page = $event"></pagination-controls>
                 </div>
 
             </div>

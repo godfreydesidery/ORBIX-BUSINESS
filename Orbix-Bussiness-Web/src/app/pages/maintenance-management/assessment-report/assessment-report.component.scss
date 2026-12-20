@@ -1,0 +1,35 @@
+// Export PDF, Export Excel and Run on the right of the filters, as in the sketch
+.report-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+// The total of the amounts shown, at the top right
+.total-box {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+
+  span {
+    color: #6c757d;
+  }
+
+  b {
+    font-size: 1.4rem;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    padding: 2px 12px;
+  }
+}
+
+.num {
+  text-align: right;
+}
+
+.total-row td {
+  font-weight: bold;
+}

@@ -136,6 +136,13 @@
                                         <label>Reference No</label>
                                         <input type="text" class="form-control" [(ngModel)]="payRefNo" placeholder="Transaction reference" autocomplete="off">
                                     </div>
+                                    <!-- The whole due, or a part of it: a part payment leaves a balance on the bills -->
+                                    <div class="form-group">
+                                        <label>Amount Received</label>
+                                        <input type="number" class="form-control" [(ngModel)]="amountReceived" min="0" [max]="totalBillReceivable" (input)="onInput($event)">
+                                        <small class="text-warning d-block" *ngIf="partialPayment && amountReceived > 0">Part payment: a balance of {{ balanceAfterPayment | number:'1.2-2' }} will remain</small>
+                                        <small class="text-danger d-block" *ngIf="amountReceived > totalBillReceivable">More than the total due</small>
+                                    </div>
                                 </div>
                             </ng-container>
 

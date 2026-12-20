@@ -21,7 +21,7 @@
                     <div class="row mb-2">
                         <div class="col-md-6"><h5 class="mb-0">Maintenance jobs in the yard</h5></div>
                         <div class="col-md-6">
-                            <input type="text" class="form-control" placeholder="Search chassis, owner, job no…" [(ngModel)]="filterRecords" (keyup.enter)="searchJobs()" (input)="searchJobs()">
+                            <input type="text" class="form-control" placeholder="Search reg no, chassis, owner, job no…" [(ngModel)]="filterRecords" (keyup.enter)="searchJobs()" (input)="searchJobs()">
                         </div>
                     </div>
                     <div class="table-responsive">
@@ -83,22 +83,22 @@
                     <div class="form-card" *ngIf="formKind === 'existing'">
                         <div class="form-card-header">
                             <span class="step"><i class="fa fa-search"></i></span>
-                            <div><div class="form-card-title">Find the vehicle</div><div class="form-card-sub">Search by chassis number</div></div>
+                            <div><div class="form-card-title">Find the vehicle</div><div class="form-card-sub">Search by chassis or registration number</div></div>
                         </div>
                         <div class="form-card-body">
                         <div class="row" *ngIf="!vehicleEquipmentId">
                             <div class="col-lg-6 search-box">
-                                <input type="text" class="form-control" [(ngModel)]="searchTerm" (input)="searchVehicles()" placeholder="Type at least 3 characters of the chassis number…" autocomplete="off">
+                                <input type="text" class="form-control" [(ngModel)]="searchTerm" (input)="searchVehicles()" placeholder="Type at least 3 characters of the chassis or registration number…" autocomplete="off">
                                 <div class="dropdown-menu show mt-1 search-results" *ngIf="searchResults.length > 0">
                                     <button type="button" class="dropdown-item" *ngFor="let v of searchResults; trackBy: trackById" (click)="chooseVehicle(v)">
-                                        <b>{{ v.chasisNo }}</b> · {{ v.vehicleEquipmentTypeName }} · {{ v.vehicleEquipmentColor }} <span class="text-muted" *ngIf="v.registrationNo">· {{ v.registrationNo }}</span>
+                                        <b>{{ v.chasisNo || v.registrationNo }}</b> · {{ v.vehicleEquipmentTypeName }} · {{ v.vehicleEquipmentColor }} <span class="text-muted" *ngIf="v.registrationNo && v.chasisNo">· {{ v.registrationNo }}</span>
                                     </button>
                                 </div>
                             </div>
                         </div>
                         <div *ngIf="vehicleEquipmentId" class="chosen-vehicle">
-                            <span><i class="fa fa-car"></i> <b>{{ chasisNo }}</b> · {{ vehicleEquipmentTypeName }}<ng-container *ngIf="vehicleEquipmentColor"> · <span class="swatch" [style.background]="colourSwatch(vehicleEquipmentColor)"></span>{{ colourLabel(vehicleEquipmentColor) }}</ng-container></span>
-                            <az-maintenance-history [chasisNo]="chasisNo"></az-maintenance-history>
+                            <span><i class="fa fa-car"></i> <b>{{ vehicleLabel }}</b> · {{ vehicleEquipmentTypeName }}<ng-container *ngIf="vehicleEquipmentColor"> · <span class="swatch" [style.background]="colourSwatch(vehicleEquipmentColor)"></span>{{ colourLabel(vehicleEquipmentColor) }}</ng-container></span>
+                            <az-maintenance-history [chasisNo]="chasisNo" [registrationNo]="registrationNo"></az-maintenance-history>
                             <button type="button" class="btn btn-outline-success btn-round-custom text-nowrap" (click)="changeVehicle()"><i class="fa fa-exchange"></i> Choose another vehicle</button>
                         </div>
                         </div>
@@ -194,10 +194,10 @@
                                     </div>
                                     <div class="form-card-body row">
                                         <div class="col-md-6 form-group">
-                                            <label>Chassis No<span class="req">*</span></label>
+                                            <label>Chassis No</label>
                                             <div class="icon-field">
                                                 <i class="fa fa-barcode"></i>
-                                                <input type="text" class="form-control" [(ngModel)]="chasisNo" placeholder="Chassis number" [readonly]="formKind === 'existing'" autocomplete="off">
+                                                <input type="text" class="form-control" [(ngModel)]="chasisNo" placeholder="Chassis number, or enter the Reg No" [readonly]="formKind === 'existing'" autocomplete="off">
                                             </div>
                                         </div>
                                         <div class="col-md-6 form-group">
@@ -314,7 +314,7 @@
                             <button type="button" class="btn btn-warning btn-round-custom btn-sm text-nowrap" (click)="editJob()" [disabled]="!jobOpen" [title]="jobOpen ? 'Edit the details' : 'Reopen the job card to edit'">
                                 <i class="fa fa-pencil"></i> Edit
                             </button>
-                            <az-maintenance-history [chasisNo]="job.chasisNo" [backParams]="{ id: job.id }" [small]="true"></az-maintenance-history>
+                            <az-maintenance-history [chasisNo]="job.chasisNo" [registrationNo]="job.registrationNo" [backParams]="{ id: job.id }" [small]="true"></az-maintenance-history>
                             <button type="button" class="btn btn-outline-danger btn-round-custom btn-sm text-nowrap" (click)="checkOut(job)"
                                     [disabled]="saving || checkOutProblem(job) !== ''" [title]="checkOutProblem(job) || 'The vehicle leaves the yard'">
                                 <i class="fa fa-sign-out"></i> Check Out
@@ -390,7 +390,7 @@
                             <table class="table table-sm table-bordered info-table">
                                 <tbody>
                                     <tr><th>Registration No</th><td>{{ job.registrationNo || '—' }}</td></tr>
-                                    <tr><th>Chassis No</th><td>{{ job.chasisNo }}</td></tr>
+                                    <tr><th>Chassis No</th><td>{{ job.chasisNo || '—' }}</td></tr>
                                     <tr><th>Vehicle Type</th><td>{{ job.vehicleEquipmentTypeName }}</td></tr>
                                     <tr *ngIf="job.vehicleEquipmentColor"><th>Colour</th><td><span class="swatch" [style.background]="colourSwatch(job.vehicleEquipmentColor)"></span> {{ colourLabel(job.vehicleEquipmentColor) }}</td></tr>
                                     <tr *ngIf="job.cardNo"><th>Card No</th><td>{{ job.cardNo }}</td></tr>

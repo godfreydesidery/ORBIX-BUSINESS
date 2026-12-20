@@ -33,6 +33,16 @@ public interface VehicleEquipmentRepository extends JpaRepository<VehicleEquipme
 			+ " AND NOT EXISTS (SELECT p.id FROM Parking p WHERE p.vehicleEquipment = v) ORDER BY v.id DESC")
 	List<VehicleEquipment> findAwaitingInspection(@Param("chasisNo") String chasisNo, @Param("branch") Branch branch);
 
+	/** The same, for a vehicle with no chassis number: found by its reg number */
+	@Query("SELECT v FROM VehicleEquipment v WHERE v.registrationNo = :registrationNo AND (v.chasisNo IS NULL OR v.chasisNo = '') AND v.branch = :branch"
+			+ " AND NOT EXISTS (SELECT p.id FROM Parking p WHERE p.vehicleEquipment = v) ORDER BY v.id DESC")
+	List<VehicleEquipment> findAwaitingInspectionByRegistrationNo(@Param("registrationNo") String registrationNo, @Param("branch") Branch branch);
+
 	List<VehicleEquipment> findAllByBranchAndChasisNoContainingIgnoreCase(Branch userBranch, String chasisNoLike);
+
+	/** Vehicles of the branch whose chassis or registration number contains the text, newest first */
+	@Query("SELECT v FROM VehicleEquipment v WHERE v.branch = :branch"
+			+ " AND (LOWER(v.chasisNo) LIKE LOWER(CONCAT('%', :text, '%')) OR LOWER(v.registrationNo) LIKE LOWER(CONCAT('%', :text, '%'))) ORDER BY v.id DESC")
+	List<VehicleEquipment> findAllByBranchAndChasisOrRegistrationNoContaining(@Param("branch") Branch branch, @Param("text") String text);
 
 }

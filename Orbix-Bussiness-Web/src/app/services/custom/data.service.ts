@@ -7,6 +7,7 @@ import { finalize, lastValueFrom } from 'rxjs';
 import { environment } from 'src/environments/environment';
 //import { ICompanyProfile } from '../domain/company';
 import { AuthService } from 'src/app/auth.service';
+import { logoDataUrl } from 'src/app/common/utils/logo';
 
 const API_URL = environment.apiUrl;
 
@@ -101,17 +102,19 @@ export class DataService {
 
   async getLogo() : Promise<string> {
     const token = this.auth.user?.access_token
-    if (this.cachedLogo !== '' && this.cachedLogoToken === token) {
+    if (this.cachedLogoToken !== '' && this.cachedLogoToken === token) {
       return this.cachedLogo
     }
     var logo : any = ''
-    await this.http.get<ICompany>(API_URL+'/company_profile/get_logo')
+    let options = {
+      headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
+    }
+    await this.http.get<ICompany>(API_URL+'/company_profile/get_logo', options)
     .toPromise()
     .then(
       res => {
-        var retrieveResponse : any = res
-        var base64Data = retrieveResponse.logo
-        logo = 'data:image/png;base64,'+base64Data
+        // '' when no PNG or JPEG logo is saved: the documents are then printed without one, instead of blank
+        logo = logoDataUrl((res as any)?.logo)
         this.cachedLogo = logo
         this.cachedLogoToken = token
       }

@@ -82,6 +82,9 @@ public interface ParkingRepository extends JpaRepository<Parking, Long> {
 	//boolean existsByChasisNoAndStatus(String chasisNo, String string);
 
 	boolean existsByChasisNoAndStatusIn(String chasisNo, List<String> statuses);
+
+	/** A vehicle with no chassis number is known by its reg number */
+	boolean existsByRegistrationNoAndStatusIn(String registrationNo, List<String> statuses);
 	
 	
 	@Query(value = 
@@ -110,14 +113,16 @@ public interface ParkingRepository extends JpaRepository<Parking, Long> {
 		List<Object[]> getMonthlyStats(@Param("year") int year);
 
 	// Report rows read only the columns the report shows, instead of loading whole entities with their eager relations
-	@Query("SELECT p.chasisNo AS chasisNo, t.name AS vehicleEquipmentTypeName, p.createdDateTime AS createdDateTime, u.nickname AS createdByNickname, p.hasKeys AS hasKeys FROM Parking p LEFT JOIN p.vehicleEquipmentType t LEFT JOIN p.createdByUser u WHERE p.createdDateTime BETWEEN :from AND :to AND p.status IN :statuses")
+	@Query("SELECT p.chasisNo AS chasisNo, t.name AS vehicleEquipmentTypeName, p.createdDateTime AS createdDateTime, u.nickname AS createdByNickname, p.hasKeys AS hasKeys,"
+			+ " p.vehicleEquipmentName AS vehicleEquipmentName, p.registrationNo AS registrationNo, p.ownerFirstName AS ownerFirstName, p.ownerLastName AS ownerLastName, p.ownerPhoneNo AS ownerPhoneNo FROM Parking p LEFT JOIN p.vehicleEquipmentType t LEFT JOIN p.createdByUser u WHERE p.createdDateTime BETWEEN :from AND :to AND p.status IN :statuses")
 	List<IParkingRegistration> getRegistrationReport(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("statuses") List<String> statuses);
 
-	@Query("SELECT p.chasisNo AS chasisNo, t.name AS vehicleEquipmentTypeName, p.createdDateTime AS createdDateTime, u.nickname AS createdByNickname, p.hasKeys AS hasKeys FROM Parking p LEFT JOIN p.vehicleEquipmentType t LEFT JOIN p.createdByUser u WHERE p.createdByUser = :user AND p.createdDateTime BETWEEN :from AND :to AND p.status IN :statuses")
+	@Query("SELECT p.chasisNo AS chasisNo, t.name AS vehicleEquipmentTypeName, p.createdDateTime AS createdDateTime, u.nickname AS createdByNickname, p.hasKeys AS hasKeys,"
+			+ " p.vehicleEquipmentName AS vehicleEquipmentName, p.registrationNo AS registrationNo, p.ownerFirstName AS ownerFirstName, p.ownerLastName AS ownerLastName, p.ownerPhoneNo AS ownerPhoneNo FROM Parking p LEFT JOIN p.vehicleEquipmentType t LEFT JOIN p.createdByUser u WHERE p.createdByUser = :user AND p.createdDateTime BETWEEN :from AND :to AND p.status IN :statuses")
 	List<IParkingRegistration> getRegistrationReportByCreatedByUser(@Param("user") User user, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("statuses") List<String> statuses);
 
 	// Search on the columns the parking lists show (p is the parking, t its vehicle or equipment type)
-	String PARKING_SEARCH = "(:search = '%%' OR LOWER(p.no) LIKE :search OR LOWER(p.chasisNo) LIKE :search"
+	String PARKING_SEARCH = "(:search = '%%' OR LOWER(p.no) LIKE :search OR LOWER(p.chasisNo) LIKE :search OR LOWER(p.registrationNo) LIKE :search"
 			+ " OR LOWER(p.ownerFirstName) LIKE :search OR LOWER(p.ownerMiddleName) LIKE :search OR LOWER(p.ownerLastName) LIKE :search"
 			+ " OR LOWER(p.ownerPhoneNo) LIKE :search OR LOWER(p.agentName) LIKE :search OR LOWER(p.cardNo) LIKE :search"
 			+ " OR LOWER(p.billingType) LIKE :search OR LOWER(p.status) LIKE :search OR LOWER(t.name) LIKE :search)";
@@ -155,4 +160,9 @@ interface IParkingRegistration {
 	LocalDateTime getCreatedDateTime();
 	String getCreatedByNickname();
 	boolean getHasKeys();
+	String getVehicleEquipmentName();
+	String getRegistrationNo();
+	String getOwnerFirstName();
+	String getOwnerLastName();
+	String getOwnerPhoneNo();
 }

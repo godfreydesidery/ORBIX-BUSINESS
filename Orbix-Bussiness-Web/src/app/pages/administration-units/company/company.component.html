@@ -174,7 +174,8 @@
                             <div *ngIf="retrievedImage" style="height: 3cm; width: 3cm;">
                                 <img class="img-fluid img-thumbnail" [src]="retrievedImage">
                             </div>
-                            <input type="file" (change)="onFileChanged($event)" [(ngModel)]="logo">
+                            <input type="file" accept="image/png,image/jpeg" (change)="onFileChanged($event)" [(ngModel)]="logo">
+                            <small class="text-muted d-block">PNG or JPEG: it is printed on the reports and invoices</small>
                             <hr>
                             <input type="button" *ngIf="logo != null" (click)="onUpload()" value="Upload Logo">
                         </div>
