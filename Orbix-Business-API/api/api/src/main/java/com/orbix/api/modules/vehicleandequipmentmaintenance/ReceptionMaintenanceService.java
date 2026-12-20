@@ -84,12 +84,11 @@ public class ReceptionMaintenanceService {
 			}
 			// The chassis is the vehicle's, not what was typed
 			request.setChasisNo(vehicleEquipment.getChasisNo());
+			if(trim(request.getRegistrationNo()).isEmpty()) request.setRegistrationNo(vehicleEquipment.getRegistrationNo());
 		}
 		validate(request);
-		String chasisNo = request.getChasisNo().trim();
-		if(maintenanceRepository.existsByChasisNoAndStatusIn(chasisNo, OPEN_MAINTENANCE)) {
-			throw new InvalidOperationException("Chassis " + chasisNo + " is already in maintenance: open it from the list instead");
-		}
+		String chasisNo = trim(request.getChasisNo());
+		assertNotInMaintenance(chasisNo, trim(request.getRegistrationNo()), null);
 		VehicleEquipmentType type = findType(request.getVehicleEquipmentTypeName(), company);
 		LocalDateTime now = dayService.getTimeStamp();
 
@@ -151,11 +150,8 @@ public class ReceptionMaintenanceService {
 		Maintenance maintenance = findReceptionJob(request.getId(), httpRequest);
 		openJobCard(maintenance); // closed: reopen it first
 		validate(request);
-		String chasisNo = request.getChasisNo().trim();
-		if(!chasisNo.equalsIgnoreCase(trim(maintenance.getChasisNo()))
-				&& maintenanceRepository.existsByChasisNoAndStatusIn(chasisNo, OPEN_MAINTENANCE)) {
-			throw new InvalidOperationException("Chassis " + chasisNo + " is already in maintenance");
-		}
+		String chasisNo = trim(request.getChasisNo());
+		assertNotInMaintenance(chasisNo, trim(request.getRegistrationNo()), maintenance);
 		VehicleEquipmentType type = findType(request.getVehicleEquipmentTypeName(), userService.getUserCompany(httpRequest));
 		copyForm(request, maintenance, type);
 		maintenance.setChasisNo(chasisNo);
@@ -356,12 +352,12 @@ public class ReceptionMaintenanceService {
 		return single(maintenanceRepository.findById(id).orElseThrow(() -> new NotFoundException("Maintenance not found")));
 	}
 
-	/** Maintenance history: every maintenance of the chassis, reception and workshop, newest first */
-	public List<MaintenanceRecordDTO> history(String chasisNo, HttpServletRequest httpRequest) {
-		if(trim(chasisNo).isEmpty()) throw new InvalidEntryException("Chassis number not specified");
+	/** Maintenance history: every maintenance of the chassis (or, with no chassis, of the registration number), reception and workshop, newest first */
+	public List<MaintenanceRecordDTO> history(String chasisNo, String registrationNo, HttpServletRequest httpRequest) {
+		if(trim(chasisNo).isEmpty() && trim(registrationNo).isEmpty()) throw new InvalidEntryException("Chassis or registration number not specified");
 		Long companyId = userService.getUserCompany(httpRequest).getId();
 		List<MaintenanceRecordDTO> records = new ArrayList<>();
-		for(Maintenance maintenance : maintenanceRepository.findAllByChasisNoNewestFirst(chasisNo.trim())) {
+		for(Maintenance maintenance : visitsOf(chasisNo, registrationNo)) {
 			if(maintenance.getBranch() != null && Objects.equals(maintenance.getBranch().getCompany().getId(), companyId)) {
 				records.add(record(maintenance));
 			}
@@ -453,16 +449,36 @@ public class ReceptionMaintenanceService {
 		MaintenanceRecordDTO record = record(maintenance);
 		record.setLastVisitAt("");
 		record.setLastVisitNo("");
-		if(!trim(maintenance.getChasisNo()).isEmpty()) {
-			for(Maintenance previous : maintenanceRepository.findAllByChasisNoNewestFirst(maintenance.getChasisNo().trim())) {
-				if(previous.getId() < maintenance.getId()) {
-					record.setLastVisitAt(format(previous.getCheckedInDateTime() != null ? previous.getCheckedInDateTime() : previous.getCreatedDateTime()));
-					record.setLastVisitNo(previous.getNo());
-					break;
-				}
+		for(Maintenance previous : visitsOf(maintenance.getChasisNo(), maintenance.getRegistrationNo())) {
+			if(previous.getId() < maintenance.getId()) {
+				record.setLastVisitAt(format(previous.getCheckedInDateTime() != null ? previous.getCheckedInDateTime() : previous.getCreatedDateTime()));
+				record.setLastVisitNo(previous.getNo());
+				break;
 			}
 		}
 		return record;
+	}
+
+	/** A vehicle is known by its chassis number, or by its registration number when it has no chassis number */
+	private List<Maintenance> visitsOf(String chasisNo, String registrationNo) {
+		if(!trim(chasisNo).isEmpty()) return maintenanceRepository.findAllByChasisNoNewestFirst(trim(chasisNo));
+		if(!trim(registrationNo).isEmpty()) return maintenanceRepository.findAllByRegistrationNoNewestFirst(trim(registrationNo));
+		return new ArrayList<>();
+	}
+
+	/** A vehicle can be in only one open maintenance at a time; current is the job being edited, if any */
+	private void assertNotInMaintenance(String chasisNo, String registrationNo, Maintenance current) {
+		if(!chasisNo.isEmpty()) {
+			boolean same = current != null && chasisNo.equalsIgnoreCase(trim(current.getChasisNo()));
+			if(!same && maintenanceRepository.existsByChasisNoAndStatusIn(chasisNo, OPEN_MAINTENANCE)) {
+				throw new InvalidOperationException("Chassis " + chasisNo + " is already in maintenance: open it from the list instead");
+			}
+		} else if(!registrationNo.isEmpty()) {
+			boolean same = current != null && registrationNo.equalsIgnoreCase(trim(current.getRegistrationNo()));
+			if(!same && maintenanceRepository.existsByRegistrationNoAndStatusIn(registrationNo, OPEN_MAINTENANCE)) {
+				throw new InvalidOperationException("Registration " + registrationNo + " is already in maintenance: open it from the list instead");
+			}
+		}
 	}
 
 	private MaintenanceRecordDTO record(Maintenance maintenance) {
@@ -550,7 +566,10 @@ public class ReceptionMaintenanceService {
 	}
 
 	private void validate(MaintenanceRequestDTO request) {
-		if(trim(request.getChasisNo()).isEmpty()) throw new InvalidEntryException("Enter the chassis number");
+		// The chassis number is optional, but the vehicle must be identifiable by one or the other
+		if(trim(request.getChasisNo()).isEmpty() && trim(request.getRegistrationNo()).isEmpty()) {
+			throw new InvalidEntryException("Enter the chassis number or the registration number");
+		}
 		if(trim(request.getVehicleEquipmentTypeName()).isEmpty()) throw new InvalidEntryException("Choose the vehicle type");
 		// Required by the database
 		if(trim(request.getOwnerFirstName()).isEmpty() || trim(request.getOwnerLastName()).isEmpty()) {

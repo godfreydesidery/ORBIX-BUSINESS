@@ -35,4 +35,9 @@ public interface VehicleEquipmentRepository extends JpaRepository<VehicleEquipme
 
 	List<VehicleEquipment> findAllByBranchAndChasisNoContainingIgnoreCase(Branch userBranch, String chasisNoLike);
 
+	/** Vehicles of the branch whose chassis or registration number contains the text, newest first */
+	@Query("SELECT v FROM VehicleEquipment v WHERE v.branch = :branch"
+			+ " AND (LOWER(v.chasisNo) LIKE LOWER(CONCAT('%', :text, '%')) OR LOWER(v.registrationNo) LIKE LOWER(CONCAT('%', :text, '%'))) ORDER BY v.id DESC")
+	List<VehicleEquipment> findAllByBranchAndChasisOrRegistrationNoContaining(@Param("branch") Branch branch, @Param("text") String text);
+
 }

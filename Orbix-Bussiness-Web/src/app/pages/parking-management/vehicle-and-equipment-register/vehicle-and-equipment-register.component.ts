@@ -729,7 +729,7 @@ export class VehicleEquipmentRegisterComponent {
     if (!this.driverName?.trim()) return 'Driver name is required'
     if (!this.vehicleEquipmentTypeName) return 'Vehicle type is required'
     if (this.vehicleEquipmentCategory !== 'IN-TRANSIT' && this.vehicleEquipmentCategory !== 'LOCAL') return 'Select the category'
-    if (!this.chasisNo?.trim()) return 'Chassis number is required'
+    if (!this.chasisNo?.trim() && !this.registrationNo?.trim()) return 'Enter the chassis number or the reg number'
     if (this.deviceStatus === 'ATTACHED' && !(this.deviceCount && this.deviceCount >= 1)) return 'Enter the number of tracking devices attached'
     if (this.deviceStatus === 'ATTACHED' && this.isNewInspection() && !this.deviceReference.trim()) return 'Enter the device reference'
     if (!this.bodyCondition?.trim()) return 'Body condition is required'

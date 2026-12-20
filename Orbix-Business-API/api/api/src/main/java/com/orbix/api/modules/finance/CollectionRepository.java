@@ -422,6 +422,7 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 		            "maintenances.card_no AS cardNo, " +
 		            "maintenances.owner_phone_no AS ownerPhoneNo, " +
 		            "maintenances.chasis_no AS chasisNo, " +
+		            "maintenances.registration_no AS registrationNo, " +
 		            "maintenances.created_date_time AS createdDateTime, " +
 		            "maintenance_job_card_issue_bill_receivables.qty AS days, " +
 		            "maintenance_job_card_issue_bill_receivables.discount AS discount, " +
@@ -653,6 +654,7 @@ interface IBondItemCollection {
 
 interface IMaintenanceCollection {
 	String getIssueName();
+    String getRegistrationNo();
     String getAmount();
     String getPayCode();
     String getDateTime();

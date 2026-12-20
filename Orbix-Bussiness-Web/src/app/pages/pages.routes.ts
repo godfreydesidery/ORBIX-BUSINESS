@@ -390,6 +390,12 @@ export const routes: Routes = [
         canActivate : [AuthGuard]
       },
       {
+        path : 'maintenance-management/assessment-report',
+        loadComponent: () => import('./maintenance-management/assessment-report/assessment-report.component').then(c => c.AssessmentReportComponent),
+        data : { privileges : ['RPRT-MTNC'], breadcrumb : 'Maintenance/Assessment Report'},
+        canActivate : [AuthGuard]
+      },
+      {
         path : 'maintenance-management/reception-maintenance',
         loadComponent: () => import('./maintenance-management/reception-maintenance/reception-maintenance.component').then(c => c.ReceptionMaintenanceComponent),
         data : { breadcrumb : 'Reception/Maintenance'},

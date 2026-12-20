@@ -276,10 +276,16 @@
                                             <button type="button" [class.active]="vehicleEquipmentCategory === 'LOCAL'" (click)="vehicleEquipmentCategory = 'LOCAL'"><i class="fa fa-home"></i> Local</button>
                                         </div>
                                     </div>
+                                    <!-- Chassis No or Reg No: at least one of them -->
                                     <div class="col-lg-3 col-md-6 form-group">
-                                        <label>Chassis No / Reg No<span class="req">*</span></label>
+                                        <label>Chassis No</label>
                                         <div class="icon-field"><i class="fa fa-barcode"></i>
                                             <input type="text" class="form-control" [(ngModel)]="chasisNo" placeholder="e.g. NZE121-1234567" autocomplete="off"></div>
+                                    </div>
+                                    <div class="col-lg-3 col-md-6 form-group">
+                                        <label>Reg No</label>
+                                        <div class="icon-field"><i class="fa fa-car"></i>
+                                            <input type="text" class="form-control" [(ngModel)]="registrationNo" placeholder="e.g. T 123 ABC" autocomplete="off"></div>
                                     </div>
                                     <div class="col-lg-3 col-md-6 form-group">
                                         <label>Colour</label>

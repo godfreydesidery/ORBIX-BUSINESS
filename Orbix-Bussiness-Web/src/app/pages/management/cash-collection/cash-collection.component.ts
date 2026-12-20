@@ -825,7 +825,7 @@ export class CashCollectionComponent {
         { text: element.vehicleEquipmentName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: `${element.ownerFirstName || ''} ${element.ownerLastName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.chasisNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
+        { text: (element.createdDateTime || '').substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.days || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
         { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
         { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
@@ -914,7 +914,7 @@ export class CashCollectionComponent {
         { text: element.vehicleEquipmentName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: `${element.ownerFirstName || ''} ${element.ownerLastName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.chasisNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
+        { text: (element.createdDateTime || '').substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.serviceDescription || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.qty || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
         { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
@@ -998,7 +998,7 @@ export class CashCollectionComponent {
       report.push([
         { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.productName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.dateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
+        { text: (element.dateTime || '').substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.qty || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
         { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
         { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
@@ -1157,11 +1157,11 @@ export class CashCollectionComponent {
         { text: element.goodName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: `${element.ownerFirstName || ''} ${element.ownerLastName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.ownerPhoneNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
+        { text: (element.createdDateTime || '').substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.days || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
         { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
         { text: (Number(element.discount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.dateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
+        { text: (element.dateTime || '').substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
       ]);
     });
@@ -1244,11 +1244,11 @@ export class CashCollectionComponent {
         { text: element.bondItemName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: `${element.ownerFirstName || ''} ${element.ownerLastName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.ownerPhoneNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
+        { text: (element.createdDateTime || '').substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.days || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
         { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
         { text: (Number(element.discount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.dateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
+        { text: (element.dateTime || '').substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.bondZoneName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
       ]);
@@ -1316,6 +1316,7 @@ export class CashCollectionComponent {
       { text: 'Issue', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
       { text: 'Vehicle', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
       { text: 'Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
+      { text: 'Reg No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
       { text: 'Chassis No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
       { text: 'Date Registered', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
       { text: 'Days', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
@@ -1333,8 +1334,9 @@ export class CashCollectionComponent {
         { text: element.issueName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.vehicleEquipmentName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: `${element.ownerFirstName || ''} ${element.ownerLastName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
+        { text: element.registrationNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.chasisNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
+        { text: (element.createdDateTime || '').substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.days || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
         { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
         { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
@@ -1344,6 +1346,7 @@ export class CashCollectionComponent {
     // Add summary row
     report.push([
       { text: '' },
+      {},
       {},
       {},
       {},
@@ -1374,7 +1377,7 @@ export class CashCollectionComponent {
         { text: fromTo, fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
         {
           table: {
-            widths: [25, 75, 100, 100, 100, 60, 50, 80, 80],
+            widths: [25, 70, 85, 90, 65, 90, 60, 30, 70, 70],
             body: report,
           },
         },
@@ -1418,7 +1421,7 @@ export class CashCollectionComponent {
         { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: `${element.ownerFirstName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.regNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
+        { text: (element.createdDateTime || '').substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
         { text: element.weightOne || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.weightTwo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
@@ -1509,7 +1512,7 @@ export class CashCollectionComponent {
         { text: element.regNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.serviceName, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
+        { text: (element.createdDateTime || '').substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
         { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
       ]);
     });

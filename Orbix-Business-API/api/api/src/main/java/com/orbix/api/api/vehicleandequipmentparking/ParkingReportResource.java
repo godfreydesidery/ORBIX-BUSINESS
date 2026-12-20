@@ -141,6 +141,11 @@ public class ParkingReportResource {
 			registrationResponse.setRegisteredDate(parking.getCreatedDateTime().toString());
 			registrationResponse.setRegisteredBy(parking.getCreatedByNickname());
 			registrationResponse.setKeyStatus(parking.getHasKeys() ? "YES" : "NO");
+			String vehicleName = parking.getVehicleEquipmentName() == null ? "" : parking.getVehicleEquipmentName().trim();
+			registrationResponse.setVehicleName(vehicleName.isEmpty() ? parking.getVehicleEquipmentTypeName() : vehicleName);
+			registrationResponse.setRegistrationNo(parking.getRegistrationNo());
+			registrationResponse.setOwnerName(String.join(" ", parking.getOwnerFirstName() == null ? "" : parking.getOwnerFirstName(), parking.getOwnerLastName() == null ? "" : parking.getOwnerLastName()).trim());
+			registrationResponse.setPhoneNo(parking.getOwnerPhoneNo());
 			registrationResponse.setSn(String.valueOf(sn));
 			registrationResponses.add(registrationResponse);
 			sn++;
@@ -353,6 +358,10 @@ class RegistrationResponseDTO{
 	String keyStatus;
 	String registeredDate;
 	String registeredBy;	
+	String vehicleName;
+	String registrationNo;
+	String ownerName;
+	String phoneNo;
 }
 
 @Data

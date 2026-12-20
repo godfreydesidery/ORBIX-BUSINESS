@@ -291,6 +291,7 @@
                                             <th>Owner</th>
                                             <th>Phone</th>
                                             <th>Card No</th>
+                                            <th>Reg No</th>
                                             <th>Chassis No</th>
                                             <th>Registered</th>
                                             <th class="num">Days</th>
@@ -307,6 +308,7 @@
                                             <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
                                             <td>{{p.ownerPhoneNo}}</td>
                                             <td>{{p.cardNo}}</td>
+                                            <td>{{p.registrationNo}}</td>
                                             <td>{{p.chasisNo}}</td>
                                             <td class="nowrap">{{p.createdDateTime}}</td>
                                             <td class="num">{{p.days}}</td>
@@ -317,7 +319,7 @@
                                     </tbody>
                                     <tfoot>
                                         <tr class="total-row">
-                                            <td colspan="9">Total</td>
+                                            <td colspan="10">Total</td>
                                             <td class="num">{{totalMaintenanceCashCollections | currency:'':''}}</td>
                                             <td colspan="2"></td>
                                         </tr>

@@ -1,0 +1,84 @@
+<div class="row bottom-30">
+    <div class="col">
+        <div widget class="card">
+            <div class="card-header">
+                <span>Assessment Report</span>
+            </div>
+            <div class="card-body widget-body">
+
+                <div class="row align-items-end">
+                    <div class="col-lg-2 col-md-4 form-group">
+                        <label>From</label>
+                        <input type="date" class="form-control" [(ngModel)]="from">
+                    </div>
+                    <div class="col-lg-2 col-md-4 form-group">
+                        <label>To</label>
+                        <input type="date" class="form-control" [(ngModel)]="to">
+                    </div>
+                    <div class="col-lg-3 col-md-4 form-group">
+                        <label>Technician</label>
+                        <select class="form-control" [(ngModel)]="technician" (ngModelChange)="technicianChanged()">
+                            <option value="">All technicians</option>
+                            <option *ngFor="let t of technicians" [value]="t">{{ t }}</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-5 form-group report-actions">
+                        <button class="btn btn-outline-danger btn-round-custom" (click)="exportPdf()"><i class="fa fa-file-pdf-o"></i> Export PDF</button>
+                        <button class="btn btn-outline-success btn-round-custom" (click)="exportExcel()"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                        <button class="btn btn-primary btn-round-custom" (click)="run()" [disabled]="loading"><i class="fa fa-refresh"></i> Run</button>
+                    </div>
+                </div>
+
+                <!-- The total of the amounts shown, as in the sketch -->
+                <div class="total-box" *ngIf="shown.length > 0">
+                    <span>{{ technician || 'All technicians' }} · {{ shown.length }} {{ shown.length === 1 ? 'job' : 'jobs' }}</span>
+                    <b>{{ money(total) }}/=</b>
+                </div>
+
+                <div class="table-responsive" *ngIf="shown.length > 0">
+                    <table class="table table-sm table-bordered table-striped">
+                        <thead>
+                            <tr>
+                                <th>SN</th>
+                                <th>Vehicle Name</th>
+                                <th>Reg No</th>
+                                <th>Owner Name</th>
+                                <th>Phone No</th>
+                                <th>Issue</th>
+                                <th class="num">Amount</th>
+                                <th class="num">Paid</th>
+                                <th>Technician</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let r of shown | paginate: { itemsPerPage: pageSize, currentPage: page }">
+                                <td>{{ r.sn }}</td>
+                                <td>{{ r.vehicleName }}</td>
+                                <td>{{ r.registrationNo || r.chasisNo }}</td>
+                                <td>{{ r.ownerName }}</td>
+                                <td>{{ r.phoneNo }}</td>
+                                <td>{{ r.issue }}</td>
+                                <td class="num">{{ money(r.amount) }}</td>
+                                <td class="num">{{ money(r.paid) }}</td>
+                                <td>{{ r.technician }}</td>
+                                <td class="text-nowrap">{{ r.date }}</td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr class="total-row">
+                                <td colspan="6" class="num">Total</td>
+                                <td class="num">{{ money(total) }}</td>
+                                <td class="num">{{ money(totalPaid) }}</td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                    <pagination-controls *ngIf="shown.length > pageSize" (pageChange)="page = $event"></pagination-controls>
+                </div>
+                <div class="alert alert-info text-center" *ngIf="!loading && shown.length === 0">No maintenance work billed in this period{{ technician ? ' by ' + technician : '' }}</div>
+
+            </div>
+        </div>
+    </div>
+</div>
