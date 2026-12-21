@@ -1,209 +1,154 @@
-import { CommonModule, formatDate } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { CommonModule } from '@angular/common';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { PosReceiptPrinterService } from '@services/custom/pos-receipt-printer.service';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { AuthService } from 'src/app/auth.service';
-import { SearchFilterPipe } from 'src/app/custom-pipes/search-filter';
-import { HttpHeaders } from '@angular/common/http';
-
-// pdfmake and its fonts are loaded globally (angular.json scripts); use that instance instead of bundling a second copy
-declare var pdfMake: any;
-
-import { environment } from 'src/environments/environment';
-import { ICashCollection, IParkingCashCollection, IParkingServiceCashCollection } from 'src/app/domain/cash-collection';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { DataService } from '@services/custom/data.service';
 import { trackById } from 'src/app/common/utils/track-by-id';
+import { environment } from 'src/environments/environment';
 
-
+import { ReportSpec, downloadReportPdf, downloadReportExcel } from 'src/app/common/utils/report-export';
 
 const API_URL = environment.apiUrl;
+
+/** Vehicles registered for parking in a period, optionally by one user: Run, then Export PDF or Excel */
 @Component({
   selector: 'az-vehicle-registration-report',
   standalone: true,
   imports: [
     FormsModule,
     CommonModule,
-    SearchFilterPipe,
     NgxPaginationModule,
-    RouterModule
   ],
   templateUrl: './vehicle-registration-report.component.html',
   styleUrl: './vehicle-registration-report.component.scss'
 })
 export class VehicleRegistrationReportComponent {
   trackById = trackById
-  documentHeader! : any
 
-  from : Date | string | null = null
-  to : Date | string | null = null
-
+  from : string = ''
+  to : string = ''
   nickname = ''
 
+  registrations : IRegistration[] = []
+  userNames : string[] = []
+  page = 1
+  pageSize = 20
+  loading = false
+
   constructor(
-    private http :HttpClient,
+    private http : HttpClient,
     private auth : AuthService,
-    private route: ActivatedRoute,
-    private router : Router,
-    private printer : PosReceiptPrinterService,
     private msg : MsgBoxService,
     private data : DataService,
-    ){} //{(window as any).pdfMake.vfs = pdfFonts.pdfMake.vfs;}
+  ) {}
 
-    ngOnInit() {
-      const today = new Date();
-      this.from = today.toISOString().split('T')[0];
-      this.to = today.toISOString().split('T')[0];
+  ngOnInit() {
+    const today = new Date().toISOString().split('T')[0]
+    this.from = today
+    this.to = today
+    this.run()
+    this.getBranchUserNames()
+  }
 
-      this.getRegistationByDate(this.from, this.to);
-      this.getBranchUserNames();
+  private get options() {
+    return { headers: new HttpHeaders().set('Authorization', 'Bearer ' + this.auth.user.access_token) }
+  }
+
+  async run() {
+    if (!this.from || !this.to) {
+      this.msg.showErrorMessage3('Choose the From and To dates')
+      return
     }
-
-    registrations : IRegistration[] = []
-
-  async getRegistationByDate(from : Date | string | null, to : Date | string | null) {
-    if(from == null || to == null) {
-      from = new Date()
-      to = new Date()
+    if (this.from > this.to) {
+      this.msg.showErrorMessage3('From must not be after To')
+      return
     }
-
-    let options = {
-      headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
-    }
-
-    var args = {
-      from : from,
-      to : to,
-    }
-
     this.registrations = []
-    
-
-    await this.http.post<IRegistration[]>(API_URL+'/parking_reports/get_registration_report?nickname=' + this.nickname, args, options)
-        .toPromise()
-        .then(
-          data => {
-
-            this.registrations = data!
-
-            console.log(data)
-          }
-        )
-        .catch(
-          error => {
-            this.msg.showErrorMessage(error, 'Error')
-            
-            console.log(error)
-          }
-        )
-
-
-    return 0; 
-  }
-
- 
-
-  userNames : string[] = []
-  async getBranchUserNames(){
-    this.userNames = []
-
-    let options = {
-      headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
-    }
-    await this.http.get<string[]>(API_URL+'/users/get_branch_user_names', options)
+    this.page = 1
+    this.loading = true
+    await this.http.post<IRegistration[]>(API_URL + '/parking_reports/get_registration_report?nickname=' + encodeURIComponent(this.nickname ?? ''),
+        { from: this.from, to: this.to }, this.options)
       .toPromise()
-      .then(
-        data => {
-          this.userNames = data!
-          console.log(data)
-        }
-      )
-      .catch(
-        error => {
-          console.log(error)
-          this.msg.showErrorMessage(error, 'Error')
-        }
-      )
-
+      .then(data => this.registrations = data ?? [])
+      .catch(error => this.msg.showErrorMessage(error, 'Could not load the report'))
+    this.loading = false
   }
 
-  print = async () => {
-    this.documentHeader = await this.data.getDocumentHeader();
-    const title = 'Vehicle Registration Report';
-    const fromTo = 'From: ' +this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-  
-    const report: any[] = [];
-  
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Chassis No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Vehicle', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Key Status', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Registered', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Registered By', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
-  
-    // Add rows dynamically
-    this.registrations.forEach((element) => {
-      // total += parseFloat(element.amount) || 0;
-      // discount += parseFloat(element.discount) || 0;
+  // How many different users registered the vehicles shown
+  get users() : number {
+    return new Set(this.registrations.map(r => r.registeredBy).filter(n => !!n?.trim())).size
+  }
 
-    
-  
-      report.push([
-        { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.chassisNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.vehicleType || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.keyStatus || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.registeredDate.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.registeredBy || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-  
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'potrait',
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        {text : ' '},
-        {text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {text: fromTo , fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [25, 100, 100, 50, 60, 100],
-            body: report,
-          },
-        },
+  // How many different owners the vehicles shown belong to
+  get owners() : number {
+    return new Set(this.registrations.map(r => (r.ownerName ?? '').trim().toUpperCase()).filter(n => !!n)).size
+  }
+
+  async getBranchUserNames() {
+    await this.http.get<string[]>(API_URL + '/users/get_branch_user_names', this.options)
+      .toPromise()
+      .then(data => this.userNames = data ?? [])
+      .catch(error => console.log(error))
+  }
+
+  // 2026-12-01T10:15:30 -> 2026-12-01 10:15
+  date(value : string) : string {
+    return (value ?? '').replace('T', ' ').substring(0, 16)
+  }
+
+  // The report as one definition, for the PDF and the Excel file alike
+  private async spec() : Promise<ReportSpec | null> {
+    const rows = this.registrations
+    if (rows.length === 0) {
+      this.msg.showErrorMessage3('No data to export: Run the report first')
+      return null
+    }
+    return {
+      title: 'Vehicle Registration Report',
+      filters: ['From ' + this.from + ' to ' + this.to, 'Registered by: ' + (this.nickname || 'All')],
+      summary: [['Total vehicles', String(rows.length)], ['Users', String(this.users)], ['Owners', String(this.owners)]],
+      fileName: 'Vehicle Registration Report ' + this.from + ' - ' + this.to,
+      brand: await this.data.getReportBrand(),
+      orientation: 'landscape',
+      rows,
+      columns: [
+        { header: 'SN', value: 'sn', width: 22 },
+        { header: 'Vehicle Name', value: 'vehicleName', width: '*' },
+        { header: 'Registration No', value: 'registrationNo', width: 75 },
+        { header: 'Chassis No', value: 'chassisNo', width: 95 },
+        { header: 'Owner Name', value: 'ownerName', width: '*' },
+        { header: 'Phone No', value: 'phoneNo', width: 70 },
+        { header: 'Vehicle Type', value: 'vehicleType', excelOnly: true },
+        { header: 'Key Status', value: 'keyStatus', excelOnly: true },
+        { header: 'Date', value: (r : IRegistration) => this.date(r.registeredDate), width: 75 },
+        { header: 'Registered By', value: 'registeredBy', width: 80 },
       ],
-    };
-  
-    pdfMake.createPdf(docDefinition).print();
-  };
+    }
+  }
+
+  async exportPdf() {
+    const spec = await this.spec()
+    if (spec) downloadReportPdf(spec)
+  }
+
+  async exportExcel() {
+    const spec = await this.spec()
+    if (spec) await downloadReportExcel(spec)
+  }
 }
 
-export interface IRegistration{
-  sn : string;
-  chassisNo : string;
-  vehicleType : string;
-  keyStatus : string;
-  registeredDate : string;
-  registeredBy : string;
+export interface IRegistration {
+  sn : string
+  vehicleName : string
+  registrationNo : string
+  chassisNo : string
+  ownerName : string
+  phoneNo : string
+  vehicleType : string
+  keyStatus : string
+  registeredDate : string
+  registeredBy : string
 }
-
-

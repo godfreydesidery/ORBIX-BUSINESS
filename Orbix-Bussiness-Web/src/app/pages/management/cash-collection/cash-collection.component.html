@@ -7,57 +7,52 @@
             <div class="card-body widget-body">
 
                 <!-- Filters -->
-                <div class="filter-bar">
-                    <div class="filter-field">
-                        <label><i class="fa fa-calendar"></i> From</label>
+                <div class="rpt-filters">
+                    <div class="form-group">
+                        <label>From</label>
                         <input type="date" class="form-control" [(ngModel)]="from">
                     </div>
-                    <div class="filter-field">
-                        <label><i class="fa fa-calendar"></i> To</label>
+                    <div class="form-group">
+                        <label>To</label>
                         <input type="date" class="form-control" [(ngModel)]="to">
                     </div>
                     <!-- Without CASH-ALLCASHIERS a user sees only their own collections (the API enforces it) -->
-                    <div class="filter-field" *ngIf="grant(['CASH-ALLCASHIERS'])">
-                        <label><i class="fa fa-user"></i> Cashier</label>
+                    <div class="form-group" *ngIf="grant(['CASH-ALLCASHIERS'])">
+                        <label>Cashier</label>
                         <select class="form-control" [(ngModel)]="nickname">
                             <option value="">All cashiers</option>
                             <option *ngFor="let cashier of userNames; trackBy: trackById" [value]="cashier">{{cashier}}</option>
                         </select>
                     </div>
-                    <div class="filter-action">
-                        <button class="btn btn-success btn-round-custom" [disabled]="running" (click)="runReport()">
-                            <i class="fa fa-refresh" [class.fa-spin]="running"></i> Run Report
+                    <div class="rpt-actions">
+                        <button class="btn-rpt btn-rpt-run" [disabled]="running" (click)="runReport()">
+                            <i class="fa" [ngClass]="running ? 'fa-spinner fa-spin' : 'fa-refresh'"></i> Run Report
                         </button>
                     </div>
                 </div>
 
                 <!-- Totals at a glance -->
-                <div class="stat-row">
-                    <div class="stat total">
-                        <span>Total collected</span>
-                        <b>{{ totalCollections | currency:'':'' }}</b>
-                    </div>
-                    <div class="stat paymode" *ngFor="let p of byPaymode; trackBy: trackById">
-                        <span>{{ p.name }}</span>
-                        <b>{{ p.amount | currency:'':'' }}</b>
-                    </div>
-                    <div class="stat people">
-                        <span>Cashiers</span>
-                        <b>{{ cashierCount }}</b>
-                    </div>
+                <div class="rpt-summary">
+                    <div class="rpt-stat"><span>Cashiers</span><b>{{ cashierCount }}</b></div>
+                    <div class="rpt-stat" *ngFor="let p of byPaymode; trackBy: trackById"><span>{{ p.name }}</span><b>{{ p.amount | currency:'':'' }}</b></div>
+                    <div class="rpt-stat rpt-stat-accent"><span>Total collected</span><b>{{ totalCollections | currency:'':'' }}</b></div>
                 </div>
 
                 <!-- Summary -->
-                <div class="cc-card">
-                    <div class="cc-card-header">
-                        <span><i class="fa fa-list-alt"></i> Summary</span>
-                        <span class="cc-card-meta">{{ cashCollections.length }} {{ cashCollections.length === 1 ? 'entry' : 'entries' }}</span>
+                <div class="cc-section">
+                    <div class="cc-section-head">
+                        <span class="cc-section-title"><i class="fa fa-list-alt"></i> Summary
+                            <small>{{ cashCollections.length }} {{ cashCollections.length === 1 ? 'entry' : 'entries' }}</small></span>
+                        <div class="cc-section-tools" *ngIf="cashCollections.length > 0">
+                            <button class="btn-rpt btn-rpt-pdf" (click)="printSummaryReport()"><i class="fa fa-print"></i> Print Report</button>
+                            <button class="btn-rpt btn-rpt-excel" (click)="exportSummaryExcel()"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                        </div>
                     </div>
-                    <div class="table-responsive" *ngIf="cashCollections.length > 0">
-                        <table class="table table-sm table-bordered table-hover cc-table">
+                    <div class="rpt-table-wrap" *ngIf="cashCollections.length > 0">
+                        <table class="rpt-table">
                             <thead>
                                 <tr>
-                                    <th class="sn">#</th>
+                                    <th>SN</th>
                                     <th>Service</th>
                                     <th>Paymode</th>
                                     <th>Cashier</th>
@@ -67,7 +62,7 @@
                             </thead>
                             <tbody>
                                 <tr *ngFor="let cashCollection of cashCollections; trackBy: trackById">
-                                    <td class="text-muted">{{cashCollection.sn}}</td>
+                                    <td class="muted">{{cashCollection.sn}}</td>
                                     <td class="service">{{cashCollection.reason}}</td>
                                     <td><span class="mode-pill">{{cashCollection.payCode}}</span></td>
                                     <td>{{cashCollection.cashierName}}</td>
@@ -81,24 +76,24 @@
                                 </tr>
                             </tbody>
                             <tfoot>
-                                <tr class="total-row">
-                                    <td colspan="4">Total</td>
+                                <tr class="rpt-total">
+                                    <td colspan="4" class="num">Total</td>
                                     <td class="num">{{totalCollections | currency:'':''}}</td>
                                     <td></td>
                                 </tr>
                             </tfoot>
                         </table>
                     </div>
-                    <div class="empty" *ngIf="cashCollections.length == 0">
+                    <div class="rpt-empty" *ngIf="cashCollections.length == 0">
                         <i class="fa fa-inbox"></i>
-                        <div>No cash collections for these dates</div>
+                        No cash collections for these dates
                     </div>
                 </div>
 
                 <!-- Details per service -->
-                <div class="cc-card">
-                    <div class="cc-card-header">
-                        <span><i class="fa fa-th-list"></i> Details by service</span>
+                <div class="cc-section">
+                    <div class="cc-section-head">
+                        <span class="cc-section-title"><i class="fa fa-th-list"></i> Details by service</span>
                     </div>
 
                     <div class="alert alert-warning" *ngIf="visibleTabs.length === 0">
@@ -130,14 +125,16 @@
                             <div class="detail-bar">
                                 <span class="detail-title">{{ parkingCashCollections.length }} {{ parkingCashCollections.length === 1 ? 'payment' : 'payments' }}
                                     <b>{{ totalParkingCashCollections | currency:'':'' }}</b></span>
-                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="parkingCashCollections.length > 0"
-                                    (click)="printParkingCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                <div class="detail-tools" *ngIf="parkingCashCollections.length > 0">
+                                    <button class="btn-rpt btn-rpt-pdf" (click)="printParkingCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                    <button class="btn-rpt btn-rpt-excel" (click)="exportTabExcel('PKNG')"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                                </div>
                             </div>
-                            <div class="table-responsive" *ngIf="parkingCashCollections.length > 0">
-                                <table class="table table-sm table-bordered table-hover cc-table">
+                            <div class="rpt-table-wrap" *ngIf="parkingCashCollections.length > 0">
+                                <table class="rpt-table">
                                     <thead>
                                         <tr>
-                                            <th class="sn">#</th>
+                                            <th>SN</th>
                                             <th>Category</th>
                                             <th>Vehicle</th>
                                             <th>Owner</th>
@@ -153,14 +150,14 @@
                                     </thead>
                                     <tbody>
                                         <tr *ngFor="let p of parkingCashCollections; trackBy: trackById">
-                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td class="muted">{{p.sn}}</td>
                                             <td>{{p.vehicleEquipmentCategory}}</td>
                                             <td>{{p.vehicleEquipmentName}}</td>
                                             <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
                                             <td>{{p.ownerPhoneNo}}</td>
                                             <td>{{p.cardNo}}</td>
                                             <td>{{p.chasisNo}}</td>
-                                            <td class="nowrap">{{p.createdDateTime}}</td>
+                                            <td class="text-nowrap muted">{{p.createdDateTime}}</td>
                                             <td class="num">{{p.days}}</td>
                                             <td class="num amount">{{p.amount | currency:'':''}}</td>
                                             <td class="num">{{p.discount | currency:'':''}}</td>
@@ -168,15 +165,15 @@
                                         </tr>
                                     </tbody>
                                     <tfoot>
-                                        <tr class="total-row">
-                                            <td colspan="9">Total</td>
+                                        <tr class="rpt-total">
+                                            <td colspan="9" class="num">Total</td>
                                             <td class="num">{{totalParkingCashCollections | currency:'':''}}</td>
                                             <td colspan="2"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
                             </div>
-                            <div class="empty" *ngIf="parkingCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No parking payments for these dates</div></div>
+                            <div class="rpt-empty" *ngIf="parkingCashCollections.length == 0"><i class="fa fa-inbox"></i>No parking payments for these dates</div>
                         </ng-container>
 
                         <!-- Sales -->
@@ -184,14 +181,16 @@
                             <div class="detail-bar">
                                 <span class="detail-title">{{ salesCashCollections.length }} {{ salesCashCollections.length === 1 ? 'line' : 'lines' }}
                                     <b>{{ totalSalesCashCollections | currency:'':'' }}</b></span>
-                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="salesCashCollections.length > 0"
-                                    (click)="printSalesCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                <div class="detail-tools" *ngIf="salesCashCollections.length > 0">
+                                    <button class="btn-rpt btn-rpt-pdf" (click)="printSalesCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                    <button class="btn-rpt btn-rpt-excel" (click)="exportTabExcel('SALES')"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                                </div>
                             </div>
-                            <div class="table-responsive" *ngIf="salesCashCollections.length > 0">
-                                <table class="table table-sm table-bordered table-hover cc-table">
+                            <div class="rpt-table-wrap" *ngIf="salesCashCollections.length > 0">
+                                <table class="rpt-table">
                                     <thead>
                                         <tr>
-                                            <th class="sn">#</th>
+                                            <th>SN</th>
                                             <th>Product</th>
                                             <th>Date</th>
                                             <th class="num">Qty</th>
@@ -202,9 +201,9 @@
                                     </thead>
                                     <tbody>
                                         <tr *ngFor="let p of salesCashCollections; trackBy: trackById">
-                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td class="muted">{{p.sn}}</td>
                                             <td>{{p.productName}}</td>
-                                            <td class="nowrap">{{p.dateTime}}</td>
+                                            <td class="text-nowrap muted">{{p.dateTime}}</td>
                                             <td class="num">{{p.qty}}</td>
                                             <td class="num amount">{{p.amount | currency:'':''}}</td>
                                             <td class="num">{{p.discount | currency:'':''}}</td>
@@ -212,15 +211,15 @@
                                         </tr>
                                     </tbody>
                                     <tfoot>
-                                        <tr class="total-row">
-                                            <td colspan="4">Total</td>
+                                        <tr class="rpt-total">
+                                            <td colspan="4" class="num">Total</td>
                                             <td class="num">{{totalSalesCashCollections | currency:'':''}}</td>
                                             <td colspan="2"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
                             </div>
-                            <div class="empty" *ngIf="salesCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No sales payments for these dates</div></div>
+                            <div class="rpt-empty" *ngIf="salesCashCollections.length == 0"><i class="fa fa-inbox"></i>No sales payments for these dates</div>
                         </ng-container>
 
                         <!-- Storage -->
@@ -228,14 +227,16 @@
                             <div class="detail-bar">
                                 <span class="detail-title">{{ storageCashCollections.length }} {{ storageCashCollections.length === 1 ? 'payment' : 'payments' }}
                                     <b>{{ totalStorageCashCollections | currency:'':'' }}</b></span>
-                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="storageCashCollections.length > 0"
-                                    (click)="printStorageCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                <div class="detail-tools" *ngIf="storageCashCollections.length > 0">
+                                    <button class="btn-rpt btn-rpt-pdf" (click)="printStorageCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                    <button class="btn-rpt btn-rpt-excel" (click)="exportTabExcel('STRG')"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                                </div>
                             </div>
-                            <div class="table-responsive" *ngIf="storageCashCollections.length > 0">
-                                <table class="table table-sm table-bordered table-hover cc-table">
+                            <div class="rpt-table-wrap" *ngIf="storageCashCollections.length > 0">
+                                <table class="rpt-table">
                                     <thead>
                                         <tr>
-                                            <th class="sn">#</th>
+                                            <th>SN</th>
                                             <th>Goods</th>
                                             <th>Owner</th>
                                             <th>Phone</th>
@@ -249,28 +250,28 @@
                                     </thead>
                                     <tbody>
                                         <tr *ngFor="let p of storageCashCollections; trackBy: trackById">
-                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td class="muted">{{p.sn}}</td>
                                             <td>{{p.goodName}}</td>
                                             <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
                                             <td>{{p.ownerPhoneNo}}</td>
-                                            <td class="nowrap">{{p.createdDateTime}}</td>
+                                            <td class="text-nowrap muted">{{p.createdDateTime}}</td>
                                             <td class="num">{{p.days}}</td>
                                             <td class="num amount">{{p.amount | currency:'':''}}</td>
                                             <td class="num">{{p.discount | currency:'':''}}</td>
-                                            <td class="nowrap">{{p.dateTime}}</td>
+                                            <td class="text-nowrap muted">{{p.dateTime}}</td>
                                             <td>{{p.cashierName}}</td>
                                         </tr>
                                     </tbody>
                                     <tfoot>
-                                        <tr class="total-row">
-                                            <td colspan="6">Total</td>
+                                        <tr class="rpt-total">
+                                            <td colspan="6" class="num">Total</td>
                                             <td class="num">{{totalStorageCashCollections | currency:'':''}}</td>
                                             <td colspan="3"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
                             </div>
-                            <div class="empty" *ngIf="storageCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No storage payments for these dates</div></div>
+                            <div class="rpt-empty" *ngIf="storageCashCollections.length == 0"><i class="fa fa-inbox"></i>No storage payments for these dates</div>
                         </ng-container>
 
                         <!-- Maintenance -->
@@ -278,19 +279,22 @@
                             <div class="detail-bar">
                                 <span class="detail-title">{{ maintenanceCashCollections.length }} {{ maintenanceCashCollections.length === 1 ? 'payment' : 'payments' }}
                                     <b>{{ totalMaintenanceCashCollections | currency:'':'' }}</b></span>
-                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="maintenanceCashCollections.length > 0"
-                                    (click)="printMaintenanceCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                <div class="detail-tools" *ngIf="maintenanceCashCollections.length > 0">
+                                    <button class="btn-rpt btn-rpt-pdf" (click)="printMaintenanceCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                    <button class="btn-rpt btn-rpt-excel" (click)="exportTabExcel('MTNC')"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                                </div>
                             </div>
-                            <div class="table-responsive" *ngIf="maintenanceCashCollections.length > 0">
-                                <table class="table table-sm table-bordered table-hover cc-table">
+                            <div class="rpt-table-wrap" *ngIf="maintenanceCashCollections.length > 0">
+                                <table class="rpt-table">
                                     <thead>
                                         <tr>
-                                            <th class="sn">#</th>
+                                            <th>SN</th>
                                             <th>Vehicle</th>
                                             <th>Issue</th>
                                             <th>Owner</th>
                                             <th>Phone</th>
                                             <th>Card No</th>
+                                            <th>Reg No</th>
                                             <th>Chassis No</th>
                                             <th>Registered</th>
                                             <th class="num">Days</th>
@@ -301,14 +305,15 @@
                                     </thead>
                                     <tbody>
                                         <tr *ngFor="let p of maintenanceCashCollections; trackBy: trackById">
-                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td class="muted">{{p.sn}}</td>
                                             <td>{{p.vehicleEquipmentName}}</td>
                                             <td>{{p.issueName}}</td>
                                             <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
                                             <td>{{p.ownerPhoneNo}}</td>
                                             <td>{{p.cardNo}}</td>
+                                            <td>{{p.registrationNo}}</td>
                                             <td>{{p.chasisNo}}</td>
-                                            <td class="nowrap">{{p.createdDateTime}}</td>
+                                            <td class="text-nowrap muted">{{p.createdDateTime}}</td>
                                             <td class="num">{{p.days}}</td>
                                             <td class="num amount">{{p.amount | currency:'':''}}</td>
                                             <td class="num">{{p.discount | currency:'':''}}</td>
@@ -316,15 +321,15 @@
                                         </tr>
                                     </tbody>
                                     <tfoot>
-                                        <tr class="total-row">
-                                            <td colspan="9">Total</td>
+                                        <tr class="rpt-total">
+                                            <td colspan="10" class="num">Total</td>
                                             <td class="num">{{totalMaintenanceCashCollections | currency:'':''}}</td>
                                             <td colspan="2"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
                             </div>
-                            <div class="empty" *ngIf="maintenanceCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No maintenance payments for these dates</div></div>
+                            <div class="rpt-empty" *ngIf="maintenanceCashCollections.length == 0"><i class="fa fa-inbox"></i>No maintenance payments for these dates</div>
                         </ng-container>
 
                         <!-- Weigh Bridge -->
@@ -332,14 +337,16 @@
                             <div class="detail-bar">
                                 <span class="detail-title">{{ weighCashCollections.length }} {{ weighCashCollections.length === 1 ? 'payment' : 'payments' }}
                                     <b>{{ totalWeighCashCollections | currency:'':'' }}</b></span>
-                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="weighCashCollections.length > 0"
-                                    (click)="printWeighCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                <div class="detail-tools" *ngIf="weighCashCollections.length > 0">
+                                    <button class="btn-rpt btn-rpt-pdf" (click)="printWeighCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                    <button class="btn-rpt btn-rpt-excel" (click)="exportTabExcel('WEGH')"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                                </div>
                             </div>
-                            <div class="table-responsive" *ngIf="weighCashCollections.length > 0">
-                                <table class="table table-sm table-bordered table-hover cc-table">
+                            <div class="rpt-table-wrap" *ngIf="weighCashCollections.length > 0">
+                                <table class="rpt-table">
                                     <thead>
                                         <tr>
-                                            <th class="sn">#</th>
+                                            <th>SN</th>
                                             <th>Name</th>
                                             <th>Reg No</th>
                                             <th>Date</th>
@@ -353,10 +360,10 @@
                                     </thead>
                                     <tbody>
                                         <tr *ngFor="let p of weighCashCollections; trackBy: trackById">
-                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td class="muted">{{p.sn}}</td>
                                             <td>{{p.ownerFirstName}}</td>
                                             <td>{{p.regNo}}</td>
-                                            <td class="nowrap">{{p.createdDateTime}}</td>
+                                            <td class="text-nowrap muted">{{p.createdDateTime}}</td>
                                             <td class="num amount">{{p.amount | currency:'':''}}</td>
                                             <td class="num">{{p.weightOne}}</td>
                                             <td class="num">{{p.weightTwo}}</td>
@@ -366,15 +373,15 @@
                                         </tr>
                                     </tbody>
                                     <tfoot>
-                                        <tr class="total-row">
-                                            <td colspan="4">Total</td>
+                                        <tr class="rpt-total">
+                                            <td colspan="4" class="num">Total</td>
                                             <td class="num">{{totalWeighCashCollections | currency:'':''}}</td>
                                             <td colspan="5"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
                             </div>
-                            <div class="empty" *ngIf="weighCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No weigh bridge payments for these dates</div></div>
+                            <div class="rpt-empty" *ngIf="weighCashCollections.length == 0"><i class="fa fa-inbox"></i>No weigh bridge payments for these dates</div>
                         </ng-container>
 
                         <!-- Workshop -->
@@ -382,14 +389,16 @@
                             <div class="detail-bar">
                                 <span class="detail-title">{{ workshopCashCollections.length }} {{ workshopCashCollections.length === 1 ? 'payment' : 'payments' }}
                                     <b>{{ totalWorkshopCashCollections | currency:'':'' }}</b></span>
-                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="workshopCashCollections.length > 0"
-                                    (click)="printWorkshopCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                <div class="detail-tools" *ngIf="workshopCashCollections.length > 0">
+                                    <button class="btn-rpt btn-rpt-pdf" (click)="printWorkshopCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                    <button class="btn-rpt btn-rpt-excel" (click)="exportTabExcel('WKSHP')"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                                </div>
                             </div>
-                            <div class="table-responsive" *ngIf="workshopCashCollections.length > 0">
-                                <table class="table table-sm table-bordered table-hover cc-table">
+                            <div class="rpt-table-wrap" *ngIf="workshopCashCollections.length > 0">
+                                <table class="rpt-table">
                                     <thead>
                                         <tr>
-                                            <th class="sn">#</th>
+                                            <th>SN</th>
                                             <th>Owner</th>
                                             <th>Phone</th>
                                             <th>Machine / Vehicle</th>
@@ -402,27 +411,27 @@
                                     </thead>
                                     <tbody>
                                         <tr *ngFor="let p of workshopCashCollections; trackBy: trackById">
-                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td class="muted">{{p.sn}}</td>
                                             <td>{{p.ownerName}}</td>
                                             <td>{{p.ownerPhoneNo}}</td>
                                             <td>{{p.machineName}}</td>
                                             <td>{{p.regNo}}</td>
                                             <td>{{p.serviceName}}</td>
                                             <td class="num amount">{{p.amount | currency:'':''}}</td>
-                                            <td class="nowrap">{{p.createdDateTime}}</td>
+                                            <td class="text-nowrap muted">{{p.createdDateTime}}</td>
                                             <td>{{p.cashierName}}</td>
                                         </tr>
                                     </tbody>
                                     <tfoot>
-                                        <tr class="total-row">
-                                            <td colspan="6">Total</td>
+                                        <tr class="rpt-total">
+                                            <td colspan="6" class="num">Total</td>
                                             <td class="num">{{totalWorkshopCashCollections | currency:'':''}}</td>
                                             <td colspan="2"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
                             </div>
-                            <div class="empty" *ngIf="workshopCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No workshop payments for these dates</div></div>
+                            <div class="rpt-empty" *ngIf="workshopCashCollections.length == 0"><i class="fa fa-inbox"></i>No workshop payments for these dates</div>
                         </ng-container>
 
                         <!-- Restaurant Sales -->
@@ -430,14 +439,16 @@
                             <div class="detail-bar">
                                 <span class="detail-title">{{ restaurantSalesCashCollections.length }} {{ restaurantSalesCashCollections.length === 1 ? 'line' : 'lines' }}
                                     <b>{{ totalRestaurantSalesCashCollections | currency:'':'' }}</b></span>
-                                <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="restaurantSalesCashCollections.length > 0"
-                                    (click)="printRestaurantSalesCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                <div class="detail-tools" *ngIf="restaurantSalesCashCollections.length > 0">
+                                    <button class="btn-rpt btn-rpt-pdf" (click)="printRestaurantSalesCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                    <button class="btn-rpt btn-rpt-excel" (click)="exportTabExcel('RSTRNT')"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                                </div>
                             </div>
-                            <div class="table-responsive" *ngIf="restaurantSalesCashCollections.length > 0">
-                                <table class="table table-sm table-bordered table-hover cc-table">
+                            <div class="rpt-table-wrap" *ngIf="restaurantSalesCashCollections.length > 0">
+                                <table class="rpt-table">
                                     <thead>
                                         <tr>
-                                            <th class="sn">#</th>
+                                            <th>SN</th>
                                             <th>Product</th>
                                             <th class="num">Qty</th>
                                             <th class="num">Amount</th>
@@ -447,24 +458,24 @@
                                     </thead>
                                     <tbody>
                                         <tr *ngFor="let p of restaurantSalesCashCollections; trackBy: trackById">
-                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td class="muted">{{p.sn}}</td>
                                             <td>{{p.productName}}</td>
                                             <td class="num">{{p.qty}}</td>
                                             <td class="num amount">{{p.amount | currency:'':''}}</td>
-                                            <td class="nowrap">{{p.dateTime}}</td>
+                                            <td class="text-nowrap muted">{{p.dateTime}}</td>
                                             <td>{{p.cashierName}}</td>
                                         </tr>
                                     </tbody>
                                     <tfoot>
-                                        <tr class="total-row">
-                                            <td colspan="3">Total</td>
+                                        <tr class="rpt-total">
+                                            <td colspan="3" class="num">Total</td>
                                             <td class="num">{{totalRestaurantSalesCashCollections | currency:'':''}}</td>
                                             <td colspan="2"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
                             </div>
-                            <div class="empty" *ngIf="restaurantSalesCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No restaurant payments for these dates</div></div>
+                            <div class="rpt-empty" *ngIf="restaurantSalesCashCollections.length == 0"><i class="fa fa-inbox"></i>No restaurant payments for these dates</div>
                         </ng-container>
 
                         <!-- Bond -->
@@ -481,15 +492,17 @@
                                             <option *ngFor="let b of availableBondZones; trackBy: trackById" value="{{b.name}}">{{b.name}}</option>
                                         </select>
                                     </div>
-                                    <button class="btn btn-outline-primary btn-round-custom btn-sm" *ngIf="filteredBondItemCashCollections.length > 0"
-                                        (click)="printBondItemCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                    <ng-container *ngIf="filteredBondItemCashCollections.length > 0">
+                                        <button class="btn-rpt btn-rpt-pdf" (click)="printBondItemCollectionReport()"><i class="fa fa-print"></i> Print Report</button>
+                                        <button class="btn-rpt btn-rpt-excel" (click)="exportTabExcel('BOND')"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                                    </ng-container>
                                 </div>
                             </div>
-                            <div class="table-responsive" *ngIf="filteredBondItemCashCollections.length > 0">
-                                <table class="table table-sm table-bordered table-hover cc-table">
+                            <div class="rpt-table-wrap" *ngIf="filteredBondItemCashCollections.length > 0">
+                                <table class="rpt-table">
                                     <thead>
                                         <tr>
-                                            <th class="sn">#</th>
+                                            <th>SN</th>
                                             <th>Item</th>
                                             <th>Chassis No</th>
                                             <th>Owner</th>
@@ -505,30 +518,30 @@
                                     </thead>
                                     <tbody>
                                         <tr *ngFor="let p of filteredBondItemCashCollections; trackBy: trackById">
-                                            <td class="text-muted">{{p.sn}}</td>
+                                            <td class="muted">{{p.sn}}</td>
                                             <td>{{p.bondItemName}}</td>
                                             <td>{{p.chasisNo}}</td>
                                             <td>{{p.ownerFirstName}} {{p.ownerLastName}}</td>
                                             <td>{{p.ownerPhoneNo}}</td>
-                                            <td class="nowrap">{{p.checkedInDate}}</td>
+                                            <td class="text-nowrap muted">{{p.checkedInDate}}</td>
                                             <td class="num">{{p.days}}</td>
                                             <td class="num amount">{{p.amount | currency:'':''}}</td>
                                             <td class="num">{{p.discount | currency:'':''}}</td>
-                                            <td class="nowrap">{{p.dateTime}}</td>
+                                            <td class="text-nowrap muted">{{p.dateTime}}</td>
                                             <td>{{p.bondZoneName}}</td>
                                             <td>{{p.cashierName}}</td>
                                         </tr>
                                     </tbody>
                                     <tfoot>
-                                        <tr class="total-row">
-                                            <td colspan="7">Total</td>
+                                        <tr class="rpt-total">
+                                            <td colspan="7" class="num">Total</td>
                                             <td class="num">{{totalBondItemCashCollections | currency:'':''}}</td>
                                             <td colspan="4"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
                             </div>
-                            <div class="empty" *ngIf="filteredBondItemCashCollections.length == 0"><i class="fa fa-inbox"></i><div>No bond payments for these dates</div></div>
+                            <div class="rpt-empty" *ngIf="filteredBondItemCashCollections.length == 0"><i class="fa fa-inbox"></i>No bond payments for these dates</div>
                         </ng-container>
 
                     </ng-container>

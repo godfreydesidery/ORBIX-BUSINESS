@@ -9,8 +9,7 @@ import { MsgBoxService } from '@services/custom/msg-box.service';
 import { DataService } from '@services/custom/data.service';
 import { trackById } from 'src/app/common/utils/track-by-id';
 
-// pdfmake and its fonts are loaded globally (angular.json scripts)
-declare var pdfMake: any;
+import { ReportSpec, openReportPdf, downloadReportExcel, money } from 'src/app/common/utils/report-export';
 
 const API_URL = environment.apiUrl;
 
@@ -79,7 +78,7 @@ export class MaintenanceCashCollectionComponent implements OnInit {
         c.sn = i + 1
         this.total += Number(c.amount) || 0
       })
-      this.vehicles = new Set(this.collections.map(c => c.chasisNo || c.cardNo)).size
+      this.vehicles = new Set(this.collections.map(c => c.chasisNo || c.registrationNo || c.cardNo)).size
       this.loaded = true
     } catch (error: any) {
       this.msg.showErrorMessage(error, 'Error')
@@ -96,41 +95,46 @@ export class MaintenanceCashCollectionComponent implements OnInit {
     }
   }
 
-  async print() {
-    const documentHeader = await this.data.getDocumentHeaderLandScape()
-    const cell = (text: any, extra: any = {}) => ({ text: text ?? '', fontSize: 9, alignment: 'left', ...extra })
-    const head = (text: string) => ({ text, fontSize: 8, bold: true })
-    const body: any[] = [[
-      head('SN'), head('Issue'), head('Vehicle'), head('Name'), head('Chassis No'),
-      head('Date Registered'), head('Days'), head('Amount'), head('Cashier'),
-    ]]
-    this.collections.forEach(c => body.push([
-      cell(c.sn),
-      cell(c.issueName),
-      cell(c.vehicleEquipmentName),
-      cell(`${c.ownerFirstName || ''} ${c.ownerLastName || ''}`),
-      cell(c.chasisNo),
-      cell((c.createdDateTime || '').substring(0, 10)),
-      cell(c.days ?? '', { alignment: 'center' }),
-      cell((Number(c.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), { alignment: 'right' }),
-      cell(c.cashierName),
-    ]))
-    body.push([
-      {}, {}, {}, {}, {}, {},
-      cell('Total', { alignment: 'right', bold: true }),
-      cell(this.total.toLocaleString('en-US', { minimumFractionDigits: 2 }), { alignment: 'right', bold: true }),
-      {},
-    ])
-    pdfMake.createPdf({
-      pageOrientation: 'landscape',
-      footer: (page: number, pages: number) => ({ text: `${page} of ${pages}`, alignment: 'center', fontSize: 8 }),
-      content: [
-        { columns: [documentHeader] },
-        { text: ' ' },
-        { text: 'Maintenance Collection Report', fontSize: 14, bold: true, margin: [0, 10, 0, 10] },
-        { text: 'From: ' + this.from + ' To: ' + this.to + (this.nickname ? '   Cashier: ' + this.nickname : ''), fontSize: 10, bold: true, margin: [0, 0, 0, 10] },
-        { table: { headerRows: 1, widths: [25, 90, 100, 100, 100, 70, 35, 80, 80], body } },
+  // The report as one definition, for the print and the Excel file alike
+  private async spec(): Promise<ReportSpec | null> {
+    if (this.collections.length === 0) {
+      this.msg.showErrorMessage3('No data to export')
+      return null
+    }
+    const filters = ['From ' + this.from + ' to ' + this.to]
+    if (this.grant(['CASH-ALLCASHIERS'])) filters.push('Cashier: ' + (this.nickname || 'All'))
+    return {
+      title: 'Maintenance Collection Report',
+      filters,
+      summary: [['Payments', String(this.collections.length)], ['Vehicles', String(this.vehicles)], ['Total collected', money(this.total)]],
+      fileName: 'Maintenance Collection Report ' + this.from + ' - ' + this.to + (this.nickname ? ' - ' + this.nickname : ''),
+      brand: await this.data.getReportBrand(),
+      orientation: 'landscape',
+      rows: this.collections,
+      columns: [
+        { header: 'SN', value: 'sn', width: 22 },
+        { header: 'Issue', value: 'issueName', width: '*' },
+        { header: 'Vehicle', value: 'vehicleEquipmentName', width: 80 },
+        { header: 'Name', value: (c: IMaintenanceCashCollection) => `${c.ownerFirstName || ''} ${c.ownerLastName || ''}`.trim(), width: '*' },
+        { header: 'Phone', value: 'ownerPhoneNo', excelOnly: true },
+        { header: 'Reg No', value: 'registrationNo', width: 60 },
+        { header: 'Chassis No', value: 'chasisNo', width: 84 },
+        { header: 'Date Registered', value: (c: IMaintenanceCashCollection) => (c.createdDateTime || '').substring(0, 10), width: 58 },
+        { header: 'Days', value: 'days', type: 'number', width: 30 },
+        { header: 'Amount', value: 'amount', type: 'money', total: true, width: 64 },
+        { header: 'Discount', value: 'discount', type: 'money', total: true, excelOnly: true },
+        { header: 'Cashier', value: 'cashierName', width: 70 },
       ],
-    }).print()
+    }
+  }
+
+  async print() {
+    const spec = await this.spec()
+    if (spec) openReportPdf(spec)
+  }
+
+  async exportExcel() {
+    const spec = await this.spec()
+    if (spec) await downloadReportExcel(spec)
   }
 }

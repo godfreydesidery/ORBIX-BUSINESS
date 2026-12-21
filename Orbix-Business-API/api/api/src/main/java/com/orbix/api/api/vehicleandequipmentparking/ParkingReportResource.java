@@ -141,6 +141,11 @@ public class ParkingReportResource {
 			registrationResponse.setRegisteredDate(parking.getCreatedDateTime().toString());
 			registrationResponse.setRegisteredBy(parking.getCreatedByNickname());
 			registrationResponse.setKeyStatus(parking.getHasKeys() ? "YES" : "NO");
+			String vehicleName = parking.getVehicleEquipmentName() == null ? "" : parking.getVehicleEquipmentName().trim();
+			registrationResponse.setVehicleName(vehicleName.isEmpty() ? parking.getVehicleEquipmentTypeName() : vehicleName);
+			registrationResponse.setRegistrationNo(parking.getRegistrationNo());
+			registrationResponse.setOwnerName(String.join(" ", parking.getOwnerFirstName() == null ? "" : parking.getOwnerFirstName(), parking.getOwnerLastName() == null ? "" : parking.getOwnerLastName()).trim());
+			registrationResponse.setPhoneNo(parking.getOwnerPhoneNo());
 			registrationResponse.setSn(String.valueOf(sn));
 			registrationResponses.add(registrationResponse);
 			sn++;
@@ -277,7 +282,8 @@ public class ParkingReportResource {
 	
 	
 	@PostMapping("/parking_reports/get_vehicle_equipment_removed_report")
-	@PreAuthorize("hasAnyAuthority('RPRT-PKNG')")
+	// Also Reception › Archives, opened with PKNG-ARCHIVE
+	@PreAuthorize("hasAnyAuthority('RPRT-PKNG','PKNG-ARCHIVE')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<VehicleEquipmentRemovedResponseDTO>>getVehicleEquipmentRemovedReport(
 			@RequestBody DateRange dateRange,
@@ -353,6 +359,10 @@ class RegistrationResponseDTO{
 	String keyStatus;
 	String registeredDate;
 	String registeredBy;	
+	String vehicleName;
+	String registrationNo;
+	String ownerName;
+	String phoneNo;
 }
 
 @Data

@@ -18,6 +18,7 @@ import { IMaintenanceJobCardIssueBillReceivable } from 'src/app/domain/maintenan
 import { IBillReceivable } from 'src/app/domain/bill-receivable';
 import { IMaintenance, IServiceBillItem } from 'src/app/domain/maintenance';
 import { IMaintenanceInvoice } from 'src/app/domain/maintenance-record';
+import { printMaintenanceInvoice } from 'src/app/common/utils/maintenance-invoice';
 import { colourLabel, colourSwatch } from 'src/app/common/utils/vehicle-colours';
 import { ICustomer } from 'src/app/domain/customer';
 import { trackById } from 'src/app/common/utils/track-by-id';
@@ -411,13 +412,16 @@ export class MaintenanceVehicleEquipmentBillingComponent {
     }
     this.billReceivables = [] 
     this.totalBillReceivable = 0
+    this.totalPaid = 0
 
     await this.http.get<IBillReceivable[]>(API_URL+'/bill_receivables/get_all_by_maintenance?maintenance_id=' + maintenanceId, options)
     .toPromise()
     .then(
       data => {
         data?.forEach(element => {
-          if(element.payStatus == 'UNPAID'){ 
+          this.totalPaid = this.totalPaid + (+element.paid || 0)
+          // A part-paid bill stays here until its due is cleared
+          if(element.payStatus == 'UNPAID' || element.payStatus == 'PARTIAL'){ 
             this.billReceivables.push(element)
             this.totalBillReceivable = this.totalBillReceivable + (+element.due)
           }          
@@ -427,6 +431,7 @@ export class MaintenanceVehicleEquipmentBillingComponent {
           element.sn = sn
           sn = sn + 1
         })
+        this.amountReceived = Math.round(this.totalBillReceivable * 100) / 100
         console.log(data)
       }
     )
@@ -451,8 +456,10 @@ export class MaintenanceVehicleEquipmentBillingComponent {
     return this.maintenanceJobCardIssueBillReceivables.reduce((sum, p) => sum + (+p.price || 0), 0)
   }
 
+  // Everything received on the job's bills, part payments included
+  totalPaid : number = 0
   get itemsPaid() : number {
-    return this.maintenanceJobCardIssueBillReceivables.filter(p => p.payStatus === 'PAID').reduce((sum, p) => sum + (+p.price || 0), 0)
+    return this.totalPaid
   }
 
   // 'NONE' is what the forms store when no ID was given
@@ -499,11 +506,53 @@ export class MaintenanceVehicleEquipmentBillingComponent {
 
   payCode = 'CASH'
   payRefNo = ''
+  // What the customer pays now: the whole due, or a part of it (maintenance bills may be paid in parts)
+  amountReceived : number = 0
+
+  get partialPayment() : boolean {
+    return this.round2(+this.amountReceived) < this.round2(this.totalBillReceivable)
+  }
+
+  get balanceAfterPayment() : number {
+    return Math.max(0, this.round2(this.totalBillReceivable - (+this.amountReceived || 0)))
+  }
+
+  private round2(value : number) : number {
+    return Math.round((+value || 0) * 100) / 100
+  }
+
+  // The amount goes to the bills in their order: each is cleared before the next is started
+  private allocatePayment(amount : number) : IBillReceivable[] {
+    const paying : IBillReceivable[] = []
+    let left = this.round2(amount)
+    for (const bill of this.billReceivables) {
+      if (left <= 0) break
+      const part = Math.min(left, this.round2(bill.due))
+      if (part <= 0) continue
+      paying.push({ ...bill, amount: part })
+      left = this.round2(left - part)
+    }
+    return paying
+  }
+
   async confirmBillsPayment(){
 
     this.toPrintReceipt = false
 
-    if(await this.msg.showConfirmMessageDialog('Make Payment', 'Receive ' + this.totalBillReceivable.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' (' + this.payCode + ') and print the receipt?', 'question', 'Yes', 'No') == false){
+    const amount = this.round2(+this.amountReceived)
+    if (!(amount > 0)) {
+      this.msg.showErrorMessage3('Enter the amount received')
+      return
+    }
+    if (amount > this.round2(this.totalBillReceivable)) {
+      this.msg.showErrorMessage3('The amount received is more than the total due of ' + this.totalBillReceivable.toLocaleString('en-US', { minimumFractionDigits: 2 }))
+      return
+    }
+    const fmt = (v : number) => v.toLocaleString('en-US', { minimumFractionDigits: 2 })
+    const question = this.partialPayment
+      ? 'Receive a part payment of ' + fmt(amount) + ' (' + this.payCode + ') and print the receipt? A balance of ' + fmt(this.balanceAfterPayment) + ' will remain, and the vehicle can leave only when it is paid.'
+      : 'Receive ' + fmt(amount) + ' (' + this.payCode + ') and print the receipt?'
+    if(await this.msg.showConfirmMessageDialog('Make Payment', question, 'question', 'Yes', 'No') == false){
       return
     }
     
@@ -511,11 +560,16 @@ export class MaintenanceVehicleEquipmentBillingComponent {
       headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
     }
 
-    this.receiptData = this.billReceivables
+    const paying = this.allocatePayment(amount)
+    // The receipt shows what was paid now on each bill, and what is left of a bill paid in part
+    this.receiptData = paying.map(b => {
+      const left = this.round2(b.due - b.amount)
+      return { ...b, summary: left > 0 ? b.summary + ' (part paid, balance ' + fmt(left) + ')' : b.summary }
+    })
 
 
     //this.spinner.show()
-    await this.http.post<IBillReceivable>(API_URL+'/bill_receivables/confirm_bills_payment?total_amount='+this.totalBillReceivable + '&pay_code=' + this.payCode + '&pay_ref_no=' + this.payRefNo, this.billReceivables, options)
+    await this.http.post<IBillReceivable>(API_URL+'/bill_receivables/confirm_bills_payment?total_amount='+amount + '&pay_code=' + this.payCode + '&pay_ref_no=' + encodeURIComponent(this.payRefNo), paying, options)
     //.pipe(finalize(() => this.spinner.hide()))
     .toPromise()
     .then(
@@ -635,8 +689,8 @@ export class MaintenanceVehicleEquipmentBillingComponent {
     this.toPrintReceipt = false
   }
 
-  // Generate Invoice: an A4 portrait bill of what is still unpaid, with the company header. It is printed before
-  // payment; nothing is stored and the vehicle still leaves only once the bills are paid.
+  // Generate Invoice: an A4 portrait invoice of the job's bills, with the company header, before or after payment.
+  // Nothing is stored and the vehicle still leaves only once the bills are paid.
   generatingInvoice = false
   async generateInvoice() {
     let options = {
@@ -645,94 +699,9 @@ export class MaintenanceVehicleEquipmentBillingComponent {
     this.generatingInvoice = true
     await this.http.get<IMaintenanceInvoice>(API_URL + '/maintenances/invoice?id=' + this.maintenanceId, options)
       .toPromise()
-      .then(data => this.printInvoice(data!))
+      .then(data => printMaintenanceInvoice(data!))
       .catch(error => this.msg.showErrorMessage(error, 'Could not generate the invoice'))
     this.generatingInvoice = false
-  }
-
-  printInvoice(invoice : IMaintenanceInvoice) {
-    const money = (value : number) => (+value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    const line = (label : string, value : string) => value ? { text : [{ text : label + ': ', bold : true }, value], fontSize : 9 } : null
-    const present = (items : any[]) => items.filter(item => item !== null)
-
-    const companyLines = present([
-      { text : invoice.companyName, fontSize : 16, bold : true },
-      invoice.branchName ? { text : invoice.branchName, fontSize : 9 } : null,
-      invoice.physicalAddress ? { text : invoice.physicalAddress, fontSize : 9 } : null,
-      invoice.postalAddress ? { text : invoice.postalAddress, fontSize : 9 } : null,
-      (invoice.telephone || invoice.mobile) ? { text : 'Tel: ' + [invoice.telephone, invoice.mobile].filter(v => v).join(' / '), fontSize : 9 } : null,
-      invoice.email ? { text : 'Email: ' + invoice.email, fontSize : 9 } : null,
-      invoice.website ? { text : invoice.website, fontSize : 9 } : null,
-      (invoice.tin || invoice.vrn) ? { text : [invoice.tin ? 'TIN: ' + invoice.tin : '', invoice.vrn ? 'VRN: ' + invoice.vrn : ''].filter(v => v).join('    '), fontSize : 9, bold : true } : null,
-    ])
-
-    const rows : any[] = [[
-      { text : '#', bold : true, fillColor : '#eeeeee' },
-      { text : 'Description', bold : true, fillColor : '#eeeeee' },
-      { text : 'Bill No', bold : true, fillColor : '#eeeeee' },
-      { text : 'Amount', bold : true, alignment : 'right', fillColor : '#eeeeee' },
-    ]]
-    invoice.lines.forEach(l => rows.push([ l.sn.toString(), l.description, l.billNo, { text : money(l.amount), alignment : 'right' } ]))
-    rows.push([
-      { text : '', border : [false, false, false, false] },
-      { text : '', border : [false, false, false, false] },
-      { text : 'TOTAL', bold : true },
-      { text : money(invoice.total), bold : true, alignment : 'right' },
-    ])
-
-    const docDefinition = {
-      pageSize : 'A4',
-      pageOrientation : 'portrait',
-      pageMargins : [40, 40, 40, 60],
-      content : [
-        {
-          columns : [
-            invoice.logo ? { image : invoice.logo, fit : [90, 90], width : 100 } : { text : '', width : 0 },
-            { stack : companyLines, width : '*' },
-            { stack : [
-                { text : 'INVOICE', fontSize : 22, bold : true, color : '#1f3a5f', alignment : 'right' },
-                { text : invoice.invoiceNo, fontSize : 10, alignment : 'right', margin : [0, 4, 0, 0] },
-                { text : 'Date: ' + invoice.invoiceDate, fontSize : 9, alignment : 'right' },
-              ], width : 150 },
-          ],
-          columnGap : 12,
-        },
-        { canvas : [{ type : 'line', x1 : 0, y1 : 0, x2 : 515, y2 : 0, lineWidth : 1, lineColor : '#1f3a5f' }], margin : [0, 12, 0, 12] },
-        {
-          columns : [
-            { stack : present([
-                { text : 'BILL TO', bold : true, fontSize : 10, color : '#1f3a5f', margin : [0, 0, 0, 4] },
-                { text : invoice.customerName, fontSize : 10, bold : true },
-                invoice.customerCompanyName ? { text : invoice.customerCompanyName, fontSize : 9 } : null,
-                invoice.customerPhoneNo ? { text : 'Tel: ' + invoice.customerPhoneNo, fontSize : 9 } : null,
-                invoice.customerAddress ? { text : invoice.customerAddress, fontSize : 9 } : null,
-              ]) },
-            { stack : present([
-                { text : 'VEHICLE', bold : true, fontSize : 10, color : '#1f3a5f', margin : [0, 0, 0, 4] },
-                line('Chassis No', invoice.chasisNo),
-                line('Reg No', invoice.registrationNo),
-                line('Type', [invoice.vehicleEquipmentTypeName, invoice.vehicleEquipmentColor].filter(v => v).join(', ')),
-                line('Job', [invoice.maintenanceNo, invoice.jobCardNo].filter(v => v).join(' / ')),
-                line('Received', invoice.checkedInAt),
-                line('Technician', invoice.technicianName),
-              ]) },
-          ],
-        },
-        {
-          margin : [0, 16, 0, 0],
-          table : { headerRows : 1, widths : [20, '*', 70, 90], body : rows },
-          layout : { hLineColor : () => '#cccccc', vLineColor : () => '#cccccc' },
-          fontSize : 10,
-        },
-        { text : 'Amount due: ' + money(invoice.total), fontSize : 12, bold : true, alignment : 'right', margin : [0, 12, 0, 0] },
-        { text : 'This invoice is not a receipt. The vehicle is released once payment is received.', fontSize : 9, italics : true, margin : [0, 20, 0, 0] },
-        { text : 'Prepared by: ' + invoice.preparedBy, fontSize : 9, margin : [0, 30, 0, 0] },
-        { text : 'Signature: ..............................', fontSize : 9, margin : [0, 14, 0, 0] },
-      ],
-      footer : (currentPage : number, pageCount : number) => ({ text : invoice.invoiceNo + '  ·  Page ' + currentPage + ' of ' + pageCount, alignment : 'center', fontSize : 8, color : '#888888' }),
-    }
-    const win = window.open('', 'tempWinForPdf')
-    pdfMake.createPdf(docDefinition).print({}, win)
   }
 
   refreshMaintenanceAmounts(){

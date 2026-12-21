@@ -9,18 +9,14 @@ import { AuthService } from 'src/app/auth.service';
 import { SearchFilterPipe } from 'src/app/custom-pipes/search-filter';
 import { HttpHeaders } from '@angular/common/http';
 
-// pdfmake and its fonts are loaded globally (angular.json scripts); use that instance instead of bundling a second copy
-declare var pdfMake: any;
-
 import { environment } from 'src/environments/environment';
 import { ICashCollection, IStorageCashCollection } from 'src/app/domain/cash-collection';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { DataService } from '@services/custom/data.service';
 import { TimePipe } from 'src/app/custom-pipes/time.pipe';
 
-import * as XLSX from 'xlsx';
-import * as FileSaver from 'file-saver';
 import { trackById } from 'src/app/common/utils/track-by-id';
+import { ReportSpec, openReportPdf, downloadReportExcel } from 'src/app/common/utils/report-export';
 
 
 
@@ -42,13 +38,13 @@ const API_URL = environment.apiUrl;
 })
 export class GoodsRemovedReportComponent {
   trackById = trackById
-documentHeader! : any
 
   from : Date | string | null = null
   to : Date | string | null = null
 
   nickname = ''
   status = '--All--'
+  loading = false
 
   constructor(
     private http :HttpClient,
@@ -90,7 +86,7 @@ documentHeader! : any
     }
 
     this.goodsRemovedReports = []
-    
+    this.loading = true
 
     await this.http.post<IGoodRemoved[]>(API_URL+'/storage_reports/get_goods_removed_report', args, options)
         .toPromise()
@@ -109,137 +105,58 @@ documentHeader! : any
             console.log(error)
           }
         )
+    this.loading = false
 
     return 0; 
   }
 
 
-  printStorageReport = async () => {
+  /** The date and time of a stamp, e.g. 2026-12-20 14:05; empty when there is none */
+  private stamp(value : string | null | undefined) : string {
+    return (value || '').substring(0, 16).replace('T', ' ')
+  }
+
+  get totalQty() : number {
+    return this.goodsRemovedReports.reduce((sum, r) => sum + (+r.qty || 0), 0)
+  }
+
+  // The report as one definition, for the PDF and the Excel file alike
+  private async spec() : Promise<ReportSpec | null> {
     if (this.goodsRemovedReports.length === 0) {
       this.msg.showErrorMessage3('No data to export');
-      return;
+      return null
     }
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Godds Archived Report';
-    const fromTo = 'From: ' +this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-
-  
-    const report: any[] = [];
-  
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Customer name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Phone No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Good Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Qty', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Reason', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Time', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Registered By', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Archived By', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
- 
-    // Add rows dynamically
-    this.goodsRemovedReports.forEach((element) => {
-      // total += parseFloat(element.amount) || 0;
-      // discount += parseFloat(element.discount) || 0;
-
-      report.push([
-        { text: element.sn || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.customerName || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.phoneNo || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.goodName || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.qty || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.reason || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.dateTime || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.registeredBy || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.removedBy || '', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-  
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'landscape', // landscape for Landscape
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        {text : ' '},
-        {text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {text: fromTo , fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [30, 100, 50, 100, 30, 100, 100, 90, 90],
-            body: report,
-          },
-        },
+    return {
+      title: 'Goods Archived Report',
+      filters: ['From ' + (this.from ?? '') + ' to ' + (this.to ?? '')],
+      summary: [['Records', String(this.goodsRemovedReports.length)], ['Total Qty', this.totalQty.toLocaleString('en-US')]],
+      fileName: 'Goods Archived Report ' + this.from + ' - ' + this.to,
+      brand: await this.data.getReportBrand(),
+      orientation: 'landscape',
+      rows: this.goodsRemovedReports,
+      columns: [
+        { header: 'SN', value: 'sn', width: 24 },
+        { header: 'Customer Name', value: 'customerName', width: '*' },
+        { header: 'Phone No', value: 'phoneNo', width: 64 },
+        { header: 'Good Name', value: 'goodName', width: '*' },
+        { header: 'Qty', value: 'qty', type: 'number', width: 34 },
+        { header: 'Reason', value: 'reason', width: '*' },
+        { header: 'Date Time', value: (r : IGoodRemoved) => this.stamp(r.dateTime), width: 72 },
+        { header: 'Registered By', value: 'registeredBy', width: 72 },
+        { header: 'Archived By', value: 'removedBy', width: 72 },
       ],
-    };
-  
-    pdfMake.createPdf(docDefinition).print();
+    }
+  }
+
+  printStorageReport = async () => {
+    const spec = await this.spec()
+    if (spec) openReportPdf(spec)
   };
 
-  
-
-  
-
-  exportToExcel(): void {
-    if (this.goodsRemovedReports.length === 0) {
-      this.msg.showErrorMessage3('No data to export');
-      return;
-    }
-
-    const worksheet: XLSX.WorkSheet = XLSX.utils.json_to_sheet(this.goodsRemovedReports.map((item)=>({
-    'S/N': item.sn,
-    'Customer Name': item.customerName,
-    'Phone No': item.phoneNo,
-    'Good Name': item.goodName,
-    'Qty': item.qty,
-    'Reason': item.reason,
-    'Date Time': item.dateTime,
-    'Registered By': item.registeredBy,
-    'Archved By': item.removedBy
-    })));
-    const workbook: XLSX.WorkBook = {
-      Sheets: { 'Report': worksheet },
-      SheetNames: ['Report']
-    };
-
-    const excelBuffer: any = XLSX.write(workbook, {
-      bookType: 'xlsx',
-      type: 'array'
-    });
-
-    const fileName = 'Goods Archived Report ' + this.from + ' - ' + this.to + '.xlsx';
-    this.saveAsExcelFile(excelBuffer, fileName);
-
-    // const blob = new Blob([excelBuffer], {
-    //   type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8'
-    // });
-  
-    // const url = window.URL.createObjectURL(blob);
-    // window.open(url); // Try to open in new tab (Excel MIME handler might catch it)
-  
-    // saveAs(blob, 'vehicle-report.xlsx'); // Also prompt user to save/download
+  async exportToExcel() {
+    const spec = await this.spec()
+    if (spec) await downloadReportExcel(spec)
   }
-
-  private saveAsExcelFile(buffer: any, fileName: string): void {
-    const data: Blob = new Blob([buffer], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8'
-    });
-    FileSaver.saveAs(data, fileName);
-  }
-
 
 }
 

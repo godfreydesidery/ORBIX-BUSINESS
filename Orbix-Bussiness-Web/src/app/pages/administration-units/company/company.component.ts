@@ -7,6 +7,8 @@ import { AuthService } from 'src/app/auth.service';
 import { ICompany } from 'src/app/domain/company';
 import { Byte } from 'src/custom-packages/util';
 import { environment } from 'src/environments/environment';
+import { isPrintableLogoFile, logoDataUrl } from 'src/app/common/utils/logo';
+import { DataService } from '@services/custom/data.service';
 
 const API_URL = environment.apiUrl;
 
@@ -55,7 +57,8 @@ export class CompanyComponent {
   constructor(
     private http :HttpClient,
     private auth : AuthService,
-    private msg : MsgBoxService
+    private msg : MsgBoxService,
+    private data : DataService
   ) {}
 
   ngOnInit(){
@@ -310,9 +313,19 @@ imageName: any;
 public onFileChanged(event : any) {
   //Select File
   this.selectedFile = event.target.files[0];
+  // The printed documents can show only PNG and JPEG
+  if (this.selectedFile && !isPrintableLogoFile(this.selectedFile)) {
+    this.msg.showErrorMessage3('Choose a PNG or JPEG image for the logo')
+    event.target.value = ''
+    this.logo = null as any
+  }
 }
 //Gets called when the user clicks on submit to upload the image
 onUpload() {   
+  if (!isPrintableLogoFile(this.selectedFile)) {
+    this.msg.showErrorMessage3('Choose a PNG or JPEG image for the logo')
+    return
+  }
   let options = {
     headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
   }
@@ -328,6 +341,8 @@ onUpload() {
       
       //this.getCompanyProfile()
       this.msg.showSuccessMessage('Upload successiful')
+      // Printed documents pick up the new logo at once
+      this.data.cachedLogoToken = ''
       this.getLogo()
     },
     error =>{
@@ -339,15 +354,14 @@ onUpload() {
   async getLogo() {
   //Make a call to Sprinf Boot to get the Image Bytes.
   //this.spinner.show()
-  await this.http.get(API_URL+'/company_profile/get_logo')
+  await this.http.get(API_URL+'/company_profile/get_logo', { headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token) })
   //.pipe(finalize(() => this.spinner.hide()))
   .toPromise()
     .then(
       res => {
         this.retrieveResponse = res
         this.base64Data = this.retrieveResponse.logo
-        this.retrievedImage = 'data:image/png;base64,'+this.base64Data
-        console.log(this.retrievedImage)
+        this.retrievedImage = logoDataUrl(this.base64Data) || null
       }
     )
     .catch(error => {

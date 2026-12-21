@@ -153,21 +153,32 @@ public class BillReceivableServiceController implements BillReceivableService {
 
 		for(BillReceivableRequestDTO bl : billReceivableRequests) {
 			BillReceivable billReceivable = billReceivableRepository.findById(bl.getId()).get();
-			total = total + billReceivable.getDue();
-			if(bl.getAmount() != billReceivable.getDue()) throw new InvalidOperationException("Can not accept partial bill payment");
-			double blAmt = billReceivable.getDue();
-			billReceivable.setPaid(blAmt);
-			billReceivable.setDue(0);
-			billReceivable.setPayStatus(PayStatus.PAID);
+			// The whole due is paid, except on a maintenance bill, which may be paid in parts:
+			// it is PARTIAL, with what is left in due, until the last part clears it
+			double blAmt = bl.getAmount();
+			boolean partial = Math.abs(blAmt - billReceivable.getDue()) >= 0.01;
+			if(partial) {
+				boolean maintenanceBill = !maintenanceJobCardIssueBillReceivables.getOrDefault(billReceivable.getId(), Collections.emptyList()).isEmpty();
+				if(!maintenanceBill) throw new InvalidOperationException("Can not accept partial bill payment");
+				if(blAmt <= 0 || blAmt > billReceivable.getDue()) {
+					throw new InvalidOperationException("The payment of bill " + billReceivable.getNo() + " must be more than 0 and at most its due of " + billReceivable.getDue());
+				}
+			} else {
+				blAmt = billReceivable.getDue();
+			}
+			total = total + blAmt;
+			billReceivable.setPaid(billReceivable.getPaid() + blAmt);
+			billReceivable.setDue(partial ? billReceivable.getDue() - blAmt : 0);
+			billReceivable.setPayStatus(partial ? PayStatus.PARTIAL : PayStatus.PAID);
 			billReceivable.setPaidDateTime(dateTime);
-			
+
 			double qty = 1;
-			
+
 			billReceivable = billReceivableRepository.save(billReceivable);
-			
+
 			BillReceivableCollection billReceivableCollection = new BillReceivableCollection();
 			billReceivableCollection.setAmount(blAmt);
-			billReceivableCollection.setPartial(false);
+			billReceivableCollection.setPartial(partial);
 			billReceivableCollection.setReason("General Payment");
 			billReceivableCollection.setBillReceivable(billReceivable);
 			billReceivableCollection.setCollection(collection);
@@ -228,7 +239,8 @@ public class BillReceivableServiceController implements BillReceivableService {
 			
 		}
 		
-		if(total != totalAmount) {
+		// A cent either way is rounding, not a mismatch
+		if(Math.abs(total - totalAmount) >= 0.01) {
 			throw new InvalidOperationException("Amount mismatch");
 		}
 	

@@ -7,6 +7,7 @@ import { finalize, lastValueFrom } from 'rxjs';
 import { environment } from 'src/environments/environment';
 //import { ICompanyProfile } from '../domain/company';
 import { AuthService } from 'src/app/auth.service';
+import { logoDataUrl } from 'src/app/common/utils/logo';
 
 const API_URL = environment.apiUrl;
 
@@ -101,17 +102,19 @@ export class DataService {
 
   async getLogo() : Promise<string> {
     const token = this.auth.user?.access_token
-    if (this.cachedLogo !== '' && this.cachedLogoToken === token) {
+    if (this.cachedLogoToken !== '' && this.cachedLogoToken === token) {
       return this.cachedLogo
     }
     var logo : any = ''
-    await this.http.get<ICompany>(API_URL+'/company_profile/get_logo')
+    let options = {
+      headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
+    }
+    await this.http.get<ICompany>(API_URL+'/company_profile/get_logo', options)
     .toPromise()
     .then(
       res => {
-        var retrieveResponse : any = res
-        var base64Data = retrieveResponse.logo
-        logo = 'data:image/png;base64,'+base64Data
+        // '' when no PNG or JPEG logo is saved: the documents are then printed without one, instead of blank
+        logo = logoDataUrl((res as any)?.logo)
         this.cachedLogo = logo
         this.cachedLogoToken = token
       }
@@ -146,7 +149,7 @@ export class DataService {
                 ]
     },
     layout : 'headerLineOnly'},
-      {text : cPhysicalAddress + ' ' + cPostalAddress + ' ' + cTelephone + ' ' + cEmail + ' ' + cWebsite, fontSize : 9,  alignment : 'center'},
+      {text : this.companyAddressLine(), fontSize : 9,  alignment : 'center'},
     ]
     return address
   }
@@ -160,100 +163,51 @@ export class DataService {
   }
 
 
+  /**
+   * Reads the logged-in user's company profile (Admin > Company) for document and report headers.
+   * A field left empty there stays empty here, and the headers then leave it out.
+   */
   async getCompanyProfile() {
     const token = this.auth.user?.access_token
     if (this.cachedCompanyProfileToken !== '' && this.cachedCompanyProfileToken === token) {
       return
     }
-    var company! : ICompany
+    this.companyId        = ''
+    this.companyName      = ''
+    this.contactName      = ''
+    this.tin              = ''
+    this.vrn              = ''
+    this.physicalAddress  = ''
+    this.postCode         = ''
+    this.postAddress      = ''
+    this.telephone        = ''
+    this.mobile           = ''
+    this.email            = ''
+    this.website          = ''
+    this.fax              = ''
     let options = {
       headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
     }
-    //this.spinner.show()
-    await this.http.get<ICompany>(API_URL+'/company/get', options)
-    //.pipe(finalize(() => this.spinner.hide()))
+    // null, 'null' and blanks become ''
+    const text = (value : any) : string => value === null || value === undefined || String(value).trim() === 'null' ? '' : String(value).trim()
+    await this.http.get<ICompanyProfile>(API_URL+'/companies/get_by_user', options)
     .toPromise()
     .then(
       data => {
-
+        this.companyId        = text(data?.id)
+        this.companyName      = text(data?.brandName) || text(data?.name)
+        this.contactName      = text(data?.contactName)
+        this.tin              = text(data?.tin)
+        this.vrn              = text(data?.vrn)
+        this.physicalAddress  = text(data?.physicalAddress)
+        this.postCode         = text(data?.postalCode)
+        this.postAddress      = text(data?.postalAddress)
+        this.telephone        = text(data?.telephone)
+        this.mobile           = text(data?.mobile)
+        this.email            = text(data?.email)
+        this.website          = text(data?.website)
+        this.fax              = text(data?.fax)
         this.cachedCompanyProfileToken = token
-        this.companyId        = ''
-        this.companyName      = 'SIGHMAN SAFARI HAULAGE LTD'
-        this.contactName      = 'STANSLAUS MTANDI'
-        this.tin              = '121-047-810'
-        this.vrn              = '40027099P'
-        this.physicalAddress  = 'Dar es Salaam, TZ'
-        this.postCode         = ''
-        this.postAddress      = 'Dar es Salaam, TZ'
-        this.telephone        = '255716516888'
-        this.mobile           = '255716516888'
-        this.email            = 'sighmansafariltd@gmail.com'
-        this.website          = 'www.sighmansafariltd.co.tz'
-        this.fax              = ''
-
-
-
-        // this.companyId        = data?.id
-        // this.companyName      = data!.companyName
-        // this.contactName      = data!.contactName
-        // this.tin              = data!.tin
-        // this.vrn              = data!.vrn
-        // this.physicalAddress  = data!.physicalAddress
-        // this.postCode         = data!.postCode
-        // this.postAddress      = data!.postAddress
-        // this.telephone        = data!.telephone
-        // this.mobile           = data!.mobile
-        // this.email            = data!.email
-        // this.website          = data!.website
-        // this.fax              = data!.fax
-
-        /**
-         * Document notes
-         */
-        // this.quotationNotes = data!.quotationNotes
-        // this.salesInvoiceNotes = data!.salesInvoiceNotes
-        
-
-
-        // this.bankAccountName  = data!.bankAccountName
-        // this.bankPhysicalAddress = data!.bankPhysicalAddress
-        // this.bankPostCode     = data!.bankPostCode
-        // this.bankPostAddress  = data!.bankPostAddress
-        // this.bankName         = data!.bankName
-        // this.bankAccountNo    = data!.bankAccountNo 
-        // this.bankAccountName2  = data!.bankAccountName2
-        // this.bankPhysicalAddress2 = data!.bankPhysicalAddress2
-        // this.bankPostCode2     = data!.bankPostCode2
-        // this.bankPostAddress2  = data!.bankPostAddress2
-        // this.bankName2         = data!.bankName2
-        // this.bankAccountNo2    = data!.bankAccountNo2  
-        // this.bankAccountName3  = data!.bankAccountName3
-        // this.bankPhysicalAddress3 = data!.bankPhysicalAddress3
-        // this.bankPostCode3     = data!.bankPostCode3
-        // this.bankPostAddress3  = data!.bankPostAddress3
-        // this.bankName3         = data!.bankName3
-        // this.bankAccountNo3    = data!.bankAccountNo3  
-        
-        // company.bankAccountName = this.bankAccountName
-        // company.bankPhysicalAddress = this.bankPhysicalAddress
-        // company.bankPostCode = this.bankPostCode
-        // company.bankPostAddress = this.bankPostAddress
-        // company.bankName = this.bankName
-        // company.bankAccountNo = this.bankAccountNo
-
-        // company.bankAccountName2 = this.bankAccountName2
-        // company.bankPhysicalAddress2 = this.bankPhysicalAddress2
-        // company.bankPostCode2 = this.bankPostCode2
-        // company.bankPostAddress2 = this.bankPostAddress2
-        // company.bankName2 = this.bankName2
-        // company.bankAccountNo2 = this.bankAccountNo2
-
-        // company.bankAccountName3 = this.bankAccountName3
-        // company.bankPhysicalAddress3 = this.bankPhysicalAddress3
-        // company.bankPostCode3 = this.bankPostCode3
-        // company.bankPostAddress3 = this.bankPostAddress3
-        // company.bankName3 = this.bankName3
-        // company.bankAccountNo3 = this.bankAccountNo3
       }
     )
     .catch(
@@ -261,22 +215,20 @@ export class DataService {
         console.log(error)
       }
     )
+  }
 
-    this.companyId        = ''
-    this.companyName      = 'SIGHMAN SAFARI HAULAGE LTD'
-    this.contactName      = 'STANSLAUS MTANDI'
-    this.tin              = '121-047-810'
-    this.vrn              = '40027099P'
-    this.physicalAddress  = 'Dar es Salaam, TZ'
-    this.postCode         = ''
-    this.postAddress      = 'Dar es Salaam, TZ'
-    this.telephone        = '255716516888'
-    this.mobile           = '255716516888'
-    this.email            = 'sighmansafariltd@gmail.com'
-    this.website          = 'www.sighmansafariltd.co.tz'
-    this.fax              = ''
-
-    return company
+  /** The full address on one line, from the company profile: the parts left empty there are left out */
+  companyAddressLine(separator : string = '  ·  ') : string {
+    const postal = [this.postCode ? 'P.O. Box ' + this.postCode : '', this.postAddress].filter(part => part).join(', ')
+    return [
+      this.physicalAddress,
+      postal,
+      this.telephone ? 'Tel: ' + this.telephone : '',
+      this.mobile && this.mobile !== this.telephone ? 'Mob: ' + this.mobile : '',
+      this.fax ? 'Fax: ' + this.fax : '',
+      this.email ? 'Email: ' + this.email : '',
+      this.website,
+    ].filter(part => part).join(separator)
   }
 
   // async getBranchReceiptHeader(receiptNo : string){
@@ -591,7 +543,7 @@ export class DataService {
             body : [[{text : '.', fontSize : 9, fillColor : '#546f9c', height : 30}]]
           },
           layout : 'headerLineOnly'},
-          {text : cPhysicalAddress + ' ' + cPostalAddress + ' ' + cTelephone + ' ' + cEmail + ' ' + cWebsite, fontSize : 9,  alignment : 'center'},
+          {text : this.companyAddressLine(), fontSize : 9,  alignment : 'center'},
         ]
     
         var header : any = {
@@ -663,11 +615,12 @@ export class DataService {
         [{text : 'Document #: '+receiptNo, fontSize : 12, bold : true, alignment : 'right'}],
         [{text : ' ', fontSize : 7, bold : true, alignment : 'center'}],
         [{text : cName, fontSize : 12, bold : true, alignment : 'center'}],
-        [{text : cPostalAddress, fontSize : 9, alignment : 'center'}],
-        [{text : cPhysicalAddress, fontSize : 9, alignment : 'center'}],
-        [{text : cTelephone, fontSize : 9, alignment : 'center'}],
-        [{text : cEmail, fontSize : 9, italic : true, alignment : 'center'}],
-        [{text : cWebsite, fontSize : 9, italic : true, alignment : 'center'}],
+        ...[
+          [this.postCode ? 'P.O. Box ' + this.postCode : '', this.postAddress].filter(part => part).join(', '),
+          this.physicalAddress,
+          [this.telephone, this.mobile !== this.telephone ? this.mobile : ''].filter(part => part).join(' / '),
+        ].filter(part => part).map(part => [{text : part, fontSize : 9, alignment : 'center'}]),
+        ...[this.email, this.website].filter(part => part).map(part => [{text : part, fontSize : 9, italic : true, alignment : 'center'}]),
         // [{text : tin, fontSize : 9, italic : true, alignment : 'center'}],
         // [{text : vrn, fontSize : 9, italic : true, alignment : 'center'}]
       ]
@@ -706,7 +659,7 @@ export class DataService {
         body : [[{text : '.', fontSize : 9, fillColor : '#546f9c', height : 30}]]
       },
       layout : 'headerLineOnly'},
-      {text : cPhysicalAddress + ' ' + cPostalAddress + ' ' + cTelephone + ' ' + cEmail + ' ' + cWebsite, fontSize : 9,  alignment : 'center'},
+      {text : this.companyAddressLine(), fontSize : 9,  alignment : 'center'},
     ]
 
     var header : any = {
@@ -724,6 +677,12 @@ export class DataService {
     }
 
     return header
+  }
+
+  /** The company name, contact line and logo printed at the top of every report (common/utils/report-export.ts) */
+  async getReportBrand() : Promise<{ name : string, contact : string, logo : string }> {
+    await this.getCompanyProfile()
+    return { name : this.companyName, contact : this.companyAddressLine(), logo : await this.getLogo() }
   }
 
   async getDocumentHeaderLandScape(){
@@ -755,7 +714,7 @@ export class DataService {
         body : [[{text : '.', fontSize : 9, fillColor : '#546f9c', height : 30}]]
       },
       layout : 'headerLineOnly'},
-      {text : cPhysicalAddress + ' ' + cPostalAddress + ' ' + cTelephone + ' ' + cEmail + ' ' + cWebsite, fontSize : 9,  alignment : 'center'},
+      {text : this.companyAddressLine(), fontSize : 9,  alignment : 'center'},
     ]
 
     var header : any = {
@@ -798,6 +757,23 @@ export class DataService {
 export interface ICompany{
   logo : Byte[]
 } 
+
+export interface ICompanyProfile{
+  id : string
+  name : string
+  brandName : string
+  contactName : string
+  tin : string
+  vrn : string
+  physicalAddress : string
+  postalCode : string
+  postalAddress : string
+  telephone : string
+  mobile : string
+  email : string
+  website : string
+  fax : string
+}
 
 export interface IBranchReceiptHeader{
   companyName : string

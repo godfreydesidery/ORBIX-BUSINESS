@@ -19,7 +19,7 @@ Reception            Reception › Maintenance
                        [Check Out]                              only with no draft lines and every bill PAID
 Cashier              Finance › Maintenance Billing (vehicle panel, billed / paid / outstanding)
                        [Make Payment]      pays every unpaid bill, then prints the receipt (thermal)
-                       [Generate Invoice]  prints an A4 portrait invoice of the unpaid bills, company header
+                       [Generate Invoice]  prints an A4 portrait invoice, company header; also after payment, marked PAID
 Vehicle file         Maintenance History page, opened from Vehicle Register › Existing and the job page
 Management           Cash Collections: services and cashiers shown by permission
 Reports              one privilege per report group (RPRT-*), Maintenance Collection report
@@ -27,7 +27,9 @@ Reports              one privilege per report group (RPRT-*), Maintenance Collec
 
 ## Decisions
 
-- **Invoice = a printed bill before payment.** No credit, no stored invoice. Check-out stays blocked until paid.
+- **Invoice = the job's bills, printed before or after payment.** No credit, no stored invoice. Check-out stays
+  blocked until paid. It shows the total, what was paid and the balance; once paid it is marked PAID with the date.
+  After the vehicle has left, it is printed from Maintenance History.
   The invoice number is taken from the maintenance: `INV/MTC/{id}`.
 - **Job card lines are drafts until Submit.** A draft line (PENDING) has no bill and can be deleted; Submit bills
   each line separately (amount = cost). Days default to 1. The technician is a name per line: no user, no
@@ -102,7 +104,7 @@ All new endpoints check their privilege with `@PreAuthorize`.
 | `GET /maintenances/reception/page` | `MTNC-RECEPTION` | Reception jobs still in the yard (CHECKED-IN), newest first |
 | `GET /maintenances/reception/get?id=` | `MTNC-RECEPTION` | One job with its lines and last visit |
 | `GET /maintenances/history?chasis_no=` | `MTNC-HISTORY` | Every maintenance of that chassis, newest first, with days and technician per line |
-| `GET /maintenances/invoice?id=` | `FINCMTNC-ACCESS` | Header (profile), customer, vehicle and unpaid lines for the A4 invoice |
+| `GET /maintenances/invoice?id=` | `FINCMTNC-ACCESS` or `MTNC-HISTORY` | Header (profile), customer, vehicle, every billed line, total, paid and due for the A4 invoice |
 | `/finance_reports/*collections*` | `CASH-*` + report group | Rows limited to the caller's services and, without `CASH-ALLCASHIERS`, to the caller |
 | Report endpoints (parking, sales, restaurant, storage, bond, LPO, GRN) | `RPRT-*` | The report's group |
 
@@ -119,7 +121,8 @@ the start-up removes the privilege again):
 
 - **Reception › Maintenance** (new page, `MTNC-RECEPTION`): the yard list (Open, Check Out), the New / Existing
   Vehicle form, and the job page described in the flow above.
-- **Maintenance History** (new page): vehicle table, visits summary, each visit with its lines, days and technician.
+- **Maintenance History** (new page): vehicle table, visits summary, each visit with its lines, days and technician, and
+  its invoice.
 - **Finance › Maintenance Billing**: the Checked In list (search, page size, Reception / Workshop source, a View with
   vehicle, owner and condition) and the billing page (vehicle panel, totals, job card items, payment). Make Payment
   prints the receipt straight away; Generate Invoice prints the A4 invoice.

@@ -9,9 +9,6 @@ import { AuthService } from 'src/app/auth.service';
 import { SearchFilterPipe } from 'src/app/custom-pipes/search-filter';
 import { HttpHeaders } from '@angular/common/http';
 
-// pdfmake and its fonts are loaded globally (angular.json scripts); use that instance instead of bundling a second copy
-declare var pdfMake: any;
-
 import { environment } from 'src/environments/environment';
 import { IBondItemCashCollection, ICashCollection, IMaintenanceCashCollection, IParkingCashCollection, IParkingServiceCashCollection, IRestaurantSalesCashCollection, ISalesCashCollection, IStorageCashCollection, IWeighCashCollection, IWorkshopCashCollection } from 'src/app/domain/cash-collection';
 import { MsgBoxService } from '@services/custom/msg-box.service';
@@ -20,6 +17,7 @@ import { DataService } from '@services/custom/data.service';
 import { FormControl } from '@angular/forms';
 import { IBondZone } from 'src/app/domain/bond-zone';
 import { trackById } from 'src/app/common/utils/track-by-id';
+import { ReportColumn, ReportSpec, openReportPdf, downloadReportExcel, money } from 'src/app/common/utils/report-export';
 
 
 
@@ -40,7 +38,6 @@ const API_URL = environment.apiUrl;
 })
 export class CashCollectionComponent {
   trackById = trackById
-  documentHeader!: any
 
   from: Date | string | null = null
   to: Date | string | null = null
@@ -787,777 +784,224 @@ export class CashCollectionComponent {
 
   }
 
-  printParkingCollectionReport = async () => {
+  // ---- Prints and Excel files: each table has one definition for both ----
 
+  /** The day of a date or stamp (yyyy-MM-dd); empty when there is none */
+  private day(value: string | null | undefined): string {
+    return (value || '').substring(0, 10)
+  }
 
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Parking Collection Report';
-    const fromTo = 'From: ' + this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
+  /** The date and time of a stamp, e.g. 2026-12-20 14:05; empty when there is none */
+  private stamp(value: string | null | undefined): string {
+    return (value || '').substring(0, 16).replace('T', ' ')
+  }
 
-    const report: any[] = [];
+  private ownerOf(r: { ownerFirstName?: string, ownerLastName?: string }): string {
+    return `${r.ownerFirstName || ''} ${r.ownerLastName || ''}`.trim()
+  }
 
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Category', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Vehicle', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Chassis No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Registered', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Days', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Amount', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Cashier', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
+  private get datesFilter(): string {
+    return 'From ' + (this.from ?? '') + ' to ' + (this.to ?? '')
+  }
 
-    // Add rows dynamically
-    this.parkingCashCollections.forEach((element) => {
-      // total += parseFloat(element.amount) || 0;
-      // discount += parseFloat(element.discount) || 0;
+  /** A service's payments as a report: count and total on top, the amounts totalled under the table */
+  private async detailSpec(title: string, rows: any[], columns: ReportColumn[], options: { filters?: string[], orientation?: 'portrait' | 'landscape', fileSuffix?: string } = {}): Promise<ReportSpec | null> {
+    if (rows.length === 0) {
+      this.msg.showErrorMessage3('No data to export')
+      return null
+    }
+    const total = rows.reduce((sum, r) => sum + (+r.amount || 0), 0)
+    return {
+      title,
+      filters: [this.datesFilter, ...(options.filters ?? [])],
+      summary: [['Payments', String(rows.length)], ['Total', money(total)]],
+      fileName: title + ' ' + this.from + ' - ' + this.to + (options.fileSuffix ?? ''),
+      brand: await this.data.getReportBrand(),
+      orientation: options.orientation ?? 'landscape',
+      rows,
+      columns,
+    }
+  }
 
-      total += Number(element.amount) || 0;
-      discount += Number(element.discount) || 0;
+  /** The report of a service tab; columns marked excelOnly are on screen but were never in the print */
+  private tabSpec(key: string): Promise<ReportSpec | null> {
+    const sn: ReportColumn = { header: 'SN', value: 'sn', width: 22 }
+    const cashier: ReportColumn = { header: 'Cashier', value: 'cashierName', width: 70 }
+    const owner: ReportColumn = { header: 'Name', value: (r: any) => this.ownerOf(r), width: '*' }
+    const registered: ReportColumn = { header: 'Date Registered', value: (r: any) => this.day(r.createdDateTime), width: 58 }
+    const days: ReportColumn = { header: 'Days', value: 'days', type: 'number', width: 30 }
+    const amount: ReportColumn = { header: 'Amount', value: 'amount', type: 'money', total: true, width: 64 }
+    switch (key) {
+      case 'PKNG':
+        return this.detailSpec('Parking Collection Report', this.parkingCashCollections, [
+          sn,
+          { header: 'Category', value: 'vehicleEquipmentCategory', width: 70 },
+          { header: 'Vehicle', value: 'vehicleEquipmentName', width: '*' },
+          owner,
+          { header: 'Phone', value: 'ownerPhoneNo', excelOnly: true },
+          { header: 'Card No', value: 'cardNo', excelOnly: true },
+          { header: 'Chassis No', value: 'chasisNo', width: 90 },
+          registered, days, amount,
+          { header: 'Discount', value: 'discount', type: 'money', total: true, excelOnly: true },
+          cashier,
+        ])
+      case 'PKSV':
+        return this.detailSpec('Vehicle Services Collection Report', this.parkingServiceCashCollections, [
+          sn,
+          { header: 'Category', value: 'vehicleEquipmentCategory', width: 70 },
+          { header: 'Vehicle', value: 'vehicleEquipmentName', width: '*' },
+          owner,
+          { header: 'Chassis No', value: 'chasisNo', width: 90 },
+          registered,
+          { header: 'Service', value: 'serviceDescription', width: 70 },
+          { header: 'Qty', value: 'qty', type: 'number', width: 30 },
+          amount, cashier,
+        ])
+      case 'SALES':
+        return this.detailSpec('Sales Collection Report', this.salesCashCollections, [
+          sn,
+          { header: 'Product', value: 'productName', width: '*' },
+          { header: 'Date Registered', value: (r: ISalesCashCollection) => this.day(r.dateTime), width: 58 },
+          { header: 'Qty', value: 'qty', type: 'number', width: 34 },
+          amount,
+          { header: 'Discount', value: 'discount', type: 'money', total: true, excelOnly: true },
+          { ...cashier, width: 90 },
+        ], { orientation: 'portrait' })
+      case 'RSTRNT':
+        return this.detailSpec('Restaurant Sales Collection Report', this.restaurantSalesCashCollections, [
+          sn,
+          { header: 'Meal/Service', value: 'productName', width: '*' },
+          { header: 'Qty', value: 'qty', type: 'number', width: 34 },
+          amount,
+          { header: 'Date Time', value: (r: IRestaurantSalesCashCollection) => this.stamp(r.dateTime), width: 72 },
+          { ...cashier, width: 90 },
+        ], { orientation: 'portrait' })
+      case 'STRG':
+        return this.detailSpec('Storage Collection Report', this.storageCashCollections, [
+          sn,
+          { header: 'Good', value: 'goodName', width: '*' },
+          owner,
+          { header: 'Phone No', value: 'ownerPhoneNo', width: 64 },
+          registered, days, amount,
+          { header: 'Discount', value: 'discount', type: 'money', total: true, width: 58 },
+          { header: 'Payment Date', value: (r: IStorageCashCollection) => this.day(r.dateTime), width: 58 },
+          cashier,
+        ])
+      case 'BOND': {
+        const zone = this.selectedBondZoneName === '--All--' ? 'All' : this.selectedBondZoneName
+        return this.detailSpec('Bond Collection Report', this.filteredBondItemCashCollections, [
+          sn,
+          { header: 'Vehicle', value: 'bondItemName', width: '*' },
+          { header: 'Chassis No', value: 'chasisNo', excelOnly: true },
+          owner,
+          { header: 'Phone No', value: 'ownerPhoneNo', width: 64 },
+          registered,
+          { header: 'Checked In', value: 'checkedInDate', excelOnly: true },
+          days, amount,
+          { header: 'Discount', value: 'discount', type: 'money', total: true, width: 58 },
+          { header: 'Payment Date', value: (r: IBondItemCashCollection) => this.day(r.dateTime), width: 58 },
+          { header: 'Bond Zone', value: 'bondZoneName', width: 70 },
+          cashier,
+        ], { filters: ['Bond Zone: ' + zone], fileSuffix: zone === 'All' ? '' : ' - ' + zone })
+      }
+      case 'MTNC':
+        return this.detailSpec('Maintenance Collection Report', this.maintenanceCashCollections, [
+          sn,
+          { header: 'Issue', value: 'issueName', width: '*' },
+          { header: 'Vehicle', value: 'vehicleEquipmentName', width: 80 },
+          owner,
+          { header: 'Phone', value: 'ownerPhoneNo', excelOnly: true },
+          { header: 'Card No', value: 'cardNo', excelOnly: true },
+          { header: 'Reg No', value: 'registrationNo', width: 60 },
+          { header: 'Chassis No', value: 'chasisNo', width: 84 },
+          registered, days, amount,
+          { header: 'Discount', value: 'discount', type: 'money', total: true, excelOnly: true },
+          cashier,
+        ])
+      case 'WEGH':
+        return this.detailSpec('Weigh Bridge Collection Report', this.weighCashCollections, [
+          sn,
+          { header: 'Name', value: 'ownerFirstName', width: '*' },
+          { header: 'Plate No', value: 'regNo', width: 70 },
+          registered, amount,
+          { header: 'Axle One', value: 'weightOne', align: 'right', width: 50 },
+          { header: 'Axle Two', value: 'weightTwo', align: 'right', width: 50 },
+          { header: 'Axle Three', value: 'weightThree', align: 'right', width: 50 },
+          { header: 'Axle Four', value: 'weightFour', align: 'right', width: 50 },
+          { ...cashier, width: 80 },
+        ])
+      case 'WKSHP':
+        return this.detailSpec('Workshop Collection Report', this.workshopCashCollections, [
+          sn,
+          { header: 'Owner Name', value: 'ownerName', width: '*' },
+          { header: 'Phone No', value: 'ownerPhoneNo', width: 64 },
+          { header: 'Machine Name', value: 'machineName', width: '*' },
+          { header: 'Reg No', value: 'regNo', width: 60 },
+          { header: 'Service Name', value: 'serviceName', width: '*' },
+          amount,
+          { header: 'Date Time', value: (r: IWorkshopCashCollection) => this.day(r.createdDateTime), width: 58 },
+          cashier,
+        ])
+    }
+    return Promise.resolve(null)
+  }
 
-      report.push([
-        { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.vehicleEquipmentCategory || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.vehicleEquipmentName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: `${element.ownerFirstName || ''} ${element.ownerLastName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.chasisNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.days || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
-        { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
+  private async openSpec(spec: Promise<ReportSpec | null>) {
+    const s = await spec
+    if (s) openReportPdf(s)
+  }
 
-    // Add summary row
-    report.push([
-      { text: '', colSpan: 7 },
-      {},
-      {},
-      {},
-      {},
-      {},
-      { text: 'Total', fontSize: 9, alignment: 'right', bold: true },
-      { text: total.toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', bold: true },
-      { text: '', fontSize: 9, alignment: 'left' },
-    ]);
+  async exportTabExcel(key: string) {
+    const spec = await this.tabSpec(key)
+    if (spec) await downloadReportExcel(spec)
+  }
 
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'landscape',
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        { text: ' ' },
-        { text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        { text: fromTo, fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [25, 75, 100, 100, 100, 60, 50, 80, 80],
-            body: report,
-          },
-        },
+  printParkingCollectionReport = () => this.openSpec(this.tabSpec('PKNG'))
+  printParkingServiceCollectionReport = () => this.openSpec(this.tabSpec('PKSV'))
+  printSalesCollectionReport = () => this.openSpec(this.tabSpec('SALES'))
+  printRestaurantSalesCollectionReport = () => this.openSpec(this.tabSpec('RSTRNT'))
+  printStorageCollectionReport = () => this.openSpec(this.tabSpec('STRG'))
+  printBondItemCollectionReport = () => this.openSpec(this.tabSpec('BOND'))
+  printMaintenanceCollectionReport = () => this.openSpec(this.tabSpec('MTNC'))
+  printWeighCollectionReport = () => this.openSpec(this.tabSpec('WEGH'))
+  printWorkshopCollectionReport = () => this.openSpec(this.tabSpec('WKSHP'))
+
+  /** The Summary table: each service, paymode and cashier with its amount and share */
+  private async summarySpec(): Promise<ReportSpec | null> {
+    if (this.cashCollections.length === 0) {
+      this.msg.showErrorMessage3('No data to export')
+      return null
+    }
+    const filters = [this.datesFilter]
+    if (this.grant(['CASH-ALLCASHIERS'])) filters.push('Cashier: ' + (this.nickname || 'All'))
+    return {
+      title: 'Cash Collections Summary',
+      filters,
+      summary: [
+        ...this.byPaymode.map(p => [p.name, money(p.amount)] as [string, string]),
+        ['Cashiers', String(this.cashierCount)],
+        ['Total collected', money(this.totalCollections)],
       ],
-    };
-
-    pdfMake.createPdf(docDefinition).print();
-  };
-
-
-
-  printParkingServiceCollectionReport = async () => {
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Vehicle Services Collection Report';
-    const fromTo = 'From: ' + this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-
-    const report: any[] = [];
-
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Category', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Vehicle', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Chassis No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Registered', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Service', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Qty', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Amount', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Cashier', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
-
-    // Add rows dynamically
-    this.parkingServiceCashCollections.forEach((element) => {
-      // total += parseFloat(element.amount) || 0;
-      // discount += parseFloat(element.discount) || 0;
-
-      total += Number(element.amount) || 0;
-      discount += Number(element.discount) || 0;
-
-      report.push([
-        { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.vehicleEquipmentCategory || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.vehicleEquipmentName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: `${element.ownerFirstName || ''} ${element.ownerLastName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.chasisNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.serviceDescription || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.qty || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
-        { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-
-    // Add summary row
-    report.push([
-      { text: '', colSpan: 7 },
-      {},
-      {},
-      {},
-      {},
-      {},
-      {},
-      { text: 'Total', fontSize: 9, alignment: 'right', bold: true },
-      { text: total.toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', bold: true },
-      { text: '', fontSize: 9, alignment: 'left' },
-    ]);
-
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'landscape',
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        { text: ' ' },
-        { text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        { text: fromTo, fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [25, 70, 100, 100, 100, 60, 60, 30, 65, 80],
-            body: report,
-          },
-        },
+      fileName: 'Cash Collections Summary ' + this.from + ' - ' + this.to + (this.nickname ? ' - ' + this.nickname : ''),
+      brand: await this.data.getReportBrand(),
+      orientation: 'portrait',
+      rows: this.cashCollections,
+      columns: [
+        { header: 'SN', value: 'sn', width: 24 },
+        { header: 'Service', value: 'reason', width: '*' },
+        { header: 'Paymode', value: 'payCode', width: 70 },
+        { header: 'Cashier', value: 'cashierName', width: 100 },
+        { header: 'Amount', value: 'amount', type: 'money', total: true, width: 80 },
+        { header: 'Share %', value: (r: ICashCollection) => this.share(+r.amount).toFixed(1), align: 'right', width: 46 },
       ],
-    };
-
-    pdfMake.createPdf(docDefinition).print();
-  };
-
-
-  printSalesCollectionReport = async () => {
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Sales Collection Report';
-    const fromTo = 'From: ' + this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-
-    const report: any[] = [];
-
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Product', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Registered', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Qty', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Amount', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Cashier', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
-
-    // Add rows dynamically
-    this.salesCashCollections.forEach((element) => {
-      // total += parseFloat(element.amount) || 0;
-      // discount += parseFloat(element.discount) || 0;
-
-      if (Number(element.amount) > 0) total += Number(element.amount) || 0;
-
-      if (Number(element.discount) > 0) discount += Number(element.discount) || 0;
-
-      report.push([
-        { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.productName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.dateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.qty || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
-        { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-
-    // Add summary row
-    report.push([
-      { text: '', colSpan: 3 },
-      {},
-      {},
-      { text: 'Total', fontSize: 9, alignment: 'right', bold: true },
-      { text: total.toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', bold: true },
-      { text: '', fontSize: 9, alignment: 'left' },
-    ]);
-
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'potrait',
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        { text: ' ' },
-        { text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        { text: fromTo, fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [25, 120, 50, 40, 70, 100],
-            body: report,
-          },
-        },
-      ],
-    };
-
-    pdfMake.createPdf(docDefinition).print();
-  };
-
-  printRestaurantSalesCollectionReport = async () => {
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Restaurant Sales Collection Report';
-    const fromTo = 'From: ' + this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-
-    const report: any[] = [];
-
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Meal/Service', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Qty', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Amount', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Time', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Cashier', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
-
-    // Add rows dynamically
-    this.restaurantSalesCashCollections.forEach((element) => {
-      // total += parseFloat(element.amount) || 0;
-      // discount += parseFloat(element.discount) || 0;
-
-      if (Number(element.amount) > 0) total += Number(element.amount) || 0;
-
-      if (Number(element.discount) > 0) discount += Number(element.discount) || 0;
-
-      report.push([
-        { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.productName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.qty || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
-        { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.dateTime, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-
-    // Add summary row
-    report.push([
-      { text: '', colSpan: 3 },
-      {},
-      { text: 'Total', fontSize: 9, alignment: 'right', bold: true },
-      { text: total.toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', bold: true },
-      {},
-      { text: '', fontSize: 9, alignment: 'left' },
-    ]);
-
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'potrait',
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        { text: ' ' },
-        { text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        { text: fromTo, fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [25, 120, 40, 60, 100, 100],
-            body: report,
-          },
-        },
-      ],
-    };
-
-    pdfMake.createPdf(docDefinition).print();
-  };
-
-
-  printStorageCollectionReport = async () => {
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Storage Collection Report';
-    const fromTo = 'From: ' + this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-
-    const report: any[] = [];
-
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Good', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Phone No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Registered', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Days', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Amount', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Discount', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Payment Date', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Cashier', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
-
-    // Add rows dynamically
-    this.storageCashCollections.forEach((element) => {
-      total = total + (+element.amount) || 0;
-      discount = discount + (+element.discount) || 0;
-
-      report.push([
-        { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.goodName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: `${element.ownerFirstName || ''} ${element.ownerLastName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.ownerPhoneNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.days || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
-        { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: (Number(element.discount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.dateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-
-    // Add summary row
-    report.push([
-      { text: '' },
-      {},
-      {},
-      {},
-      {},
-      { text: 'Total', fontSize: 9, alignment: 'right', bold: true },
-      { text: total.toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', bold: true },
-      { text: discount.toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', bold: true },
-      {},
-      {},
-    ]);
-
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'landscape',
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        { text: ' ' },
-        { text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        { text: fromTo, fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [25, 100, 100, 60, 60, 50, 60, 60, 60, 80],
-            body: report,
-          },
-        },
-      ],
-    };
-
-    pdfMake.createPdf(docDefinition).print();
-  };
-
-  printBondItemCollectionReport = async () => {
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Bond Collection Report';
-    const fromTo = 'From: ' + this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-
-    const report: any[] = [];
-
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Vehicle', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Phone No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Registered', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Days', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Amount', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Discount', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Payment Date', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Bond Zone', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Cashier', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
-
-    // Add rows dynamically
-    this.filteredBondItemCashCollections.forEach((element) => {
-      total = total + (+element.amount) || 0;
-      discount = discount + (+element.discount) || 0;
-
-      report.push([
-        { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.bondItemName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: `${element.ownerFirstName || ''} ${element.ownerLastName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.ownerPhoneNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.days || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
-        { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: (Number(element.discount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.dateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.bondZoneName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-
-    // Add summary row
-    report.push([
-      { text: '' },
-      {},
-      {},
-      {},
-      {},
-      { text: 'Total', fontSize: 9, alignment: 'right', bold: true },
-      { text: total.toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', bold: true },
-      { text: discount.toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', bold: true },
-      {},
-      {},
-      {},
-    ]);
-
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'landscape',
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        { text: ' ' },
-        { text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        { text: fromTo, fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        { text: 'Bond Zone: ' + this.selectedBondZoneName },
-        { text: ' ' },
-        {
-          table: {
-            widths: [25, 100, 100, 60, 60, 30, 60, 40, 60, 80, 80],
-            body: report,
-          },
-        },
-      ],
-    };
-    pdfMake.createPdf(docDefinition).print();
-  };
-
-
-  printMaintenanceCollectionReport = async () => {
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Maintenance Collection Report';
-    const fromTo = 'From: ' + this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-
-    const report: any[] = [];
-
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Issue', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Vehicle', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Chassis No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Registered', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Days', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Amount', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Cashier', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
-
-    // Add rows dynamically
-    this.maintenanceCashCollections.forEach((element) => {
-      total += Number(element.amount) || 0;
-      discount += Number(element.discount) || 0;
-
-      report.push([
-        { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.issueName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.vehicleEquipmentName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: `${element.ownerFirstName || ''} ${element.ownerLastName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.chasisNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.days || '', fontSize: 9, alignment: 'center', fillColor: '#ffffff', bold: false },
-        { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-
-    // Add summary row
-    report.push([
-      { text: '' },
-      {},
-      {},
-      {},
-      {},
-      {},
-      { text: 'Total', fontSize: 9, alignment: 'right', bold: true },
-      { text: total.toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', bold: true },
-      { text: '', fontSize: 9, alignment: 'left' },
-    ]);
-
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'landscape',
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        { text: ' ' },
-        { text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        { text: fromTo, fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [25, 75, 100, 100, 100, 60, 50, 80, 80],
-            body: report,
-          },
-        },
-      ],
-    };
-
-    pdfMake.createPdf(docDefinition).print();
-  };
-
-  printWeighCollectionReport = async () => {
-
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Weigh Bridge Collection Report';
-    const fromTo = 'From: ' + this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-
-    const report: any[] = [];
-
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Plate No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Registered', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Amount', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Axle One', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Axle Two', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Axle Three', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Axle Four', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Cashier', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
-
-    // Add rows dynamically
-    this.weighCashCollections.forEach((element) => {
-
-      total += Number(element.amount) || 0;
-      discount += Number(element.discount) || 0;
-
-      report.push([
-        { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: `${element.ownerFirstName || ''}`, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.regNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.weightOne || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.weightTwo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.weightThree || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.weightFour || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-
-    // Add summary row
-    report.push([
-      { text: '' },
-      {},
-      {},
-      { text: 'Total', fontSize: 9, alignment: 'right', bold: true },
-      { text: total.toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', bold: true },
-      {},
-      {},
-      {},
-      {},
-      { text: '', fontSize: 9, alignment: 'left' },
-    ]);
-
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'landscape',
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        { text: ' ' },
-        { text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        { text: fromTo, fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [25, 100, 100, 60, 80, 50, 50, 50, 50, 80],
-            body: report,
-          },
-        },
-      ],
-    };
-
-    pdfMake.createPdf(docDefinition).print();
-  };
-
-  printWorkshopCollectionReport = async () => {
-
-    this.documentHeader = await this.data.getDocumentHeaderLandScape();
-    const title = 'Workshop Collection Report';
-    const fromTo = 'From: ' + this.from?.toString() + ' To: ' + this.to?.toString();
-    let total: number = 0;
-    let discount: number = 0;
-
-    const report: any[] = [];
-
-    // Add header row
-    report.push([
-      { text: 'SN', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Owner Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Phone No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Machine Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Reg No', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Service Name', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Amount', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Date Time', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-      { text: 'Cashier', fontSize: 8, alignment: 'left', fillColor: '#ffffff', bold: true },
-    ]);
-
-    // Add rows dynamically
-    this.workshopCashCollections.forEach((element) => {
-
-      total += Number(element.amount) || 0;
-      discount += Number(element.discount) || 0;
-
-      report.push([
-        { text: element.sn || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.ownerName, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.ownerPhoneNo, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.machineName, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.regNo || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.serviceName, fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: (Number(element.amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', fillColor: '#ffffff', bold: false },
-        { text: element.createdDateTime.substring(0, 10), fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-        { text: element.cashierName || '', fontSize: 9, alignment: 'left', fillColor: '#ffffff', bold: false },
-      ]);
-    });
-
-    // Add summary row
-    report.push([
-      { text: '' },
-      {},
-      {},
-      {},
-      {},
-      { text: 'Total', fontSize: 9, alignment: 'right', bold: true },
-      { text: total.toLocaleString('en-US', { minimumFractionDigits: 2 }), fontSize: 9, alignment: 'right', bold: true },
-      {},
-      { text: '', fontSize: 9, alignment: 'left' },
-    ]);
-
-    // Define document structure
-    const docDefinition: any = {
-      header: '',
-      pageOrientation: 'landscape',
-      footer: (currentPage: any, pageCount: any) => ({
-        text: `${currentPage} of ${pageCount}`,
-        alignment: 'center',
-        fontSize: 8,
-      }),
-      content: [
-        {
-          columns: [
-            this.documentHeader,
-          ],
-        },
-        { text: ' ' },
-        { text: title, fontSize: 14, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        { text: fromTo, fontSize: 10, bold: true, alignment: 'left', margin: [0, 10, 0, 10] },
-        {
-          table: {
-            widths: [25, 100, 100, 60, 80, 100, 50, 50, 100],
-            body: report,
-          },
-        },
-      ],
-    };
-
-    pdfMake.createPdf(docDefinition).print();
-  };
-
+    }
+  }
+
+  printSummaryReport = () => this.openSpec(this.summarySpec())
+
+  async exportSummaryExcel() {
+    const spec = await this.summarySpec()
+    if (spec) await downloadReportExcel(spec)
+  }
 
 }
-
-

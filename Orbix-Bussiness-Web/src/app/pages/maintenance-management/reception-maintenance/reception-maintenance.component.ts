@@ -6,6 +6,8 @@ import { FormsModule } from '@angular/forms';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { MsgBoxService } from '@services/custom/msg-box.service';
+import { DataService } from '@services/custom/data.service';
+import { printMaintenanceGatePass } from 'src/app/common/utils/maintenance-gate-pass';
 import { AuthService } from 'src/app/auth.service';
 import { MaintenanceHistoryComponent } from 'src/app/common/components/maintenance-history/maintenance-history.component';
 import { pageParams } from 'src/app/common/utils/page-params';
@@ -122,7 +124,7 @@ export class ReceptionMaintenanceComponent implements OnInit {
   jobsRequest = 0
 
   constructor(private http : HttpClient, private auth : AuthService, private msg : MsgBoxService,
-              private route : ActivatedRoute, private router : Router) {}
+              private route : ActivatedRoute, private router : Router, private data : DataService) {}
 
   ngOnInit() {
     this.resetChecklist()
@@ -245,7 +247,7 @@ export class ReceptionMaintenanceComponent implements OnInit {
   async chooseVehicle(item : IVehicleEquipment) {
     clearTimeout(this.searchTimer)
     this.searchResults = []
-    this.searchTerm = item.chasisNo
+    this.searchTerm = item.chasisNo || item.registrationNo
     await this.http.get<IVehicleEquipment>(API_URL + '/vehicle_equipments/get_by_id?id=' + item.id, this.options)
       .toPromise()
       .then(data => {
@@ -276,12 +278,14 @@ export class ReceptionMaintenanceComponent implements OnInit {
    * vehicle's saved details. The form (Edit) is only needed to change them, or when the owner's name is missing.
    */
   private async checkInExisting() {
-    const active = await this.http.get<IPage<IMaintenanceRecord>>(API_URL + '/maintenances/reception/page?' + pageParams(1, 50, this.chasisNo), this.options)
+    const active = await this.http.get<IPage<IMaintenanceRecord>>(API_URL + '/maintenances/reception/page?' + pageParams(1, 50, this.vehicleLabel), this.options)
       .toPromise()
-      .then(data => (data?.content ?? []).find(j => (j.chasisNo ?? '').trim().toLowerCase() === this.chasisNo.trim().toLowerCase()))
+      .then(data => (data?.content ?? []).find(j => this.chasisNo.trim()
+        ? (j.chasisNo ?? '').trim().toLowerCase() === this.chasisNo.trim().toLowerCase()
+        : !(j.chasisNo ?? '').trim() && (j.registrationNo ?? '').trim().toLowerCase() === this.registrationNo.trim().toLowerCase()))
       .catch(() => undefined)
     if (active) {
-      this.msg.showSuccessMessage(this.chasisNo + ' is already in the yard: ' + active.no)
+      this.msg.showSuccessMessage(this.vehicleLabel + ' is already in the yard: ' + active.no)
       await this.openJob(active.id)
       return
     }
@@ -291,7 +295,7 @@ export class ReceptionMaintenanceComponent implements OnInit {
       return
     }
     if (await this.msg.showConfirmMessageDialog('Check In',
-        'Check in ' + this.chasisNo + ' (' + (this.vehicleEquipmentTypeName ?? '') + ') for maintenance? Use Edit on the next page to record its condition or change its details.',
+        'Check in ' + this.vehicleLabel + ' (' + (this.vehicleEquipmentTypeName ?? '') + ') for maintenance? Use Edit on the next page to record its condition or change its details.',
         'question', 'Yes, check in', 'No') == false) {
       this.changeVehicle()
       return
@@ -330,9 +334,14 @@ export class ReceptionMaintenanceComponent implements OnInit {
     this.checklistKeys().forEach(key => this.flags[key] = 'YES')
   }
 
+  // The vehicle in messages: its chassis number, or its registration number when it has none
+  get vehicleLabel() : string {
+    return this.chasisNo?.trim() || this.registrationNo?.trim() || ''
+  }
+
   // What the form still lacks, or '' when it can be saved
   formProblem() : string {
-    if (!this.chasisNo?.trim()) return 'Chassis number is required'
+    if (!this.chasisNo?.trim() && !this.registrationNo?.trim()) return 'Enter the chassis number or the registration number'
     if (!this.vehicleEquipmentTypeName) return 'Vehicle type is required'
     if (!this.ownerFirstName?.trim() || !this.ownerLastName?.trim()) return "Owner's first and last name are required"
     return ''
@@ -589,16 +598,18 @@ export class ReceptionMaintenanceComponent implements OnInit {
     }
     const nothingDone = (r.lines ?? []).length === 0
     if (await this.msg.showConfirmMessageDialog('Check Out',
-        'Check out ' + r.chasisNo + ' (' + r.no + ')?' + (nothingDone ? ' No work was recorded on its job card.' : ' The bill of ' + (+r.totalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' is fully paid.') + ' It leaves Jobs in the Yard.',
+        'Check out ' + (r.chasisNo || r.registrationNo) + ' (' + r.no + ')?' + (nothingDone ? ' No work was recorded on its job card.' : ' The bill of ' + (+r.totalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' is fully paid.') + ' It leaves Jobs in the Yard.',
         'question', 'Yes, check out', 'No') == false) {
       return
     }
     this.saving = true
     await this.http.post<IMaintenanceRecord>(API_URL + '/maintenances/reception/check_out', { id: r.id }, this.options)
       .toPromise()
-      .then(data => {
-        this.msg.showSuccessMessage(data!.chasisNo + ' checked out')
+      .then(async data => {
+        this.msg.showSuccessMessage((data!.chasisNo || data!.registrationNo) + ' checked out')
         this.showList()
+        // The gate pass lets the vehicle leave the yard
+        printMaintenanceGatePass(data!, await this.data.getBranchReceiptHeaderWithNoTinAndVrn(data!.no))
       })
       .catch(error => this.msg.showErrorMessage(error, 'Could not check out'))
     this.saving = false

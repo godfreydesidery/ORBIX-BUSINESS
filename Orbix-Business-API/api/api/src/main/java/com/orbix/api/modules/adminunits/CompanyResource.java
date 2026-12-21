@@ -3,6 +3,7 @@ package com.orbix.api.modules.adminunits;
 import java.net.URI;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.transaction.Transactional;
@@ -49,11 +50,27 @@ public class CompanyResource {
 	 * @param request
 	 * @return
 	 */
+	/**
+	 * The logged-in user's company profile, for document and report headers
+	 */
+	@GetMapping("/companies/get_by_user")
+	public ResponseEntity<CompanyResponseDTO>getByUser(HttpServletRequest request){
+		return ResponseEntity.ok().body(companyService.getByUser(request));
+	}
+
 	@GetMapping("/companies/get")
 	public ResponseEntity<CompanyResponseDTO>get(
 			Long id,
 			HttpServletRequest request){		
 		return ResponseEntity.ok().body(companyService.get(id, request));		
+	}
+	
+	/**
+	 * The company name for the login page. Called before anyone has signed in, so it returns the name and nothing else
+	 */
+	@GetMapping("/auth/company_name")
+	public ResponseEntity<Map<String, String>>getLoginCompanyName(){
+		return ResponseEntity.ok().body(Collections.singletonMap("name", companyService.getLoginCompanyName()));
 	}
 	/**
 	 * 

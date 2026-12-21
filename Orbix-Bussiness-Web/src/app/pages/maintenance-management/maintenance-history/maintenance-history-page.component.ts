@@ -5,7 +5,10 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { AuthService } from 'src/app/auth.service';
-import { IMaintenanceRecord } from 'src/app/domain/maintenance-record';
+import { IMaintenanceInvoice, IMaintenanceRecord } from 'src/app/domain/maintenance-record';
+import { printMaintenanceInvoice } from 'src/app/common/utils/maintenance-invoice';
+import { printMaintenanceGatePass } from 'src/app/common/utils/maintenance-gate-pass';
+import { DataService } from '@services/custom/data.service';
 import { IVehicleEquipment } from 'src/app/domain/vehicle-equipment';
 import { environment } from 'src/environments/environment';
 import { colourLabel, colourSwatch } from 'src/app/common/utils/vehicle-colours';
@@ -43,13 +46,13 @@ interface IHistoryVehicle {
               <div class="search-row">
                 <button type="button" class="btn btn-outline-secondary btn-round-custom" (click)="goBack()" *ngIf="backUrl"><i class="fa fa-arrow-left"></i> Back</button>
                 <!-- Opened for one vehicle from another page: the chassis is fixed -->
-                <div class="fixed-chassis" *ngIf="backUrl"><i class="fa fa-car"></i> Chassis No <b>{{ chasisNo }}</b></div>
+                <div class="fixed-chassis" *ngIf="backUrl"><i class="fa fa-car"></i> {{ chasisNo ? 'Chassis No' : 'Registration No' }} <b>{{ chasisNo || registrationNo }}</b></div>
                 <div class="search-box" *ngIf="!backUrl">
                   <input type="text" class="form-control" [(ngModel)]="searchTerm" (input)="suggest()" (keyup.enter)="search(searchTerm)"
-                         placeholder="Chassis number (type at least 3 characters)…" autocomplete="off">
+                         placeholder="Chassis or registration number (type at least 3 characters)…" autocomplete="off">
                   <div class="dropdown-menu show mt-1 search-results" *ngIf="suggestions.length > 0">
-                    <button type="button" class="dropdown-item" *ngFor="let v of suggestions" (click)="search(v.chasisNo)">
-                      <b>{{ v.chasisNo }}</b> · {{ v.vehicleEquipmentTypeName }} · {{ v.vehicleEquipmentColor }} <span class="text-muted" *ngIf="v.registrationNo">· {{ v.registrationNo }}</span>
+                    <button type="button" class="dropdown-item" *ngFor="let v of suggestions" (click)="pick(v)">
+                      <b>{{ v.chasisNo || v.registrationNo }}</b> · {{ v.vehicleEquipmentTypeName }} · {{ v.vehicleEquipmentColor }} <span class="text-muted" *ngIf="v.registrationNo">· {{ v.registrationNo }}</span>
                     </button>
                   </div>
                 </div>
@@ -58,20 +61,20 @@ interface IHistoryVehicle {
 
               <div *ngIf="loading" class="text-muted mt-3">Loading…</div>
 
-              <div class="row mt-3" *ngIf="!loading && chasisNo">
+              <div class="row mt-3" *ngIf="!loading && (chasisNo || registrationNo)">
                 <div class="col-lg-4">
                   <div class="form-section">
                     <div class="form-section-title"><i class="fa fa-car"></i> Vehicle</div>
                     <table class="table table-sm table-bordered info-table" *ngIf="vehicle">
                       <tbody>
                         <tr><th>Registration No</th><td>{{ vehicle.registrationNo || '—' }}</td></tr>
-                        <tr><th>Chassis No</th><td>{{ vehicle.chasisNo }}</td></tr>
+                        <tr><th>Chassis No</th><td>{{ vehicle.chasisNo || '—' }}</td></tr>
                         <tr><th>Vehicle Type</th><td>{{ vehicle.vehicleEquipmentTypeName || '—' }}</td></tr>
                         <tr><th>Colour</th><td><span class="swatch" *ngIf="vehicle.vehicleEquipmentColor" [style.background]="colourSwatch(vehicle.vehicleEquipmentColor)"></span>{{ colourLabel(vehicle.vehicleEquipmentColor) || '—' }}</td></tr>
                         <tr><th>Tracking Device</th><td>{{ vehicle.deviceStatus === '1' ? 'Attached' : 'Not attached' }}</td></tr>
                       </tbody>
                     </table>
-                    <div *ngIf="!vehicle" class="alert alert-info mb-2">No vehicle found with chassis {{ chasisNo }}.</div>
+                    <div *ngIf="!vehicle" class="alert alert-info mb-2">No vehicle found with {{ chasisNo ? 'chassis' : 'registration' }} {{ chasisNo || registrationNo }}.</div>
                     <table class="table table-sm table-bordered info-table" *ngIf="records.length > 0">
                       <tbody>
                         <tr><th>Visits</th><td>{{ records.length }}</td></tr>
@@ -96,6 +99,8 @@ interface IHistoryVehicle {
                         <span class="entry-pay" [class.text-success]="r.payStatus === 'PAID'" [class.text-danger]="r.payStatus === 'UNPAID' || r.payStatus === 'PARTIAL'">
                           {{ r.totalAmount | number:'1.2-2' }} · {{ payLabel(r.payStatus) }}
                         </span>
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-round-custom" *ngIf="r.totalAmount > 0" (click)="printInvoice(r.id)" [disabled]="printingInvoice"><i class="fa fa-print"></i> Invoice</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary btn-round-custom" *ngIf="r.source === 'RECEPTION' && r.status === 'CHECKED-OUT'" (click)="printGatePass(r)"><i class="fa fa-sign-out"></i> Gate Pass</button>
                       </div>
                       <div class="entry-meta">
                         <span *ngIf="r.ownerFirstName || r.ownerLastName"><i class="fa fa-user"></i> {{ r.ownerFirstName }} {{ r.ownerLastName }}</span>
@@ -159,24 +164,27 @@ export class MaintenanceHistoryPageComponent implements OnInit {
   suggestTimer : any = null
 
   chasisNo = ''
+  registrationNo = '' // a vehicle without a chassis number is shown by its registration number
   vehicle : IHistoryVehicle | null = null
   records : IMaintenanceRecord[] = []
   loading = false
   backUrl = '' // the page that opened this one, for Back
+  printingInvoice = false
 
   constructor(private http : HttpClient, private auth : AuthService, private msg : MsgBoxService,
-              private route : ActivatedRoute, private router : Router) {}
+              private route : ActivatedRoute, private router : Router, private data : DataService) {}
 
   ngOnInit() {
     // Opened from a Maintenance History button: show that vehicle at once
     this.route.queryParamMap.subscribe(params => {
       const chasisNo = params.get('chasis_no') ?? ''
+      const registrationNo = params.get('registration_no') ?? ''
       // Only an address inside the app, never another site
       const back = params.get('back') ?? ''
       this.backUrl = back.startsWith('/app/') ? back : ''
-      if (chasisNo) {
-        this.searchTerm = chasisNo
-        this.load(chasisNo)
+      if (chasisNo || registrationNo) {
+        this.searchTerm = chasisNo || registrationNo
+        this.load(chasisNo, registrationNo)
       }
     })
   }
@@ -195,6 +203,21 @@ export class MaintenanceHistoryPageComponent implements OnInit {
 
   payLabel(payStatus : string) : string {
     return payStatus === 'NONE' ? 'Not billed' : payStatus === 'PAID' ? 'Paid' : payStatus === 'PARTIAL' ? 'Part paid' : 'Unpaid'
+  }
+
+  // The invoice of one visit, paid or not
+  async printInvoice(id : string) {
+    this.printingInvoice = true
+    await this.http.get<IMaintenanceInvoice>(API_URL + '/maintenances/invoice?id=' + id, this.options)
+      .toPromise()
+      .then(data => printMaintenanceInvoice(data!))
+      .catch(error => this.msg.showErrorMessage(error, 'Could not print the invoice'))
+    this.printingInvoice = false
+  }
+
+  // A copy of the gate pass printed at check-out
+  async printGatePass(r : IMaintenanceRecord) {
+    printMaintenanceGatePass(r, await this.data.getBranchReceiptHeaderWithNoTinAndVrn(r.no))
   }
 
   goBack() {
@@ -220,15 +243,37 @@ export class MaintenanceHistoryPageComponent implements OnInit {
     this.router.navigate([], { relativeTo: this.route, queryParams: { chasis_no: chasisNo.trim() } })
   }
 
-  private async load(chasisNo : string) {
+  // A suggestion: by its chassis number, or by its registration number when it has none
+  pick(v : IVehicleEquipment) {
+    if (v.chasisNo?.trim()) { this.search(v.chasisNo); return }
+    clearTimeout(this.suggestTimer)
+    this.suggestions = []
+    this.searchTerm = v.registrationNo ?? ''
+    this.router.navigate([], { relativeTo: this.route, queryParams: { registration_no: (v.registrationNo ?? '').trim() } })
+  }
+
+  private async load(chasisNo : string, registrationNo : string = '') {
     this.chasisNo = chasisNo.trim()
+    this.registrationNo = this.chasisNo ? '' : registrationNo.trim()
     this.loading = true
     this.records = []
     this.vehicle = null
-    await this.http.get<IMaintenanceRecord[]>(API_URL + '/maintenances/history?chasis_no=' + encodeURIComponent(this.chasisNo), this.options)
+    const query = this.chasisNo ? 'chasis_no=' + encodeURIComponent(this.chasisNo) : 'registration_no=' + encodeURIComponent(this.registrationNo)
+    await this.http.get<IMaintenanceRecord[]>(API_URL + '/maintenances/history?' + query, this.options)
       .toPromise()
       .then(data => this.records = data ?? [])
       .catch(error => this.msg.showErrorMessage(error, 'Could not load the maintenance history'))
+
+    // What was typed may be a registration number
+    if (this.records.length === 0 && this.chasisNo && !registrationNo) {
+      const byRegistration = await this.http.get<IMaintenanceRecord[]>(API_URL + '/maintenances/history?registration_no=' + encodeURIComponent(this.chasisNo), this.options)
+        .toPromise().catch(() => [] as IMaintenanceRecord[])
+      if ((byRegistration ?? []).length > 0) {
+        this.registrationNo = this.chasisNo
+        this.chasisNo = ''
+        this.records = byRegistration ?? []
+      }
+    }
 
     if (this.records.length > 0) {
       // The newest visit has the latest details
@@ -236,10 +281,12 @@ export class MaintenanceHistoryPageComponent implements OnInit {
       this.vehicle = { registrationNo: r.registrationNo, chasisNo: r.chasisNo, vehicleEquipmentTypeName: r.vehicleEquipmentTypeName, vehicleEquipmentColor: r.vehicleEquipmentColor, deviceStatus: r.deviceStatus }
     } else {
       // Never maintained: the vehicle register still has its details
-      await this.http.get<IVehicleEquipment[]>(API_URL + '/vehicle_equipments/get_vehicle_equipments_chasis_no_containing?chasis_no_like=' + encodeURIComponent(this.chasisNo), this.options)
+      const key = (this.chasisNo || this.registrationNo).toLowerCase()
+      await this.http.get<IVehicleEquipment[]>(API_URL + '/vehicle_equipments/get_vehicle_equipments_chasis_no_containing?chasis_no_like=' + encodeURIComponent(key), this.options)
         .toPromise()
         .then(data => {
-          const v = (data ?? []).find(x => (x.chasisNo ?? '').trim().toLowerCase() === this.chasisNo.toLowerCase())
+          const list = data ?? []
+          const v = list.find(x => (x.chasisNo ?? '').trim().toLowerCase() === key) ?? list.find(x => (x.registrationNo ?? '').trim().toLowerCase() === key)
           if (v) this.vehicle = { registrationNo: v.registrationNo, chasisNo: v.chasisNo, vehicleEquipmentTypeName: v.vehicleEquipmentTypeName, vehicleEquipmentColor: v.vehicleEquipmentColor, deviceStatus: ['1', 'true'].includes(String(v.deviceStatus)) ? '1' : '0' }
         })
         .catch(error => console.log(error))

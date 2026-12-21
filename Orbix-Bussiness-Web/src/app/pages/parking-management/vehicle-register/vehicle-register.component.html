@@ -33,6 +33,7 @@
                                     <th>No</th>
                                     <th>Owner</th>
                                     <th>Chassis No</th>
+                                    <th>Reg No</th>
                                     <th>Vehicle Type</th>
                                     <th>Owner Phone</th>
                                     <th>Billing</th>
@@ -46,7 +47,8 @@
                                     <td class="text-muted">{{p.sn}}</td>
                                     <td class="text-nowrap"><b>{{p.no}}</b></td>
                                     <td><span *ngIf="!ownerPending(p)">{{p.ownerFirstName}} {{p.ownerLastName}}</span><span *ngIf="ownerPending(p)" class="text-muted">—</span></td>
-                                    <td class="chassis">{{p.chasisNo}}</td>
+                                    <td class="chassis">{{p.chasisNo || '—'}}</td>
+                                    <td>{{p.registrationNo || '—'}}</td>
                                     <td>{{p.vehicleEquipmentTypeName}}</td>
                                     <td class="text-nowrap">{{p.ownerPhoneNo || '—'}}</td>
                                     <td><span class="billing-pill">{{p.billingType}}</span></td>
@@ -66,7 +68,7 @@
                                     </td>
                                 </tr>
                                 <tr *ngIf="parkings.length === 0">
-                                    <td colspan="10" class="text-center text-muted empty-row">
+                                    <td colspan="11" class="text-center text-muted empty-row">
                                         <i class="fa fa-inbox"></i> {{ filterRecords ? 'No vehicle matches "' + filterRecords + '"' : 'No vehicles awaiting check-in or checked in' }}
                                     </td>
                                 </tr>
@@ -399,7 +401,8 @@
             <div class="modal-body">
                 <table class="table table-striped table-sm">
                     <tbody>
-                        <tr><td><b>Chassis No</b></td><td><b style="color: rgb(228, 85, 8);">{{chasisNo}}</b></td><td><b>Vehicle Type</b></td><td>{{vehicleEquipmentTypeName}}</td></tr>
+                        <tr><td><b>Chassis No</b></td><td><b style="color: rgb(228, 85, 8);">{{chasisNo || '—'}}</b></td><td><b>Vehicle Type</b></td><td>{{vehicleEquipmentTypeName}}</td></tr>
+                        <tr *ngIf="registrationNo"><td><b>Reg No</b></td><td colspan="3"><b>{{registrationNo}}</b></td></tr>
                         <tr><td><b>Category</b></td><td>{{vehicleEquipmentCategory}}</td><td><b>Owner</b></td><td>{{ownerFirstName}} {{ownerLastName}}</td></tr>
                         <tr><td><b>Driver</b></td><td>{{driverName}}</td><td><b>Sub T1 Number</b></td><td>{{tformNumber}}</td></tr>
                         <tr *ngIf="!checkInNeedsZone"><td><b>Parking Zone</b></td><td colspan="3"><b>{{parkingZoneName}}</b><span *ngIf="parkingSlotNo"> · Slot {{parkingSlotNo}}</span></td></tr>

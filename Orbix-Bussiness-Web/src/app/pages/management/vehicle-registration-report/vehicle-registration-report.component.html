@@ -2,80 +2,79 @@
     <div class="col">
         <div widget class="card">
             <div class="card-header">
-                <span>Vehicle Registration Report</span>                       
+                <span>Registration Report</span>
             </div>
-            <div class="card-body widget-body text-white"> 
+            <div class="card-body widget-body">
 
-                <div class="row">
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label class="form-control">From</label>
-                            <input type="date" class="form-control" [(ngModel)]="from">
-                        </div>
+                <div class="rpt-filters">
+                    <div class="form-group">
+                        <label>From</label>
+                        <input type="date" class="form-control" [(ngModel)]="from">
                     </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label class="form-control">To</label>
-                            <input type="date" class="form-control" [(ngModel)]="to">
-                        </div>
+                    <div class="form-group">
+                        <label>To</label>
+                        <input type="date" class="form-control" [(ngModel)]="to">
                     </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <label class="form-control">Register Name</label>
-                            <select class="form-control" [(ngModel)]="nickname">
-                                <option></option>
-                                <option *ngFor="let cashier of userNames; trackBy: trackById">{{cashier}}</option>
-                            </select>
-                        </div>
+                    <div class="form-group">
+                        <label>Registered By</label>
+                        <select class="form-control" [(ngModel)]="nickname">
+                            <option value="">All</option>
+                            <option *ngFor="let name of userNames" [value]="name">{{ name }}</option>
+                        </select>
                     </div>
-                    <div class="col-lg-3">
-                        <div class="form-group">
-                            <br><br>
-                            <button class="btn btn-outline-success btn-round-custom" (click)="getRegistationByDate(from, to)"><i class="fa fa-refresh"></i> Run Report</button>
-                            <button class="btn btn-outline-primary btn-round-custom" (click)="print()" style="padding-left: 3px;"><i class="fa fa-print"></i> Print Report</button>
-                        </div>
+                    <div class="rpt-actions">
+                        <button class="btn-rpt btn-rpt-pdf" (click)="exportPdf()"><i class="fa fa-file-pdf-o"></i> Export PDF</button>
+                        <button class="btn-rpt btn-rpt-excel" (click)="exportExcel()"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                        <button class="btn-rpt btn-rpt-run" (click)="run()" [disabled]="loading"><i class="fa" [ngClass]="loading ? 'fa-spinner fa-spin' : 'fa-refresh'"></i> Run</button>
                     </div>
                 </div>
 
-                <div class="row">
-                    <div class="col-lg-12" *ngIf="registrations.length > 0">
-                        <div class="table-responsive table-striped table-sm table-bordered">
-                            <table class="table">
-                                <thead>
-                                    <td><b>SN</b></td>
-                                    <td><b>Chassis No</b></td>
-                                    <td><b>Vehicle Type</b></td>
-                                    <td><b>Key Status</b></td>
-                                    <td><b>Reg Date</b></td>
-                                    <td><b>Reg By</b></td>
-                                </thead>
-                                <tbody>
-                                    <tr *ngFor="let r of registrations; trackBy: trackById">
-                                        <td>{{r.sn}}</td>
-                                        <td>{{r.chassisNo}}</td>
-                                        <td>{{r.vehicleType}}</td>
-                                        <td>{{r.keyStatus}}</td>
-                                        <td>{{r.registeredDate}}</td>
-                                        <td>{{r.registeredBy}}</td>
-                                    </tr>
-                                </tbody>
-                                <!-- <tfoot>
-                                    <tr>
-                                        <td colspan="2"><b>Total</b></td>
-                                        <td style="text-align: right;"><b>{{totalCollections | currency:'':''}}</b></td>
-                                        <td colspan="2"></td>
-                                    </tr>
-                                </tfoot> -->
-                            </table>
-                        </div>
+                <div class="rpt-summary" *ngIf="registrations.length > 0">
+                    <div class="rpt-stat"><span>Registered by</span><b>{{ nickname || 'All users' }}</b></div>
+                    <div class="rpt-stat"><span>Users</span><b>{{ users }}</b></div>
+                    <div class="rpt-stat"><span>Owners</span><b>{{ owners }}</b></div>
+                    <div class="rpt-stat rpt-stat-accent"><span>Total vehicles</span><b>{{ registrations.length }}</b></div>
+                </div>
 
-                    </div>
-                    <div class="col-lg-12" *ngIf="registrations.length == 0">
-                        <div class="alert alert-info" *ngIf="registrations.length == 0" style="text-align: center;">
-                            No data
-                        </div>
-                    </div>
-                    
+                <div class="rpt-table-wrap" *ngIf="registrations.length > 0">
+                    <table class="rpt-table">
+                        <thead>
+                            <tr>
+                                <th>SN</th>
+                                <th>Vehicle Name</th>
+                                <th>Registration No</th>
+                                <th>Chassis No</th>
+                                <th>Owner Name</th>
+                                <th>Phone No</th>
+                                <th>Date</th>
+                                <th>Registered By</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let r of registrations | paginate: { itemsPerPage: pageSize, currentPage: page }; trackBy: trackById">
+                                <td class="muted">{{ r.sn }}</td>
+                                <td>{{ r.vehicleName }}</td>
+                                <td>{{ r.registrationNo }}</td>
+                                <td>{{ r.chassisNo }}</td>
+                                <td>{{ r.ownerName }}</td>
+                                <td>{{ r.phoneNo }}</td>
+                                <td class="text-nowrap muted">{{ date(r.registeredDate) }}</td>
+                                <td>{{ r.registeredBy }}</td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr class="rpt-total">
+                                <td colspan="8">Total vehicles: {{ registrations.length }}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="rpt-pager" *ngIf="registrations.length > pageSize">
+                    <pagination-controls (pageChange)="page = $event"></pagination-controls>
+                </div>
+                <div class="rpt-empty" *ngIf="!loading && registrations.length === 0">
+                    <i class="fa fa-car"></i>
+                    No vehicles registered in this period{{ nickname ? ' by ' + nickname : '' }}
                 </div>
 
             </div>

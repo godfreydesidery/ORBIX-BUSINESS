@@ -100,12 +100,14 @@ public class ReceptionMaintenanceResource {
 	@GetMapping("/maintenances/history")
 	@PreAuthorize("hasAnyAuthority('MTNC-HISTORY')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
-	public ResponseEntity<List<MaintenanceRecordDTO>> history(@RequestParam(name = "chasis_no") String chasisNo, HttpServletRequest request) {
-		return ResponseEntity.ok().body(receptionMaintenanceService.history(chasisNo, request));
+	public ResponseEntity<List<MaintenanceRecordDTO>> history(@RequestParam(name = "chasis_no", required = false) String chasisNo,
+			@RequestParam(name = "registration_no", required = false) String registrationNo, HttpServletRequest request) {
+		return ResponseEntity.ok().body(receptionMaintenanceService.history(chasisNo, registrationNo, request));
 	}
 
+	// Also for Maintenance History, where the invoice of a job that has left is printed again
 	@GetMapping("/maintenances/invoice")
-	@PreAuthorize("hasAnyAuthority('FINCMTNC-ACCESS')")
+	@PreAuthorize("hasAnyAuthority('FINCMTNC-ACCESS','MTNC-HISTORY')")
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<MaintenanceInvoiceDTO> invoice(@RequestParam(name = "id") Long id, HttpServletRequest request) {
 		return ResponseEntity.ok().body(receptionMaintenanceService.invoice(id, request));

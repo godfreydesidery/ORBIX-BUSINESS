@@ -56,7 +56,7 @@ class ReceptionProblemRequestDTO {
 	String technicianName;
 }
 
-/** The A4 invoice: a printed bill of what is still unpaid, nothing is stored */
+/** The A4 invoice: every bill of the job with what was paid and what is still due, printed before or after payment. Nothing is stored */
 @Data
 class MaintenanceInvoiceDTO {
 	String invoiceNo;
@@ -89,6 +89,10 @@ class MaintenanceInvoiceDTO {
 	String checkedInAt;
 	List<MaintenanceInvoiceLineDTO> lines = new ArrayList<>();
 	double total;
+	double paid;
+	double due;
+	String payStatus; // UNPAID, PARTIAL, PAID
+	String paidAt; // the last payment, empty when nothing is paid
 	String preparedBy;
 }
 

@@ -421,7 +421,8 @@ public class VehicleEquipmentServiceController implements VehicleEquipmentServic
 	@Override
 	public List<VehicleEquipmentResponseDTO> getVehicleEquipmentByChasisNo(String chasisNoLike, HttpServletRequest request) {
 		
-	    List<VehicleEquipment> vehicleEquipments = vehicleEquipmentRepository.findAllByBranchAndChasisNoContainingIgnoreCase(userService.getUserBranch(request), chasisNoLike);
+	    // The text may be part of the chassis number or of the registration number
+	    List<VehicleEquipment> vehicleEquipments = vehicleEquipmentRepository.findAllByBranchAndChasisOrRegistrationNoContaining(userService.getUserBranch(request), chasisNoLike == null ? "" : chasisNoLike.trim());
 	    
 	    List<VehicleEquipmentResponseDTO> vehicleEquipmentResponses = new ArrayList<>();
 	    
@@ -429,6 +430,7 @@ public class VehicleEquipmentServiceController implements VehicleEquipmentServic
 	    	VehicleEquipmentResponseDTO vehicleEquipmentResponse = new VehicleEquipmentResponseDTO();
 	    	vehicleEquipmentResponse.setId(vehicleEquipment.getId().toString());
 	    	vehicleEquipmentResponse.setChasisNo(vehicleEquipment.getChasisNo());
+	    	vehicleEquipmentResponse.setRegistrationNo(vehicleEquipment.getRegistrationNo());
 	    	vehicleEquipmentResponse.setVehicleEquipmentTypeName(vehicleEquipment.getVehicleEquipmentType().getName());
 	    	vehicleEquipmentResponse.setVehicleEquipmentColor(vehicleEquipment.getVehicleEquipmentColor());
 	    	vehicleEquipmentResponses.add(vehicleEquipmentResponse);
