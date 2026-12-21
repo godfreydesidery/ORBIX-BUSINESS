@@ -16,4 +16,6 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
 	@Query("select c.brandName from Company c where c.active = true order by c.id")
 	List<String> findActiveBrandNames();
 
+	List<Company> findByActiveTrueOrderByIdAsc();
+
 }

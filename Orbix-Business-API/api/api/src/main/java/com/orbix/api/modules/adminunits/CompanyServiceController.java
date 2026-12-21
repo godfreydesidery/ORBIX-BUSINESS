@@ -15,6 +15,7 @@ import com.orbix.api.exceptions.InvalidEntryException;
 import com.orbix.api.exceptions.InvalidOperationException;
 import com.orbix.api.exceptions.NotFoundException;
 import com.orbix.api.exceptions.ResourceNotFoundException;
+import com.orbix.api.modules.identityandaccess.User;
 import com.orbix.api.modules.identityandaccess.UserService;
 
 import lombok.RequiredArgsConstructor;
@@ -54,6 +55,27 @@ public class CompanyServiceController implements CompanyService {
 			throw new NotFoundException("Company not found");
 		}		
 		return companyResponseDTOMapper(_company.get());	
+	}
+	
+	/**
+	 * The company profile printed on document and report headers: the company of the user's branch,
+	 * or the first active company when the user has no branch
+	 */
+	@Override
+	public CompanyResponseDTO getByUser(HttpServletRequest request) {
+		Company company = null;
+		User user = userService.getUser(request);
+		if(user != null && user.getBranch() != null) {
+			company = user.getBranch().getCompany();
+		}
+		if(company == null) {
+			List<Company> active = companyRepository.findByActiveTrueOrderByIdAsc();
+			company = active.isEmpty() ? null : active.get(0);
+		}
+		if(company == null) {
+			throw new NotFoundException("Company not found");
+		}
+		return companyResponseDTOMapper(company);
 	}
 	
 	/**

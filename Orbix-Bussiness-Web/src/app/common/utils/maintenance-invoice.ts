@@ -4,11 +4,13 @@ import { IMaintenanceInvoice } from 'src/app/domain/maintenance-record';
 declare var pdfMake: any;
 
 /**
- * Prints the A4 portrait invoice of a maintenance. Before payment it shows the amount due; after payment it is marked
- * PAID with the date paid. Used by Maintenance Billing and Maintenance History.
+ * Prints the A4 portrait invoice of a maintenance. Before payment it shows the amount due; after a part payment it is
+ * marked PARTIALLY PAID with what was paid and the balance; after full payment it is marked PAID with the date paid.
+ * Used by Maintenance Billing and Maintenance History.
  */
 export function printMaintenanceInvoice(invoice : IMaintenanceInvoice) {
   const paid = invoice.payStatus === 'PAID'
+  const partlyPaid = !paid && (invoice.payStatus === 'PARTIAL' || (+invoice.paid > 0 && +invoice.due > 0))
   const money = (value : number) => (+value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const line = (label : string, value : string) => value ? { text : [{ text : label + ': ', bold : true }, value], fontSize : 9 } : null
   const present = (items : any[]) => items.filter(item => item !== null)
@@ -58,6 +60,7 @@ export function printMaintenanceInvoice(invoice : IMaintenanceInvoice) {
               // After payment this is a copy, so it says when it was printed
               { text : (paid ? 'Printed: ' : 'Date: ') + invoice.invoiceDate, fontSize : 9, alignment : 'right' },
               ...(paid ? [{ text : 'PAID', fontSize : 18, bold : true, color : '#1f7a4d', alignment : 'right', margin : [0, 6, 0, 0] }] : []),
+              ...(partlyPaid ? [{ text : 'PARTIALLY PAID', fontSize : 14, bold : true, color : '#b35c00', alignment : 'right', margin : [0, 6, 0, 0] }] : []),
             ], width : 150 },
         ],
         columnGap : 12,
@@ -91,6 +94,10 @@ export function printMaintenanceInvoice(invoice : IMaintenanceInvoice) {
       },
       ...(paid ? [
         { text : 'Paid in full' + (invoice.paidAt ? ' on ' + invoice.paidAt : ''), fontSize : 12, bold : true, color : '#1f7a4d', alignment : 'right', margin : [0, 12, 0, 0] },
+      ] : partlyPaid ? [
+        { text : 'Partially paid: ' + money(invoice.paid) + ' of ' + money(invoice.total) + (invoice.paidAt ? ' (last payment ' + invoice.paidAt + ')' : ''), fontSize : 11, bold : true, color : '#b35c00', alignment : 'right', margin : [0, 12, 0, 0] },
+        { text : 'Balance due: ' + money(invoice.due), fontSize : 12, bold : true, alignment : 'right', margin : [0, 4, 0, 0] },
+        { text : 'This invoice is not a receipt. The vehicle is released once the balance is paid.', fontSize : 9, italics : true, margin : [0, 20, 0, 0] },
       ] : [
         { text : 'Amount due: ' + money(invoice.due), fontSize : 12, bold : true, alignment : 'right', margin : [0, 12, 0, 0] },
         { text : 'This invoice is not a receipt. The vehicle is released once payment is received.', fontSize : 9, italics : true, margin : [0, 20, 0, 0] },
