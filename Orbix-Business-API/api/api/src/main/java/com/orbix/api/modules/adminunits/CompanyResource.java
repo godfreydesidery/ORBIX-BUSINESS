@@ -50,6 +50,14 @@ public class CompanyResource {
 	 * @param request
 	 * @return
 	 */
+	/**
+	 * The logged-in user's company profile, for document and report headers
+	 */
+	@GetMapping("/companies/get_by_user")
+	public ResponseEntity<CompanyResponseDTO>getByUser(HttpServletRequest request){
+		return ResponseEntity.ok().body(companyService.getByUser(request));
+	}
+
 	@GetMapping("/companies/get")
 	public ResponseEntity<CompanyResponseDTO>get(
 			Long id,

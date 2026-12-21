@@ -417,7 +417,10 @@ public class ReceptionMaintenanceService {
 		invoice.setCompanyName(first(profile.getName(), company.getBrandName(), company.getName()));
 		invoice.setBranchName(branch.getName());
 		invoice.setPhysicalAddress(first(profile.getPhysicalAddress(), company.getPhysicalAddress()));
-		invoice.setPostalAddress(first(profile.getPostAddress(), company.getPostalAddress()));
+		// The full postal address: P.O. Box and the town, whichever of them is filled in
+		String postCode = first(profile.getPostCode(), company.getPostalCode());
+		String postAddress = first(profile.getPostAddress(), company.getPostalAddress());
+		invoice.setPostalAddress(postCode.isEmpty() ? postAddress : postAddress.isEmpty() ? "P.O. Box " + postCode : "P.O. Box " + postCode + ", " + postAddress);
 		invoice.setTelephone(first(profile.getTelephone(), company.getTelephone()));
 		invoice.setMobile(first(profile.getMobile(), company.getMobile()));
 		invoice.setEmail(first(profile.getEmail(), company.getEmail()));
