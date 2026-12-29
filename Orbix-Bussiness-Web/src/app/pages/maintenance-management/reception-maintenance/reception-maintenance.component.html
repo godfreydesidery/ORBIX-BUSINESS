@@ -41,6 +41,7 @@
                                     <th>In since</th>
                                     <th>Job card</th>
                                     <th class="num">Amount</th>
+                                    <th>Currency</th>
                                     <th>Payment</th>
                                     <th></th>
                                 </tr>
@@ -57,7 +58,8 @@
                                     <td>{{ j.ownerFirstName }} {{ j.ownerLastName }}</td>
                                     <td class="muted text-nowrap">{{ j.checkedInAt }}</td>
                                     <td><span class="status-pill" [ngClass]="'card-' + (j.jobCardStatus || 'NONE')">{{ j.jobCardStatus === 'CLOSED' ? 'Closed' : 'Open' }}</span></td>
-                                    <td class="num amount">{{ j.totalAmount | number:'1.2-2' }}</td>
+                                    <td class="num amount"><div *ngFor="let t of jobTotals($any(j)); trackBy: trackByCurrency" class="cur-line">{{ t.amount | number:'1.2-2' }}</div></td>
+                                    <td><div *ngFor="let t of jobTotals($any(j)); trackBy: trackByCurrency" class="cur-line"><span class="cur-pill">{{ t.currencyCode }}</span></div></td>
                                     <td><span class="pay-pill" [ngClass]="'pay-' + (j.payStatus || 'NONE')">{{ payLabel(j.payStatus) }}</span></td>
                                     <td class="text-nowrap row-actions">
                                         <button class="btn btn-sm btn-row btn-row-open" (click)="openJob(j.id)"><i class="fa fa-folder-open-o"></i> Open</button>
@@ -421,6 +423,10 @@
                                     <label>Cost<span class="req">*</span></label>
                                     <input type="number" min="0" class="form-control" [(ngModel)]="entryCost">
                                 </div>
+                                <div class="entry-currency">
+                                    <label>Currency<span class="req">*</span></label>
+                                    <az-currency-select [(value)]="entryCurrency"></az-currency-select>
+                                </div>
                                 <div class="entry-days">
                                     <label>Days</label>
                                     <input type="number" min="1" class="form-control" [(ngModel)]="entryDays">
@@ -441,13 +447,14 @@
 
                             <table class="table table-sm table-bordered lines-table">
                                 <thead>
-                                    <tr><th>SN</th><th>Issue</th><th class="num">Cost</th><th class="num">Days</th><th>Name</th><th></th></tr>
+                                    <tr><th>SN</th><th>Issue</th><th class="num">Cost</th><th>Currency</th><th class="num">Days</th><th>Name</th><th></th></tr>
                                 </thead>
                                 <tbody>
                                     <tr *ngFor="let l of draftLines; let i = index; trackBy: trackById">
                                         <td>{{ i + 1 }}</td>
                                         <td>{{ l.maintenanceIssueTypeName }}</td>
                                         <td class="num">{{ l.price | number:'1.2-2' }}</td>
+                                        <td><span class="cur-pill">{{ l.currencyCode }}</span></td>
                                         <td class="num">{{ l.noOfDays }}</td>
                                         <td>{{ l.technicianName }}</td>
                                         <td class="action-cell">
@@ -455,11 +462,12 @@
                                         </td>
                                     </tr>
                                     <tr *ngIf="draftLines.length === 0">
-                                        <td colspan="6" class="text-muted text-center">No problem added yet</td>
+                                        <td colspan="7" class="text-muted text-center">No problem added yet</td>
                                     </tr>
-                                    <tr *ngIf="draftLines.length > 0">
+                                    <tr *ngFor="let t of draftTotals; trackBy: trackByCurrency" class="total-line">
                                         <td colspan="2" class="num"><b>Total</b></td>
-                                        <td class="num"><b>{{ draftTotal | number:'1.2-2' }}</b></td>
+                                        <td class="num"><b>{{ t.amount | number:'1.2-2' }}</b></td>
+                                        <td><span class="cur-pill">{{ t.currencyCode }}</span></td>
                                         <td colspan="3"></td>
                                     </tr>
                                 </tbody>
@@ -480,19 +488,21 @@
                             </div>
                             <table class="table table-sm table-bordered lines-table">
                                 <thead>
-                                    <tr><th>SN</th><th>Issue</th><th class="num">Cost</th><th class="num">Days</th><th>Name</th><th>Payment</th></tr>
+                                    <tr><th>SN</th><th>Issue</th><th class="num">Cost</th><th>Currency</th><th class="num">Billed (TZS)</th><th class="num">Days</th><th>Name</th><th>Payment</th></tr>
                                 </thead>
                                 <tbody>
                                     <tr *ngFor="let l of job.lines; let i = index; trackBy: trackById">
                                         <td>{{ i + 1 }}</td>
                                         <td>{{ l.maintenanceIssueTypeName }}</td>
                                         <td class="num">{{ l.price | number:'1.2-2' }}</td>
+                                        <td><span class="cur-pill">{{ l.currencyCode }}</span></td>
+                                        <td class="num">{{ l.billedAmount | number:'1.2-2' }}</td>
                                         <td class="num">{{ l.noOfDays }}</td>
                                         <td>{{ l.technicianName }}</td>
                                         <td><span class="pay-pill" [ngClass]="'pay-' + l.payStatus">{{ payLabel(l.payStatus) }}</span></td>
                                     </tr>
-                                    <tr>
-                                        <td colspan="2" class="num"><b>Total</b></td>
+                                    <tr class="total-line">
+                                        <td colspan="4" class="num"><b>Total (TZS)</b></td>
                                         <td class="num"><b>{{ job.totalAmount | number:'1.2-2' }}</b></td>
                                         <td colspan="2" class="num">Paid {{ job.paidAmount | number:'1.2-2' }}</td>
                                         <td><span class="pay-pill" [ngClass]="'pay-' + job.payStatus">{{ payLabel(job.payStatus) }}</span></td>

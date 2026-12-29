@@ -18,6 +18,7 @@ import javax.validation.constraints.NotNull;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import com.orbix.api.modules.adminunits.CurrencyCodes;
 import com.orbix.api.modules.identityandaccess.User;
 
 import lombok.AllArgsConstructor;
@@ -56,6 +57,14 @@ public class MaintenanceJobCardIssue {
 	
 	@NotNull 
 	double price = 0;
+	
+	/** ISO 4217 code of the amounts; empty in older rows, which are in TZS */
+	@Column(length = 3)
+	private String currencyCode;
+	
+	public String getCurrencyCode() {
+		return CurrencyCodes.orDefault(currencyCode);
+	}
 	
 	@ManyToOne(targetEntity = User.class, fetch = FetchType.EAGER,  optional = false)
     @JoinColumn(name = "created_by_user_id", nullable = false , updatable = false)

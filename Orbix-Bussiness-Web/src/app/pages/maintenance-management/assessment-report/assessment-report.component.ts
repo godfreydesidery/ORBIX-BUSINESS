@@ -8,6 +8,8 @@ import { MsgBoxService } from '@services/custom/msg-box.service';
 import { DataService } from '@services/custom/data.service';
 import { environment } from 'src/environments/environment';
 
+import { CurrencySelectComponent } from 'src/app/common/components/currency-select/currency-select.component';
+import { costText, currencyOf } from 'src/app/common/utils/currency-totals';
 import { ReportSpec, downloadReportPdf, downloadReportExcel } from 'src/app/common/utils/report-export';
 
 const API_URL = environment.apiUrl;
@@ -21,6 +23,8 @@ export interface IAssessmentRow {
   ownerName : string
   phoneNo : string
   issue : string
+  cost : number // in currencyCode, as entered on the job card; amount and paid are in TZS
+  currencyCode : string
   amount : number
   paid : number
   payStatus : string
@@ -35,7 +39,7 @@ export interface IAssessmentRow {
 @Component({
   selector: 'az-assessment-report',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgxPaginationModule],
+  imports: [CommonModule, FormsModule, NgxPaginationModule, CurrencySelectComponent],
   templateUrl: './assessment-report.component.html',
   styleUrl: './assessment-report.component.scss'
 })
@@ -43,6 +47,8 @@ export class AssessmentReportComponent {
   from = ''
   to = ''
   technician = '' // '' = every technician
+
+  currency = '' // that of the job card line; '' = every currency
 
   rows : IAssessmentRow[] = []
   technicians : string[] = []
@@ -92,7 +98,7 @@ export class AssessmentReportComponent {
 
   // The rows of the chosen technician, numbered again from 1
   get shown() : IAssessmentRow[] {
-    const rows = this.technician ? this.rows.filter(r => r.technician === this.technician) : this.rows
+    const rows = this.rows.filter(r => (!this.technician || r.technician === this.technician) && (!this.currency || currencyOf(r) === this.currency))
     return rows.map((r, i) => ({ ...r, sn: i + 1 }))
   }
 
@@ -104,6 +110,13 @@ export class AssessmentReportComponent {
     return this.shown.reduce((sum, r) => sum + (+r.paid || 0), 0)
   }
 
+  costText = costText
+
+  currencyChanged(currency : string) {
+    this.currency = currency
+    this.page = 1
+  }
+
   technicianChanged() {
     this.page = 1
   }
@@ -113,7 +126,7 @@ export class AssessmentReportComponent {
   }
 
   private get fileName() : string {
-    return 'Assessment Report ' + this.from + ' - ' + this.to + (this.technician ? ' - ' + this.technician : '')
+    return 'Assessment Report ' + this.from + ' - ' + this.to + (this.technician ? ' - ' + this.technician : '') + (this.currency ? ' - ' + this.currency : '')
   }
 
   // The report as one definition, for the PDF and the Excel file alike
@@ -125,8 +138,8 @@ export class AssessmentReportComponent {
     }
     return {
       title: 'Assessment Report',
-      filters: ['From ' + this.from + ' to ' + this.to, 'Technician: ' + (this.technician || 'All')],
-      summary: [['Jobs', String(rows.length)], ['Total', this.money(this.total)], ['Paid', this.money(this.totalPaid)]],
+      filters: ['From ' + this.from + ' to ' + this.to, 'Technician: ' + (this.technician || 'All'), 'Currency: ' + (this.currency || 'All')],
+      summary: [['Jobs', String(rows.length)], ['Total (TZS)', this.money(this.total)], ['Paid (TZS)', this.money(this.totalPaid)]],
       fileName: this.fileName,
       brand: await this.data.getReportBrand(),
       orientation: 'landscape',
@@ -140,8 +153,9 @@ export class AssessmentReportComponent {
         { header: 'Owner Name', value: 'ownerName', width: '*' },
         { header: 'Phone No', value: 'phoneNo', width: 64 },
         { header: 'Issue', value: 'issue', width: '*' },
-        { header: 'Amount', value: 'amount', type: 'money', total: true, width: 62 },
-        { header: 'Paid', value: 'paid', type: 'money', total: true, width: 62 },
+        { header: 'Currency', value: costText, width: 62 },
+        { header: 'Amount (TZS)', value: 'amount', type: 'money', total: true, width: 62 },
+        { header: 'Paid (TZS)', value: 'paid', type: 'money', total: true, width: 62 },
         { header: 'Technician', value: 'technician', width: 70 },
         { header: 'Date', value: 'date', width: 70 },
       ],

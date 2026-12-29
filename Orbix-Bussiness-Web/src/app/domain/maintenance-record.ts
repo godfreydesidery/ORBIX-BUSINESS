@@ -43,7 +43,7 @@ export interface IMaintenanceRecord {
     technicianName : string // every technician on the lines, joined
     closedBy : string
     closedAt : string
-    totalAmount : number
+    totalAmount : number // billed, paid and due are in TZS
     paidAmount : number
     dueAmount : number
     payStatus : string // NONE / UNPAID / PARTIAL / PAID
@@ -55,7 +55,9 @@ export interface IMaintenanceRecordLine {
     no : string
     maintenanceIssueTypeName : string
     description : string
-    price : number
+    price : number // in currencyCode, as entered
+    currencyCode : string
+    billedAmount : number // in TZS; 0 without a bill
     noOfDays : number
     technicianName : string
     status : string // PENDING: a draft line, not billed yet; CLOSED: billed
@@ -91,7 +93,7 @@ export interface IMaintenanceInvoice {
     vehicleEquipmentColor : string
     technicianName : string
     checkedInAt : string
-    lines : { sn : number, billNo : string, description : string, amount : number }[]
+    lines : { sn : number, billNo : string, description : string, amount : number, cost : number, currencyCode : string }[] // amount in TZS, cost in currencyCode
     total : number
     paid : number
     due : number

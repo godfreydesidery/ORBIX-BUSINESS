@@ -22,6 +22,10 @@
                             <option *ngFor="let t of technicians" [value]="t">{{ t }}</option>
                         </select>
                     </div>
+                    <div class="form-group">
+                        <label>Currency</label>
+                        <az-currency-select [all]="true" [value]="currency" (valueChange)="currencyChanged($event)"></az-currency-select>
+                    </div>
                     <div class="rpt-actions">
                         <button class="btn-rpt btn-rpt-pdf" (click)="exportPdf()"><i class="fa fa-file-pdf-o"></i> Export PDF</button>
                         <button class="btn-rpt btn-rpt-excel" (click)="exportExcel()"><i class="fa fa-file-excel-o"></i> Export Excel</button>
@@ -32,8 +36,8 @@
                 <!-- The totals of what is shown, at the top right, as in the sketch -->
                 <div class="rpt-summary" *ngIf="shown.length > 0">
                     <div class="rpt-stat"><span>{{ technician || 'All technicians' }}</span><b>{{ shown.length }} {{ shown.length === 1 ? 'job' : 'jobs' }}</b></div>
-                    <div class="rpt-stat"><span>Paid</span><b>{{ money(totalPaid) }}</b></div>
-                    <div class="rpt-stat rpt-stat-accent"><span>Total</span><b>{{ money(total) }}/=</b></div>
+                    <div class="rpt-stat"><span>Paid (TZS)</span><b>{{ money(totalPaid) }}</b></div>
+                    <div class="rpt-stat rpt-stat-accent"><span>Total (TZS)</span><b>{{ money(total) }}</b></div>
                 </div>
 
                 <div class="rpt-table-wrap" *ngIf="shown.length > 0">
@@ -46,8 +50,9 @@
                                 <th>Owner Name</th>
                                 <th>Phone No</th>
                                 <th>Issue</th>
-                                <th class="num">Amount</th>
-                                <th class="num">Paid</th>
+                                <th>Currency</th>
+                                <th class="num">Amount (TZS)</th>
+                                <th class="num">Paid (TZS)</th>
                                 <th>Technician</th>
                                 <th>Date</th>
                             </tr>
@@ -60,6 +65,7 @@
                                 <td>{{ r.ownerName }}</td>
                                 <td>{{ r.phoneNo }}</td>
                                 <td>{{ r.issue }}</td>
+                                <td><span class="cur-pill">{{ costText(r) }}</span></td>
                                 <td class="num">{{ money(r.amount) }}</td>
                                 <td class="num">{{ money(r.paid) }}</td>
                                 <td>{{ r.technician }}</td>
@@ -68,7 +74,7 @@
                         </tbody>
                         <tfoot>
                             <tr class="rpt-total">
-                                <td colspan="6" class="num">Total</td>
+                                <td colspan="7" class="num">Total</td>
                                 <td class="num">{{ money(total) }}</td>
                                 <td class="num">{{ money(totalPaid) }}</td>
                                 <td colspan="2"></td>
@@ -81,7 +87,7 @@
                 </div>
                 <div class="rpt-empty" *ngIf="!loading && shown.length === 0">
                     <i class="fa fa-wrench"></i>
-                    No maintenance work billed in this period{{ technician ? ' by ' + technician : '' }}
+                    No maintenance work billed in this period{{ technician ? ' by ' + technician : '' }}{{ currency ? ' in ' + currency : '' }}
                 </div>
 
             </div>
