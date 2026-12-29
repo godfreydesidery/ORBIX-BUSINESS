@@ -122,6 +122,8 @@ export interface IBondItemCashCollection {
 export interface IMaintenanceCashCollection {
 
   issueName: string
+  cost: number // in currencyCode, as entered on the job card; amount is in TZS
+  currencyCode: string
   registrationNo: string
   amount: number
   paymentType: string

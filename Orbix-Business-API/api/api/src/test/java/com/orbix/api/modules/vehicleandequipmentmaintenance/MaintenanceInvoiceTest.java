@@ -18,6 +18,7 @@ import com.orbix.api.api.commons.PayStatus;
 import com.orbix.api.exceptions.InvalidOperationException;
 import com.orbix.api.modules.adminunits.Branch;
 import com.orbix.api.modules.adminunits.Company;
+import com.orbix.api.modules.adminunits.CurrencyCodes;
 import com.orbix.api.modules.adminunits.DayService;
 import com.orbix.api.modules.adminunits.SystemProfile;
 import com.orbix.api.modules.adminunits.SystemProfileService;
@@ -37,7 +38,7 @@ public class MaintenanceInvoiceTest {
 	private final DayService dayService = mock(DayService.class);
 	private final ReceptionMaintenanceService service = new ReceptionMaintenanceService(maintenanceRepository, maintenanceService,
 			mock(MaintenanceJobCardRepository.class), mock(MaintenanceJobCardIssueRepository.class), null, billLinkRepository,
-			null, null, null, systemProfileService, userService, dayService);
+			null, null, null, systemProfileService, userService, dayService, null);
 
 	private final List<MaintenanceJobCardIssueBillReceivable> links = new ArrayList<>();
 	private final Company company = company(1L, "SIGHMAN SAFARI HAULAGE");
@@ -90,6 +91,30 @@ public class MaintenanceInvoiceTest {
 		// confirmBillPayment keeps only the last payment as paid
 		bill(1, 20000, 15000, 0, PayStatus.PAID, PAID_AT);
 		assertInvoice(1, 20000, 20000, 0, "PAID", "2026-12-19 10:30");
+	}
+
+	@Test
+	public void aCostInDollarsIsInvoicedInShillings() {
+		bill(1, 30000, 0, 30000, PayStatus.UNPAID, null);
+		bill(2, 650000, 0, 650000, PayStatus.UNPAID, null);
+		links.get(1).getMaintenanceJobCardIssue().setPrice(250);
+		links.get(1).getMaintenanceJobCardIssue().setCurrencyCode("USD");
+		MaintenanceInvoiceDTO invoice = assertInvoice(2, 680000, 0, 680000, "UNPAID", "");
+		assertEquals("TZS", invoice.getLines().get(0).getCurrencyCode()); // none saved
+		assertEquals("USD", invoice.getLines().get(1).getCurrencyCode());
+		assertEquals(250, invoice.getLines().get(1).getCost());
+		assertEquals(650000, invoice.getLines().get(1).getAmount());
+	}
+
+	@Test
+	public void theCurrencyListStartsWithTzsAndRefusesUnknownCodes() {
+		List<String> codes = new ArrayList<>();
+		CurrencyCodes.all().forEach(c -> codes.add(c.getCode()));
+		assertEquals("TZS", codes.get(0));
+		assertEquals(true, codes.containsAll(List.of("USD", "EUR", "GBP", "KES", "UGX", "CNY")));
+		assertEquals("TZS", CurrencyCodes.validated(null));
+		assertEquals("USD", CurrencyCodes.validated("usd"));
+		assertThrows(com.orbix.api.exceptions.InvalidEntryException.class, () -> CurrencyCodes.validated("XYZ"));
 	}
 
 	@Test

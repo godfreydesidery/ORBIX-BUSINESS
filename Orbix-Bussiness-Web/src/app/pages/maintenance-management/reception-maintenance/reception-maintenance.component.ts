@@ -10,6 +10,8 @@ import { DataService } from '@services/custom/data.service';
 import { printMaintenanceGatePass } from 'src/app/common/utils/maintenance-gate-pass';
 import { AuthService } from 'src/app/auth.service';
 import { MaintenanceHistoryComponent } from 'src/app/common/components/maintenance-history/maintenance-history.component';
+import { CurrencySelectComponent } from 'src/app/common/components/currency-select/currency-select.component';
+import { DEFAULT_CURRENCY, ICurrencyAmount, currencyText, totalsByCurrency } from 'src/app/common/utils/currency-totals';
 import { pageParams } from 'src/app/common/utils/page-params';
 import { trackById } from 'src/app/common/utils/track-by-id';
 import { colourLabel, colourSwatch, IVehicleColour, VEHICLE_COLOURS } from 'src/app/common/utils/vehicle-colours';
@@ -29,7 +31,7 @@ const API_URL = environment.apiUrl;
 @Component({
   selector: 'az-reception-maintenance',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgSelectModule, NgxPaginationModule, MaintenanceHistoryComponent],
+  imports: [CommonModule, FormsModule, NgSelectModule, NgxPaginationModule, MaintenanceHistoryComponent, CurrencySelectComponent],
   templateUrl: './reception-maintenance.component.html',
   styleUrl: './reception-maintenance.component.scss'
 })
@@ -110,6 +112,7 @@ export class ReceptionMaintenanceComponent implements OnInit {
   job : IMaintenanceRecord | null = null
   entryIssue : string | null = null
   entryCost : number | null = null
+  entryCurrency = DEFAULT_CURRENCY
   entryDays : number | null = 1
   entryTechnician = ''
 
@@ -461,8 +464,16 @@ export class ReceptionMaintenanceComponent implements OnInit {
     return (this.job?.lines ?? []).filter(l => l.status === 'PENDING')
   }
 
-  get draftTotal() : number {
-    return this.draftLines.reduce((sum, l) => sum + (+l.price || 0), 0)
+  get draftTotals() : ICurrencyAmount[] {
+    return totalsByCurrency(this.draftLines, l => l.price)
+  }
+
+  trackByCurrency = (_ : number, t : { currencyCode : string }) => t.currencyCode
+
+  // The costs of a job in the list as entered, one per currency; nothing billed yet: zero, in the currency of its draft lines
+  jobTotals(j : IMaintenanceRecord) : ICurrencyAmount[] {
+    const totals = totalsByCurrency(j.lines ?? [], l => l.billNo ? l.price : 0)
+    return totals.length ? totals : [{ currencyCode: DEFAULT_CURRENCY, amount: 0 }]
   }
 
   // Item, then left / right; the single items fill both columns
@@ -489,8 +500,11 @@ export class ReceptionMaintenanceComponent implements OnInit {
     this.entryIssue = null
     this.entryCost = null
     this.entryDays = 1
-    // The same technician often does several problems, so the name stays for the next Add
-    if (all) this.entryTechnician = ''
+    // The same technician and currency often serve several problems, so they stay for the next Add
+    if (all) {
+      this.entryTechnician = ''
+      this.entryCurrency = DEFAULT_CURRENCY
+    }
   }
 
   // What Add still lacks, or ''
@@ -513,6 +527,7 @@ export class ReceptionMaintenanceComponent implements OnInit {
       maintenanceId: this.job.id,
       maintenanceIssueTypeName: this.entryIssue,
       price: +(this.entryCost ?? 0),
+      currencyCode: this.entryCurrency,
       noOfDays: +(this.entryDays ?? 1),
       technicianName: this.entryTechnician.trim(),
     }
@@ -528,7 +543,7 @@ export class ReceptionMaintenanceComponent implements OnInit {
   }
 
   async removeProblem(line : IMaintenanceRecordLine) {
-    if (await this.msg.showConfirmMessageDialog('Delete', 'Delete ' + line.maintenanceIssueTypeName + ' (' + (+line.price).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ')?',
+    if (await this.msg.showConfirmMessageDialog('Delete', 'Delete ' + line.maintenanceIssueTypeName + ' (' + currencyText([{ currencyCode: line.currencyCode, amount: line.price }]) + ')?',
         'question', 'Yes, delete', 'No') == false) {
       return
     }
@@ -548,7 +563,7 @@ export class ReceptionMaintenanceComponent implements OnInit {
       return
     }
     if (await this.msg.showConfirmMessageDialog('Submit Job Card',
-        'Send ' + this.draftTotal.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' to the cashier for ' + this.job.no + '? The costs can no longer be changed.',
+        'Send ' + currencyText(this.draftTotals) + ' to the cashier for ' + this.job.no + '?' + (this.draftTotals.some(t => t.currencyCode !== DEFAULT_CURRENCY) ? ' Costs in other currencies are billed in TZS at the current rate.' : '') + ' The costs can no longer be changed.',
         'question', 'Yes, submit', 'No') == false) {
       return
     }
@@ -598,7 +613,7 @@ export class ReceptionMaintenanceComponent implements OnInit {
     }
     const nothingDone = (r.lines ?? []).length === 0
     if (await this.msg.showConfirmMessageDialog('Check Out',
-        'Check out ' + (r.chasisNo || r.registrationNo) + ' (' + r.no + ')?' + (nothingDone ? ' No work was recorded on its job card.' : ' The bill of ' + (+r.totalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' is fully paid.') + ' It leaves Jobs in the Yard.',
+        'Check out ' + (r.chasisNo || r.registrationNo) + ' (' + r.no + ')?' + (nothingDone ? ' No work was recorded on its job card.' : ' The bill of ' + currencyText([{ currencyCode: DEFAULT_CURRENCY, amount: r.totalAmount }]) + ' is fully paid.') + ' It leaves Jobs in the Yard.',
         'question', 'Yes, check out', 'No') == false) {
       return
     }

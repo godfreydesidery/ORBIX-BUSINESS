@@ -55,9 +55,9 @@
 
                 <!-- Totals at a glance -->
                 <div class="stat-row" *ngIf="maintenanceJobCardIssueBillReceivables.length > 0">
-                    <div class="stat"><span>Billed</span><b>{{ itemsTotal | number:'1.2-2' }}</b></div>
-                    <div class="stat paid"><span>Paid</span><b>{{ itemsPaid | number:'1.2-2' }}</b></div>
-                    <div class="stat due" [class.cleared]="totalBillReceivable <= 0"><span>Outstanding</span><b>{{ totalBillReceivable | number:'1.2-2' }}</b></div>
+                    <div class="stat"><span>Billed (TZS)</span><b>{{ itemsTotal | number:'1.2-2' }}</b></div>
+                    <div class="stat paid"><span>Paid (TZS)</span><b>{{ itemsPaid | number:'1.2-2' }}</b></div>
+                    <div class="stat due" [class.cleared]="totalBillReceivable <= 0"><span>Outstanding (TZS)</span><b>{{ totalBillReceivable | number:'1.2-2' }}</b></div>
                 </div>
 
                 <div class="row">
@@ -68,21 +68,22 @@
                             <div class="table-responsive">
                                 <table class="table table-sm table-bordered bill-table mb-0">
                                     <thead>
-                                        <tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Amount</th><th>Status</th></tr>
+                                        <tr><th>#</th><th>Description</th><th class="num">Qty</th><th>Currency</th><th class="num">Amount (TZS)</th><th>Status</th></tr>
                                     </thead>
                                     <tbody>
                                         <tr *ngFor="let p of maintenanceJobCardIssueBillReceivables; trackBy: trackById">
                                             <td>{{ p.sn }}</td>
                                             <td>{{ p.description }}</td>
                                             <td class="num">{{ p.qty | number:'1.0-2' }}</td>
+                                            <td><span class="cur-pill">{{ costText(p) }}</span></td>
                                             <td class="num">{{ p.price | number:'1.2-2' }}</td>
                                             <td><span class="pay-pill" [ngClass]="'pay-' + p.payStatus">{{ p.payStatus === 'PAID' ? 'Paid' : p.payStatus === 'PARTIAL' ? 'Part paid' : 'Unpaid' }}</span></td>
                                         </tr>
                                         <tr *ngIf="maintenanceJobCardIssueBillReceivables.length === 0">
-                                            <td colspan="5" class="text-muted text-center">Nothing billed yet</td>
+                                            <td colspan="6" class="text-muted text-center">Nothing billed yet</td>
                                         </tr>
                                         <tr class="total-row" *ngIf="maintenanceJobCardIssueBillReceivables.length > 0">
-                                            <td colspan="3" class="num">Total</td>
+                                            <td colspan="4" class="num">Total</td>
                                             <td class="num">{{ itemsTotal | number:'1.2-2' }}</td>
                                             <td></td>
                                         </tr>
@@ -138,7 +139,7 @@
                                     </div>
                                     <!-- The whole due, or a part of it: a part payment leaves a balance on the bills -->
                                     <div class="form-group">
-                                        <label>Amount Received</label>
+                                        <label>Amount Received (TZS)</label>
                                         <input type="number" class="form-control" [(ngModel)]="amountReceived" min="0" [max]="totalBillReceivable" (input)="onInput($event)">
                                         <small class="text-warning d-block" *ngIf="partialPayment && amountReceived > 0">Part payment: a balance of {{ balanceAfterPayment | number:'1.2-2' }} will remain</small>
                                         <small class="text-danger d-block" *ngIf="amountReceived > totalBillReceivable">More than the total due</small>

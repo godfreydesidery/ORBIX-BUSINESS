@@ -444,6 +444,7 @@ table.rpt-table {
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .muted { color: $rpt-muted; }
   tr.rpt-total td, tfoot td {
+    padding: 8px 12px;
     font-weight: 700;
     color: $rpt-navy;
     background: #e3eaf4 !important;
@@ -469,3 +470,6 @@ table.rpt-table {
   max-width: 320px;
   margin-left: auto;
 }
+
+/* Currency code beside an amount */
+.cur-pill { display: inline-block; line-height: 17px; font-size: 11px; font-weight: 700; letter-spacing: .04em; border-radius: 10px; padding: 1px 8px; color: #1f3b63; background: #e3eaf4; white-space: nowrap; }

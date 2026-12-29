@@ -79,7 +79,7 @@ interface IHistoryVehicle {
                       <tbody>
                         <tr><th>Visits</th><td>{{ records.length }}</td></tr>
                         <tr><th>Last Visit</th><td>{{ records[0].checkedInAt || records[0].createdAt }}</td></tr>
-                        <tr><th>Total billed</th><td>{{ totalBilled | number:'1.2-2' }}</td></tr>
+                        <tr><th>Total billed</th><td>TZS {{ totalBilled | number:'1.2-2' }}</td></tr>
                       </tbody>
                     </table>
                   </div>
@@ -97,7 +97,7 @@ interface IHistoryVehicle {
                         <span class="badge" [class.badge-primary]="r.source === 'RECEPTION'" [class.badge-secondary]="r.source !== 'RECEPTION'">{{ r.source === 'RECEPTION' ? 'Reception' : 'Workshop' }}</span>
                         <span class="badge badge-light">{{ r.status }}</span>
                         <span class="entry-pay" [class.text-success]="r.payStatus === 'PAID'" [class.text-danger]="r.payStatus === 'UNPAID' || r.payStatus === 'PARTIAL'">
-                          {{ r.totalAmount | number:'1.2-2' }} · {{ payLabel(r.payStatus) }}
+                          TZS {{ r.totalAmount | number:'1.2-2' }} · {{ payLabel(r.payStatus) }}
                         </span>
                         <button type="button" class="btn btn-sm btn-outline-primary btn-round-custom" *ngIf="r.totalAmount > 0" (click)="printInvoice(r.id)" [disabled]="printingInvoice"><i class="fa fa-print"></i> Invoice</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary btn-round-custom" *ngIf="r.source === 'RECEPTION' && r.status === 'CHECKED-OUT'" (click)="printGatePass(r)"><i class="fa fa-sign-out"></i> Gate Pass</button>
@@ -108,12 +108,14 @@ interface IHistoryVehicle {
                         <span *ngIf="r.checkedOutAt"><i class="fa fa-sign-out"></i> Out {{ r.checkedOutAt }}</span>
                       </div>
                       <table class="table table-sm table-bordered mb-0" *ngIf="r.lines.length > 0">
-                        <thead><tr><th>SN</th><th>Issue</th><th class="num">Cost</th><th class="num">Days</th><th>Technician</th><th>Payment</th></tr></thead>
+                        <thead><tr><th>SN</th><th>Issue</th><th class="num">Cost</th><th>Currency</th><th class="num">Billed (TZS)</th><th class="num">Days</th><th>Technician</th><th>Payment</th></tr></thead>
                         <tbody>
                           <tr *ngFor="let l of r.lines; let i = index">
                             <td>{{ i + 1 }}</td>
                             <td>{{ l.maintenanceIssueTypeName }}<span class="text-muted" *ngIf="l.description && l.description !== l.maintenanceIssueTypeName"> · {{ l.description }}</span></td>
                             <td class="num">{{ l.price | number:'1.2-2' }}</td>
+                            <td><span class="cur-pill">{{ l.currencyCode }}</span></td>
+                            <td class="num">{{ l.billedAmount ? (l.billedAmount | number:'1.2-2') : '—' }}</td>
                             <td class="num">{{ l.noOfDays }}</td>
                             <td>{{ l.technicianName }}</td>
                             <td>{{ l.payStatus === 'NA' ? (l.status === 'PENDING' ? 'Draft' : 'Not billed') : payLabel(l.payStatus) }}</td>
@@ -197,6 +199,7 @@ export class MaintenanceHistoryPageComponent implements OnInit {
     return { headers: new HttpHeaders().set('Authorization', 'Bearer ' + this.auth.user.access_token) }
   }
 
+  // Every visit together, in TZS
   get totalBilled() : number {
     return this.records.reduce((sum, r) => sum + (+r.totalAmount || 0), 0)
   }
