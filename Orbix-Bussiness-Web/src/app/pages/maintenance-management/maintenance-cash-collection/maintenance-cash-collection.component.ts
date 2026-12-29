@@ -9,6 +9,8 @@ import { MsgBoxService } from '@services/custom/msg-box.service';
 import { DataService } from '@services/custom/data.service';
 import { trackById } from 'src/app/common/utils/track-by-id';
 
+import { CurrencySelectComponent } from 'src/app/common/components/currency-select/currency-select.component';
+import { costText, currencyOf } from 'src/app/common/utils/currency-totals';
 import { ReportSpec, openReportPdf, downloadReportExcel, money } from 'src/app/common/utils/report-export';
 
 const API_URL = environment.apiUrl;
@@ -17,7 +19,7 @@ const API_URL = environment.apiUrl;
 @Component({
   selector: 'az-maintenance-cash-collection',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, CurrencySelectComponent],
   templateUrl: './maintenance-cash-collection.component.html',
   styleUrl: './maintenance-cash-collection.component.scss'
 })
@@ -28,8 +30,11 @@ export class MaintenanceCashCollectionComponent implements OnInit {
   to: string = ''
   nickname = ''
 
-  collections: IMaintenanceCashCollection[] = []
-  total = 0
+  currency = '' // that of the job card line; '' = every currency
+
+  allCollections: IMaintenanceCashCollection[] = []
+  collections: IMaintenanceCashCollection[] = [] // those of the chosen currency
+  total = 0 // in TZS, whatever the currency on the job card
   vehicles = 0
   loaded = false
   running = false
@@ -66,19 +71,14 @@ export class MaintenanceCashCollectionComponent implements OnInit {
 
   async runReport() {
     this.running = true
-    this.collections = []
-    this.total = 0
-    this.vehicles = 0
+    this.allCollections = []
+    this.showCurrency()
     try {
       const data = await this.http.post<IMaintenanceCashCollection[]>(
         API_URL + '/finance_reports/get_maintenance_detailed_collections_by_dates',
         { from: this.from, to: this.to, nickname: this.nickname }, this.options).toPromise()
-      this.collections = data ?? []
-      this.collections.forEach((c, i) => {
-        c.sn = i + 1
-        this.total += Number(c.amount) || 0
-      })
-      this.vehicles = new Set(this.collections.map(c => c.chasisNo || c.registrationNo || c.cardNo)).size
+      this.allCollections = data ?? []
+      this.showCurrency()
       this.loaded = true
     } catch (error: any) {
       this.msg.showErrorMessage(error, 'Error')
@@ -86,6 +86,21 @@ export class MaintenanceCashCollectionComponent implements OnInit {
       this.running = false
     }
   }
+
+  currencyChanged(currency: string) {
+    this.currency = currency
+    this.showCurrency()
+  }
+
+  /** The payments of the chosen currency and their total */
+  private showCurrency() {
+    this.collections = this.allCollections.filter(c => !this.currency || currencyOf(c) === this.currency)
+    this.collections.forEach((c, i) => c.sn = i + 1)
+    this.total = this.collections.reduce((sum, c) => sum + (Number(c.amount) || 0), 0)
+    this.vehicles = new Set(this.collections.map(c => c.chasisNo || c.registrationNo || c.cardNo)).size
+  }
+
+  costText = costText
 
   async getBranchUserNames() {
     try {
@@ -103,11 +118,12 @@ export class MaintenanceCashCollectionComponent implements OnInit {
     }
     const filters = ['From ' + this.from + ' to ' + this.to]
     if (this.grant(['CASH-ALLCASHIERS'])) filters.push('Cashier: ' + (this.nickname || 'All'))
+    filters.push('Currency: ' + (this.currency || 'All'))
     return {
       title: 'Maintenance Collection Report',
       filters,
-      summary: [['Payments', String(this.collections.length)], ['Vehicles', String(this.vehicles)], ['Total collected', money(this.total)]],
-      fileName: 'Maintenance Collection Report ' + this.from + ' - ' + this.to + (this.nickname ? ' - ' + this.nickname : ''),
+      summary: [['Payments', String(this.collections.length)], ['Vehicles', String(this.vehicles)], ['Total collected (TZS)', money(this.total)]],
+      fileName: 'Maintenance Collection Report ' + this.from + ' - ' + this.to + (this.nickname ? ' - ' + this.nickname : '') + (this.currency ? ' - ' + this.currency : ''),
       brand: await this.data.getReportBrand(),
       orientation: 'landscape',
       rows: this.collections,
@@ -121,7 +137,8 @@ export class MaintenanceCashCollectionComponent implements OnInit {
         { header: 'Chassis No', value: 'chasisNo', width: 84 },
         { header: 'Date Registered', value: (c: IMaintenanceCashCollection) => (c.createdDateTime || '').substring(0, 10), width: 58 },
         { header: 'Days', value: 'days', type: 'number', width: 30 },
-        { header: 'Amount', value: 'amount', type: 'money', total: true, width: 64 },
+        { header: 'Currency', value: costText, width: 62 },
+        { header: 'Amount (TZS)', value: 'amount', type: 'money', total: true, width: 64 },
         { header: 'Discount', value: 'discount', type: 'money', total: true, excelOnly: true },
         { header: 'Cashier', value: 'cashierName', width: 70 },
       ],

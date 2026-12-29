@@ -22,7 +22,7 @@ class MaintenanceRecordDTO extends MaintenanceResponseDTO {
 	String lastVisitNo;
 	String closedBy;
 	String closedAt;
-	double totalAmount;
+	double totalAmount; // billed, paid and due are in TZS
 	double paidAmount;
 	double dueAmount;
 	String payStatus; // NONE (no bills yet), UNPAID, PARTIAL, PAID
@@ -35,7 +35,9 @@ class MaintenanceRecordLineDTO {
 	String no;
 	String maintenanceIssueTypeName;
 	String description;
-	double price;
+	double price; // in currencyCode, as entered
+	String currencyCode;
+	double billedAmount; // in TZS; 0 without a bill
 	double noOfDays;
 	String technicianName; // reception: the name typed in; workshop: the technician user
 	String status; // reception: PENDING while a draft line, CLOSED once sent to the cashier
@@ -52,6 +54,7 @@ class ReceptionProblemRequestDTO {
 	String maintenanceIssueTypeName;
 	String description;
 	Double price;
+	String currencyCode; // TZS when empty
 	Double noOfDays;
 	String technicianName;
 }
@@ -88,7 +91,7 @@ class MaintenanceInvoiceDTO {
 	String technicianName;
 	String checkedInAt;
 	List<MaintenanceInvoiceLineDTO> lines = new ArrayList<>();
-	double total;
+	double total; // in TZS
 	double paid;
 	double due;
 	String payStatus; // UNPAID, PARTIAL, PAID
@@ -101,5 +104,7 @@ class MaintenanceInvoiceLineDTO {
 	int sn;
 	String billNo;
 	String description;
-	double amount;
+	double cost; // in currencyCode, as entered on the job card
+	String currencyCode;
+	double amount; // in TZS
 }

@@ -67,6 +67,8 @@ public class MaintenanceReportResource {
 			row.setPhoneNo(trim(maintenance.getOwnerPhoneNo()));
 			row.setIssue(issue.getMaintenanceIssueType() != null ? issue.getMaintenanceIssueType().getName()
 					: !trim(issue.getDescription()).isEmpty() ? issue.getDescription() : trim(issue.getName()));
+			row.setCost(issue.getPrice());
+			row.setCurrencyCode(issue.getCurrencyCode());
 			row.setAmount(bill.getAmount());
 			row.setPaid(bill.getPaid());
 			row.setPayStatus(bill.getPayStatus() != null ? bill.getPayStatus().toString() : "");
@@ -100,7 +102,9 @@ class AssessmentRowDTO {
 	String ownerName;
 	String phoneNo;
 	String issue;
-	double amount;
+	double cost; // in currencyCode, as entered on the job card
+	String currencyCode;
+	double amount; // amount and paid are in TZS
 	double paid;
 	String payStatus;
 	String technician;

@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, currencyText } from 'src/app/common/utils/currency-totals';
 import { IMaintenanceRecord } from 'src/app/domain/maintenance-record';
 
 // pdfmake and its fonts are loaded globally (angular.json scripts)
@@ -15,8 +16,6 @@ const COMPACT = {
   paddingTop: () => 0,
   paddingBottom: () => 1,
 }
-
-const money = (value: number) => (+value || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })
 
 /**
  * Prints the gate pass of a reception maintenance that has been checked out, on the receipt (POS) layout of the
@@ -40,7 +39,7 @@ export function printMaintenanceGatePass(job: IMaintenanceRecord, header: any) {
     : lines.map((l, i) => [{
         columns: [
           { text: (i + 1) + '. ' + (l.maintenanceIssueTypeName || l.description || ''), fontSize: 8, width: '*' },
-          { text: money(l.price), fontSize: 8, alignment: 'right', width: 55 },
+          { text: currencyText([{ currencyCode: l.currencyCode, amount: l.price }]), fontSize: 8, alignment: 'right', width: 80 },
         ]
       }])
 
@@ -67,8 +66,8 @@ export function printMaintenanceGatePass(job: IMaintenanceRecord, header: any) {
       section([
         [{ text: 'Work Done', alignment: 'center', fontSize: 9, bold: true }],
         ...work,
-        line('Total', money(job.totalAmount), true),
-        line('Paid', money(job.paidAmount), true),
+        line('Total', currencyText([{ currencyCode: DEFAULT_CURRENCY, amount: job.totalAmount }]), true),
+        line('Paid', currencyText([{ currencyCode: DEFAULT_CURRENCY, amount: job.paidAmount }]), true),
       ]),
       {
         layout: COMPACT,

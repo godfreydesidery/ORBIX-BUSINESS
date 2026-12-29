@@ -11,6 +11,8 @@ public class MaintenanceJobCardIssueBillReceivableResponseDTO {
 	String billingType;
 	String qty;
 	String price;
+	String cost; // in currencyCode, as entered on the job card; the other amounts are in TZS
+	String currencyCode;
 	
 	String discount;
 	

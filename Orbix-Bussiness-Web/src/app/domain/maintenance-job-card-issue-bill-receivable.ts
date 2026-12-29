@@ -3,6 +3,8 @@ export interface IMaintenanceJobCardIssueBillReceivable {
     id : any
     no : string
     price : number
+    cost : number // in currencyCode, as entered on the job card; price is in TZS
+    currencyCode : string
     discount : number
     qty : number
     payStatus : string

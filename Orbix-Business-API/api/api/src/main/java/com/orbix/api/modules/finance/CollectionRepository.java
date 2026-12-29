@@ -415,6 +415,8 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 		            "collections.collection_date_time AS dateTime, " +
 		            "bill_receivable_collections.reason AS reason, " +
 		            "maintenance_job_card_issues.name AS issueName, " +
+		            "maintenance_job_card_issues.price AS cost, " +
+		            "COALESCE(maintenance_job_card_issues.currency_code, 'TZS') AS currencyCode, " +
 		            "maintenances.vehicle_equipment_category AS vehicleEquipmentCategory, " +
 		            "maintenances.vehicle_equipment_name AS vehicleEquipmentName, " +
 		            "maintenances.owner_first_name AS ownerFirstName, " +
@@ -654,6 +656,8 @@ interface IBondItemCollection {
 
 interface IMaintenanceCollection {
 	String getIssueName();
+	String getCost(); // as entered on the job card, in currencyCode; the amounts are in TZS
+	String getCurrencyCode();
     String getRegistrationNo();
     String getAmount();
     String getPayCode();
