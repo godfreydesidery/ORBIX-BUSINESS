@@ -129,7 +129,12 @@
 .entry-row label { margin-bottom: 2px; }
 .entry-issue { flex: 2 1 180px; min-width: 0; }
 .entry-cost { flex: 1 1 110px; }
+.entry-currency { flex: 0 1 105px; min-width: 100px; }
+/* The list is wider than the box: it opens to the left, inside the card */
+.entry-currency ::ng-deep .ng-dropdown-panel { left: auto; right: 0; }
 .entry-days { flex: 0 1 70px; }
+.cur-line { line-height: 26px; white-space: nowrap; }
+.lines-table .total-line td { background: #f7f9fc; }
 .entry-tech { flex: 1.5 1 140px; }
 .entry-add { flex: 0 0 auto; }
 .entry-add .btn { margin: 0; }

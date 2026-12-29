@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, costText } from 'src/app/common/utils/currency-totals';
 import { IMaintenanceInvoice } from 'src/app/domain/maintenance-record';
 
 // pdfmake and its fonts are loaded globally (angular.json scripts)
@@ -30,9 +31,9 @@ export function printMaintenanceInvoice(invoice : IMaintenanceInvoice) {
     { text : '#', bold : true, fillColor : '#eeeeee' },
     { text : 'Description', bold : true, fillColor : '#eeeeee' },
     { text : 'Bill No', bold : true, fillColor : '#eeeeee' },
-    { text : 'Amount', bold : true, alignment : 'right', fillColor : '#eeeeee' },
+    { text : 'Amount (TZS)', bold : true, alignment : 'right', fillColor : '#eeeeee' },
   ]]
-  invoice.lines.forEach(l => rows.push([ l.sn.toString(), l.description, l.billNo, { text : money(l.amount), alignment : 'right' } ]))
+  invoice.lines.forEach(l => rows.push([ l.sn.toString(), l.description + (l.currencyCode === DEFAULT_CURRENCY ? '' : ' (' + costText(l) + ')'), l.billNo, { text : money(l.amount), alignment : 'right' } ]))
   const totalRow = (label : string, value : number) => rows.push([
     { text : '', border : [false, false, false, false] },
     { text : '', border : [false, false, false, false] },
@@ -95,11 +96,11 @@ export function printMaintenanceInvoice(invoice : IMaintenanceInvoice) {
       ...(paid ? [
         { text : 'Paid in full' + (invoice.paidAt ? ' on ' + invoice.paidAt : ''), fontSize : 12, bold : true, color : '#1f7a4d', alignment : 'right', margin : [0, 12, 0, 0] },
       ] : partlyPaid ? [
-        { text : 'Partially paid: ' + money(invoice.paid) + ' of ' + money(invoice.total) + (invoice.paidAt ? ' (last payment ' + invoice.paidAt + ')' : ''), fontSize : 11, bold : true, color : '#b35c00', alignment : 'right', margin : [0, 12, 0, 0] },
-        { text : 'Balance due: ' + money(invoice.due), fontSize : 12, bold : true, alignment : 'right', margin : [0, 4, 0, 0] },
+        { text : 'Partially paid: TZS ' + money(invoice.paid) + ' of ' + money(invoice.total) + (invoice.paidAt ? ' (last payment ' + invoice.paidAt + ')' : ''), fontSize : 11, bold : true, color : '#b35c00', alignment : 'right', margin : [0, 12, 0, 0] },
+        { text : 'Balance due: TZS ' + money(invoice.due), fontSize : 12, bold : true, alignment : 'right', margin : [0, 4, 0, 0] },
         { text : 'This invoice is not a receipt. The vehicle is released once the balance is paid.', fontSize : 9, italics : true, margin : [0, 20, 0, 0] },
       ] : [
-        { text : 'Amount due: ' + money(invoice.due), fontSize : 12, bold : true, alignment : 'right', margin : [0, 12, 0, 0] },
+        { text : 'Amount due: TZS ' + money(invoice.due), fontSize : 12, bold : true, alignment : 'right', margin : [0, 12, 0, 0] },
         { text : 'This invoice is not a receipt. The vehicle is released once payment is received.', fontSize : 9, italics : true, margin : [0, 20, 0, 0] },
       ]),
       { text : 'Prepared by: ' + invoice.preparedBy, fontSize : 9, margin : [0, 30, 0, 0] },

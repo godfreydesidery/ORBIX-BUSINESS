@@ -16,6 +16,7 @@ import { MsgBoxService } from '@services/custom/msg-box.service';
 import { DataService } from '@services/custom/data.service';
 import { IMaintenanceJobCardIssueBillReceivable } from 'src/app/domain/maintenance-job-card-issue-bill-receivable';
 import { IBillReceivable } from 'src/app/domain/bill-receivable';
+import { costText } from 'src/app/common/utils/currency-totals';
 import { IMaintenance, IServiceBillItem } from 'src/app/domain/maintenance';
 import { IMaintenanceInvoice } from 'src/app/domain/maintenance-record';
 import { printMaintenanceInvoice } from 'src/app/common/utils/maintenance-invoice';
@@ -451,6 +452,8 @@ export class MaintenanceVehicleEquipmentBillingComponent {
     this.refreshBillReceivables()
     this.get(this.maintenanceId)
   }
+
+  costText = costText
 
   get itemsTotal() : number {
     return this.maintenanceJobCardIssueBillReceivables.reduce((sum, p) => sum + (+p.price || 0), 0)

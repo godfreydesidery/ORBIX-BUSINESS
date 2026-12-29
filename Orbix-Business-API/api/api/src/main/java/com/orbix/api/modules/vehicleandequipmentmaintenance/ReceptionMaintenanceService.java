@@ -32,6 +32,8 @@ import com.orbix.api.exceptions.InvalidOperationException;
 import com.orbix.api.exceptions.NotFoundException;
 import com.orbix.api.modules.adminunits.Branch;
 import com.orbix.api.modules.adminunits.Company;
+import com.orbix.api.modules.adminunits.CurrencyCodes;
+import com.orbix.api.modules.adminunits.CurrencyRates;
 import com.orbix.api.modules.adminunits.DayService;
 import com.orbix.api.modules.adminunits.SystemProfile;
 import com.orbix.api.modules.adminunits.SystemProfileService;
@@ -68,6 +70,7 @@ public class ReceptionMaintenanceService {
 	private final SystemProfileService systemProfileService;
 	private final UserService userService;
 	private final DayService dayService;
+	private final CurrencyRates currencyRates;
 
 	/** New Vehicle (no vehicleEquipmentId) or Existing Vehicle: the maintenance is checked in and its job card opened */
 	public MaintenanceRecordDTO create(MaintenanceRequestDTO request, HttpServletRequest httpRequest) {
@@ -183,6 +186,8 @@ public class ReceptionMaintenanceService {
 		issue.setName(description.isEmpty() ? type.getName() : description);
 		issue.setDescription(description);
 		issue.setPrice(request.getPrice());
+		issue.setCurrencyCode(CurrencyCodes.validated(request.getCurrencyCode()));
+		currencyRates.toTzs(issue.getPrice(), issue.getCurrencyCode()); // without a rate it could not be billed: say so now
 		issue.setNoOfDays(days);
 		issue.setTechnicianName(technicianName);
 		issue.setServiceSpecialistUser(null); // the technician is a name only: nothing reaches My Jobs
@@ -230,21 +235,25 @@ public class ReceptionMaintenanceService {
 
 			// The same bill the workshop's Send creates, so the cashier pages and reports treat it alike
 			String description = trim(issue.getDescription());
+			// Bills are always in TZS: another currency is converted at the rate of this moment
+			double amount = currencyRates.toTzs(issue.getPrice(), issue.getCurrencyCode());
 			BillReceivable bill = new BillReceivable();
 			bill.setNo("BR/TEMP-" + java.util.UUID.randomUUID());
-			bill.setAmount(issue.getPrice());
+			bill.setAmount(amount);
 			bill.setPaid(0);
-			bill.setDue(issue.getPrice());
+			bill.setDue(amount);
 			bill.setBranch(maintenance.getBranch());
 			bill.setCreatedDateTime(now);
 			bill.setPayStatus(PayStatus.UNPAID);
-			bill.setSummary("Maintenance " + issue.getNo() + ": " + issue.getMaintenanceIssueType().getName() + (description.isEmpty() ? "" : " - " + description));
+			// The cashier and the receipt show this: a converted bill also says what it was on the job card, e.g. (USD 250.00)
+			String cost = CurrencyCodes.DEFAULT.equals(issue.getCurrencyCode()) ? "" : String.format(java.util.Locale.ENGLISH, " (%s %,.2f)", issue.getCurrencyCode(), issue.getPrice());
+			bill.setSummary("Maintenance " + issue.getNo() + ": " + issue.getMaintenanceIssueType().getName() + (description.isEmpty() ? "" : " - " + description) + cost);
 			bill = billReceivableRepository.save(bill);
 			bill.setNo("BR" + bill.getId());
 			bill = billReceivableRepository.save(bill);
 
 			MaintenanceJobCardIssueBillReceivable link = new MaintenanceJobCardIssueBillReceivable();
-			link.setPrice(issue.getPrice());
+			link.setPrice(amount);
 			link.setQty(1);
 			link.setDiscount(0);
 			link.setBillReceivable(bill);
@@ -393,6 +402,8 @@ public class ReceptionMaintenanceService {
 			String description = trim(issue.getDescription());
 			line.setDescription(issue.getMaintenanceIssueType().getName() + (description.isEmpty() ? "" : " - " + description));
 			line.setAmount(bill.getAmount());
+			line.setCost(issue.getPrice());
+			line.setCurrencyCode(issue.getCurrencyCode());
 			total += bill.getAmount();
 			if(bill.getPayStatus() != PayStatus.PAID) due += bill.getDue();
 			LocalDateTime paidAt = bill.getPaidDateTime();
@@ -524,6 +535,7 @@ public class ReceptionMaintenanceService {
 			line.setMaintenanceIssueTypeName(issue.getMaintenanceIssueType() != null ? issue.getMaintenanceIssueType().getName() : "");
 			line.setDescription(trim(issue.getDescription()).isEmpty() ? trim(issue.getName()) : issue.getDescription());
 			line.setPrice(issue.getPrice());
+			line.setCurrencyCode(issue.getCurrencyCode());
 			line.setNoOfDays(issue.getNoOfDays());
 			line.setStatus(issue.getStatus());
 			line.setServiceSpecialist(issue.getServiceSpecialistUser() != null ? issue.getServiceSpecialistUser().getNickname() : "");
@@ -538,6 +550,7 @@ public class ReceptionMaintenanceService {
 				total += bill.getAmount();
 				paid += bill.getPaid();
 				due += bill.getDue();
+				line.setBilledAmount(bill.getAmount());
 			}
 			record.getLines().add(line);
 		}
