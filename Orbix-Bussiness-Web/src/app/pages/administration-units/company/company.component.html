@@ -11,7 +11,7 @@
 
                 <div class="row">
                     <div class="col-sm-12">
-                        <button type="button" class="btn btn-outline-success btn-round-custom" (click)="clearCompanyData()" data-toggle="modal" data-target="#company-modal">New Company</button>
+                        <button type="button" class="btn btn-outline-success btn-round-custom" [disabled]="!canManage" (click)="clearCompanyData()" data-toggle="modal" data-target="#company-modal">New Company</button>
                     <br><br>
                     </div>
                 </div>
@@ -39,8 +39,8 @@
                                     <td>{{company.contactName}}</td>
                                     <td>
                                         <span *ngIf="company.active ==='Active'">Lock__</span><span *ngIf="company.active ==='Inactive'">Unlock </span> | 
-                                        <button *ngIf="company.active ==='Active'" (click)="deactivate(company.id)"><i class="fa fa-unlock text-success"></i></button>
-                                        <button *ngIf="company.active ==='Inactive'" (click)="activate(company.id)"><i class="fa fa-lock text-danger"></i></button>
+                                        <button *ngIf="company.active ==='Active'" [disabled]="!canManage" (click)="deactivate(company.id)"><i class="fa fa-unlock text-success"></i></button>
+                                        <button *ngIf="company.active ==='Inactive'" [disabled]="!canManage" (click)="activate(company.id)"><i class="fa fa-lock text-danger"></i></button>
                                     </td>
                                     <td><button type="button" class="btn btn-primary btn-round-custom" (click)="get(company.id)" data-toggle="modal" data-target="#company-modal" style="cursor: pointer;">Edit</button></td>
                                 </tr>
@@ -174,10 +174,10 @@
                             <div *ngIf="retrievedImage" style="height: 3cm; width: 3cm;">
                                 <img class="img-fluid img-thumbnail" [src]="retrievedImage">
                             </div>
-                            <input type="file" accept="image/png,image/jpeg" (change)="onFileChanged($event)" [(ngModel)]="logo">
+                            <input type="file" accept="image/png,image/jpeg" [disabled]="!canManage" (change)="onFileChanged($event)" [(ngModel)]="logo">
                             <small class="text-muted d-block">PNG or JPEG: it is printed on the reports and invoices</small>
                             <hr>
-                            <input type="button" *ngIf="logo != null" (click)="onUpload()" value="Upload Logo">
+                            <input type="button" *ngIf="logo != null && canManage" (click)="onUpload()" value="Upload Logo">
                         </div>
                         <!-- <div class="form-group">
                             <label>Fax</label>
@@ -185,9 +185,38 @@
                         </div> -->
                     </div>
                 </div>
+
+                <div class="bank-section">
+                    <div class="bank-head">
+                        <div>
+                            <div class="bank-title"><i class="fa fa-university"></i> Bank Accounts</div>
+                            <small class="text-muted">Printed under Payment Details on the maintenance invoice</small>
+                        </div>
+                        <button type="button" class="btn-rpt btn-rpt-link" (click)="addBankAccount()"><i class="fa fa-plus"></i> Add Account</button>
+                    </div>
+                    <div class="bank-row" *ngFor="let account of bankAccounts; let i = index">
+                        <span class="bank-no">{{ i + 1 }}</span>
+                        <div class="form-group">
+                            <label [attr.for]="'bank-name-' + i">Bank Name</label>
+                            <input class="form-control" type="text" maxlength="100" [id]="'bank-name-' + i" [(ngModel)]="account.bankName" placeholder="e.g. CRDB" autocomplete="nope">
+                        </div>
+                        <div class="form-group">
+                            <label [attr.for]="'bank-account-no-' + i">Account Number</label>
+                            <input class="form-control" type="text" maxlength="50" [id]="'bank-account-no-' + i" [(ngModel)]="account.accountNo" autocomplete="nope">
+                        </div>
+                        <div class="form-group">
+                            <label [attr.for]="'bank-account-name-' + i">Account Name</label>
+                            <input class="form-control" type="text" maxlength="150" [id]="'bank-account-name-' + i" [(ngModel)]="account.accountName" autocomplete="nope">
+                        </div>
+                        <button type="button" class="bank-remove" (click)="removeBankAccount(i)" title="Remove this account" aria-label="Remove this account"><i class="fa fa-trash"></i></button>
+                    </div>
+                    <div class="bank-empty" *ngIf="bankAccounts.length === 0">No bank account yet</div>
+                    <small class="text-danger" *ngIf="!bankAccountsComplete">Each account needs a bank name and an account number</small>
+                </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-primary" data-dismiss="modal" (click)="save()">Save</button>
+                <small class="text-danger mr-auto" *ngIf="!canManage">You need the COM-ALL permission to change the company profile</small>
+                <button type="button" class="btn btn-primary" data-dismiss="modal" [disabled]="!bankAccountsComplete || !canManage" (click)="save()">Save</button>
                 <button type="button" class="btn btn-danger" data-dismiss="modal">Cancel</button>
             </div>
         </div>
