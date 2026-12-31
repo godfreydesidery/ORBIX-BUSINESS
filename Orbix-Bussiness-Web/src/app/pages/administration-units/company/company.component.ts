@@ -4,7 +4,7 @@ import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { AuthService } from 'src/app/auth.service';
-import { ICompany } from 'src/app/domain/company';
+import { ICompany, ICompanyBankAccount } from 'src/app/domain/company';
 import { Byte } from 'src/custom-packages/util';
 import { environment } from 'src/environments/environment';
 import { isPrintableLogoFile, logoDataUrl } from 'src/app/common/utils/logo';
@@ -50,6 +50,7 @@ export class CompanyComponent {
   email : string = ''
   website : string = ''
   fax : string = ''
+  bankAccounts : ICompanyBankAccount[] = []
 
   /**Collections */
   companies : ICompany[] = []
@@ -133,6 +134,7 @@ export class CompanyComponent {
       email: this.email,
       website: this.website,
       fax: this.fax,
+      bankAccounts: this.bankAccounts.filter(a => !this.isBlank(a)),
 
       sn : 0
     }
@@ -271,6 +273,7 @@ export class CompanyComponent {
     this.email = data!.email
     this.website = data!.website
     this.fax = data!.fax
+    this.bankAccounts = data!.bankAccounts ?? []
 
     this.getLogo()
   }
@@ -298,6 +301,29 @@ export class CompanyComponent {
     this.email = ''
     this.website = ''
     this.fax = ''
+    this.bankAccounts = []
+  }
+
+  addBankAccount(){
+    this.bankAccounts.push({ bankName : '', accountNo : '', accountName : '' })
+  }
+
+  removeBankAccount(index : number){
+    this.bankAccounts.splice(index, 1)
+  }
+
+  private isBlank(account : ICompanyBankAccount) : boolean {
+    return !account.bankName?.trim() && !account.accountNo?.trim() && !account.accountName?.trim()
+  }
+
+  /** Creating, changing, activating and deactivating a company, and its logo, need COM-ALL; the server checks it too */
+  get canManage() : boolean {
+    return this.auth.grant(['COM-ALL'])
+  }
+
+  /** Each account needs its bank and its number; a row left empty is not saved */
+  get bankAccountsComplete() : boolean {
+    return this.bankAccounts.every(a => this.isBlank(a) || (!!a.bankName?.trim() && !!a.accountNo?.trim()))
   }
 
 

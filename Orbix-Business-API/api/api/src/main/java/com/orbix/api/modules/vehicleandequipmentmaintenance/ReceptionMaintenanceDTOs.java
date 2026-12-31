@@ -3,6 +3,8 @@ package com.orbix.api.modules.vehicleandequipmentmaintenance;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.orbix.api.modules.adminunits.CompanyBankAccountDTO;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -76,6 +78,7 @@ class MaintenanceInvoiceDTO {
 	String tin;
 	String vrn;
 	String logo; // a data URL (PNG or JPEG), empty without a logo
+	List<CompanyBankAccountDTO> bankAccounts = new ArrayList<>(); // Payment Details, from the company profile
 	// Bill to
 	String customerName;
 	String customerCompanyName;

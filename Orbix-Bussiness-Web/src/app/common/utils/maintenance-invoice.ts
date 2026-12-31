@@ -27,6 +27,16 @@ export function printMaintenanceInvoice(invoice : IMaintenanceInvoice) {
     (invoice.tin || invoice.vrn) ? { text : [invoice.tin ? 'TIN: ' + invoice.tin : '', invoice.vrn ? 'VRN: ' + invoice.vrn : ''].filter(v => v).join('    '), fontSize : 9, bold : true } : null,
   ])
 
+  // Where to pay: every bank account of the company profile
+  const paymentDetails = (invoice.bankAccounts ?? []).map((account, i) => ({
+    stack : present([
+      line('Bank Name', account.bankName),
+      line('Acc No', account.accountNo),
+      line('Name', account.accountName),
+    ]),
+    margin : [0, i === 0 ? 0 : 6, 0, 0],
+  }))
+
   const rows : any[] = [[
     { text : '#', bold : true, fillColor : '#eeeeee' },
     { text : 'Description', bold : true, fillColor : '#eeeeee' },
@@ -85,7 +95,12 @@ export function printMaintenanceInvoice(invoice : IMaintenanceInvoice) {
               line('Received', invoice.checkedInAt),
               line('Technician', invoice.technicianName),
             ]) },
+          ...(paymentDetails.length > 0 ? [{ stack : [
+              { text : 'PAYMENT DETAILS', bold : true, fontSize : 10, color : '#1f3a5f', margin : [0, 0, 0, 4] },
+              ...paymentDetails,
+            ] }] : []),
         ],
+        columnGap : 12,
       },
       {
         margin : [0, 16, 0, 0],

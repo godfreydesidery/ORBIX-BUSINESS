@@ -37,4 +37,6 @@ public class CompanyResponseDTO {
 	private String email;
 	private String website;
 	private String fax;
+	// Not filled in the list of companies
+	private java.util.List<CompanyBankAccountDTO> bankAccounts;
 }
