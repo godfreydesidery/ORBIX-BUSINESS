@@ -1,3 +1,5 @@
+import { ICompanyBankAccount } from './company'
+
 // Reception maintenance: one maintenance with its job card and problems (see RECEPTION_MAINTENANCE_PLAN.md).
 // The checklist values come as '1' / '0', as in IMaintenance responses.
 export interface IMaintenanceRecord {
@@ -81,6 +83,7 @@ export interface IMaintenanceInvoice {
     tin : string
     vrn : string
     logo : string
+    bankAccounts : ICompanyBankAccount[] // from the company profile, empty when none is set
     customerName : string
     customerCompanyName : string
     customerPhoneNo : string

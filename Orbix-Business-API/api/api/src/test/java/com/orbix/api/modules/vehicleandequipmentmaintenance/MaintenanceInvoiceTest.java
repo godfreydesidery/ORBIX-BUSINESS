@@ -18,6 +18,8 @@ import com.orbix.api.api.commons.PayStatus;
 import com.orbix.api.exceptions.InvalidOperationException;
 import com.orbix.api.modules.adminunits.Branch;
 import com.orbix.api.modules.adminunits.Company;
+import com.orbix.api.modules.adminunits.CompanyBankAccountDTO;
+import com.orbix.api.modules.adminunits.CompanyBankAccounts;
 import com.orbix.api.modules.adminunits.CurrencyCodes;
 import com.orbix.api.modules.adminunits.DayService;
 import com.orbix.api.modules.adminunits.SystemProfile;
@@ -36,9 +38,10 @@ public class MaintenanceInvoiceTest {
 	private final SystemProfileService systemProfileService = mock(SystemProfileService.class);
 	private final UserService userService = mock(UserService.class);
 	private final DayService dayService = mock(DayService.class);
+	private final CompanyBankAccounts companyBankAccounts = mock(CompanyBankAccounts.class);
 	private final ReceptionMaintenanceService service = new ReceptionMaintenanceService(maintenanceRepository, maintenanceService,
 			mock(MaintenanceJobCardRepository.class), mock(MaintenanceJobCardIssueRepository.class), null, billLinkRepository,
-			null, null, null, systemProfileService, userService, dayService, null);
+			null, null, null, systemProfileService, userService, dayService, null, companyBankAccounts);
 
 	private final List<MaintenanceJobCardIssueBillReceivable> links = new ArrayList<>();
 	private final Company company = company(1L, "SIGHMAN SAFARI HAULAGE");
@@ -115,6 +118,14 @@ public class MaintenanceInvoiceTest {
 		assertEquals("TZS", CurrencyCodes.validated(null));
 		assertEquals("USD", CurrencyCodes.validated("usd"));
 		assertThrows(com.orbix.api.exceptions.InvalidEntryException.class, () -> CurrencyCodes.validated("XYZ"));
+	}
+
+	@Test
+	public void theCompanysBankAccountsAreOnTheInvoice() {
+		bill(1, 30000, 0, 30000, PayStatus.UNPAID, null);
+		List<CompanyBankAccountDTO> accounts = List.of(new CompanyBankAccountDTO("CRDB", "0150", "Dr. Mazda"), new CompanyBankAccountDTO("NMB", "2071", ""));
+		when(companyBankAccounts.of(company)).thenReturn(accounts);
+		assertEquals(accounts, service.invoice(7L, null).getBankAccounts());
 	}
 
 	@Test

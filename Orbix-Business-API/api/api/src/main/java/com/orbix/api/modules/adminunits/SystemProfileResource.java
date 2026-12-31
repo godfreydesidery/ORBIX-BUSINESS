@@ -10,6 +10,7 @@ import javax.transaction.Transactional;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -37,7 +38,7 @@ public class SystemProfileResource {
 	
 	@PostMapping("/company_profile/save_logo")
 	@Audited(category = "SETTINGS", action = "LOGO_CHANGED", entityType = "SystemProfile", entityId = "", summary = "Changed the company logo")
-	//@PreAuthorize("hasAnyAuthority('ADMIN-ACCESS')")
+	@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<SystemProfile> saveCompanyLogo(
 			@RequestParam("logo") MultipartFile logo,
 			HttpServletRequest request) throws IOException{

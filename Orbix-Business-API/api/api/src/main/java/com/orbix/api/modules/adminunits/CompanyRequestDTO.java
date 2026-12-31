@@ -38,4 +38,6 @@ public class CompanyRequestDTO {
 	private String email;
 	private String website;
 	private String fax;
+	// Null leaves the saved accounts as they are
+	private java.util.List<CompanyBankAccountDTO> bankAccounts;
 }

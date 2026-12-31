@@ -299,6 +299,9 @@ public class MainApplication {
 				userService.addPrivilegeToRole("ROOT", "ROLE-ALL");	
 			}catch(Exception e) {}	
 			try {
+				userService.addPrivilegeToRole("ROOT", "COM-ALL");	
+			}catch(Exception e) {}	
+			try {
 				userService.addPrivilegeToRole("ROOT", "AUDIT-ACCESS");
 			}catch(Exception e) {}	
 			try {

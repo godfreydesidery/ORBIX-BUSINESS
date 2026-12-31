@@ -79,8 +79,8 @@ public class CompanyResource {
 	 * @return
 	 */
 	@PostMapping("/companies/create")
-	@Audited(category = "SETTINGS", action = "RECORD_CREATED", entityType = "Company", summary = "Created company {ref}")
-	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
+	@Audited(category = "SETTINGS", action = "RECORD_CREATED", entityType = "Company", summary = "Created company {ref}", details = {"banks=result.bankAccounts.bankName", "accountNumbers=result.bankAccounts.accountNo"})
+	@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<CompanyResponseDTO>create(
 			@RequestBody CompanyRequestDTO companyRequest,
 			HttpServletRequest request){		
@@ -94,8 +94,8 @@ public class CompanyResource {
 	 * @return
 	 */
 	@PostMapping("/companies/update")
-	@Audited(category = "SETTINGS", action = "RECORD_UPDATED", entityType = "Company", summary = "Updated company {ref}", changeOf = Company.class, changeId = "companyRequest.id")
-	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
+	@Audited(category = "SETTINGS", action = "RECORD_UPDATED", entityType = "Company", summary = "Updated company {ref}", details = {"banks=result.bankAccounts.bankName", "accountNumbers=result.bankAccounts.accountNo"}, changeOf = Company.class, changeId = "companyRequest.id")
+	@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<CompanyResponseDTO>update(
 			@RequestBody CompanyRequestDTO companyRequest,
 			HttpServletRequest request){		
@@ -110,7 +110,7 @@ public class CompanyResource {
 	 */
 	@PostMapping("/companies/activate")
 	@Audited(category = "SETTINGS", action = "RECORD_ACTIVATED", entityType = "Company", entityId = "companyRequest.id", summary = "Activated company {ref}", changeOf = Company.class, changeId = "companyRequest.id")
-	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
+	@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>activate(
 			@RequestBody CompanyRequestDTO companyRequest,
 			HttpServletRequest request){
@@ -126,7 +126,7 @@ public class CompanyResource {
 	 */
 	@PostMapping("/companies/deactivate")
 	@Audited(category = "SETTINGS", action = "RECORD_DEACTIVATED", entityType = "Company", entityId = "companyRequest.id", summary = "Deactivated company {ref}", changeOf = Company.class, changeId = "companyRequest.id")
-	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
+	@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>deactivate(
 			@RequestBody CompanyRequestDTO companyRequest,
 			HttpServletRequest request){

@@ -1,6 +1,13 @@
 import { Byte } from "src/custom-packages/util"
 
 
+// Printed under Payment Details on the maintenance invoice
+export interface ICompanyBankAccount {
+    bankName : string
+    accountNo : string
+    accountName : string
+}
+
 export interface ICompany {
     //Basic attributes
     id : any
@@ -27,6 +34,7 @@ export interface ICompany {
     email : string
     website : string
     fax : string
+    bankAccounts? : ICompanyBankAccount[] // not filled in the list of companies
 
     //Numbering
     sn : number

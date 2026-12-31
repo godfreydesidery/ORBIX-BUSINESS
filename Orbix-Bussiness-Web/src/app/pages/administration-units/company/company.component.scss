@@ -1,0 +1,11 @@
+/* Bank accounts of the company */
+.bank-section { border: 1px solid #e3e8ef; border-radius: 10px; background: #f7f9fc; padding: 14px 16px; margin-top: 8px; }
+.bank-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.bank-title { font-weight: 600; font-size: 15px; color: #1f3b63; }
+.bank-title .fa { margin-right: 6px; }
+.bank-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; background: #fff; border: 1px solid #e3e8ef; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.bank-row .form-group { flex: 1 1 180px; margin-bottom: 0; }
+.bank-no { align-self: center; width: 26px; height: 26px; line-height: 26px; text-align: center; border-radius: 50%; font-size: 12px; font-weight: 700; color: #1f3b63; background: #e3eaf4; }
+.bank-remove { width: 38px; height: 38px; border: 1px solid #f4c7c3; border-radius: 8px; color: #b42318; background: #fff; cursor: pointer; }
+.bank-remove:hover { color: #fff; background: #b42318; }
+.bank-empty { text-align: center; color: #6b7787; border: 1px dashed #d5dce6; border-radius: 8px; padding: 14px; background: #fff; }
