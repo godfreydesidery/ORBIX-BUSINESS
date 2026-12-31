@@ -32,6 +32,7 @@ import com.orbix.api.exceptions.InvalidOperationException;
 import com.orbix.api.exceptions.NotFoundException;
 import com.orbix.api.modules.adminunits.Branch;
 import com.orbix.api.modules.adminunits.Company;
+import com.orbix.api.modules.adminunits.CompanyBankAccounts;
 import com.orbix.api.modules.adminunits.CurrencyCodes;
 import com.orbix.api.modules.adminunits.CurrencyRates;
 import com.orbix.api.modules.adminunits.DayService;
@@ -71,6 +72,7 @@ public class ReceptionMaintenanceService {
 	private final UserService userService;
 	private final DayService dayService;
 	private final CurrencyRates currencyRates;
+	private final CompanyBankAccounts companyBankAccounts;
 
 	/** New Vehicle (no vehicleEquipmentId) or Existing Vehicle: the maintenance is checked in and its job card opened */
 	public MaintenanceRecordDTO create(MaintenanceRequestDTO request, HttpServletRequest httpRequest) {
@@ -439,6 +441,7 @@ public class ReceptionMaintenanceService {
 		invoice.setTin(first(profile.getTin(), company.getTin()));
 		invoice.setVrn(first(profile.getVrn(), company.getVrn()));
 		invoice.setLogo(dataUrl(profile.getLogo() != null && profile.getLogo().length > 0 ? profile.getLogo() : company.getLogo()));
+		invoice.setBankAccounts(companyBankAccounts.of(company));
 
 		invoice.setCustomerName(join(maintenance.getOwnerFirstName(), maintenance.getOwnerMiddleName(), maintenance.getOwnerLastName()));
 		invoice.setCustomerCompanyName(trim(maintenance.getOwnerCompanyName()));

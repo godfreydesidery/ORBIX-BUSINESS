@@ -34,6 +34,7 @@ public class CompanyServiceController implements CompanyService {
 	private final UserService userService;
 	private final DayService dayService;
 	private final SystemProfileService systemProfileService;
+	private final CompanyBankAccounts companyBankAccounts;
 	
 	@Override
 	public List<CompanyResponseDTO> getAllCompanies(HttpServletRequest request) {		
@@ -54,7 +55,7 @@ public class CompanyServiceController implements CompanyService {
 		if(_company.isEmpty()) {
 			throw new NotFoundException("Company not found");
 		}		
-		return companyResponseDTOMapper(_company.get());	
+		return withBankAccounts(_company.get());	
 	}
 	
 	/**
@@ -152,8 +153,10 @@ public class CompanyServiceController implements CompanyService {
 		/**Create  branch code*/
 		branch.setCode("BR/"+ branch.getId().toString());
 		branch = branchRepository.save(branch);
-		
-		return companyResponseDTOMapper(company);
+
+		companyBankAccounts.replace(company, companyRequest.getBankAccounts());
+
+		return withBankAccounts(company);
 	}
 	
 	
@@ -192,8 +195,9 @@ public class CompanyServiceController implements CompanyService {
 		company.setFax(companyRequest.getFax());
 		
 		company = companyRepository.save(company);
-		
-		return companyResponseDTOMapper(company);
+		companyBankAccounts.replace(company, companyRequest.getBankAccounts());
+
+		return withBankAccounts(company);
 	}
 	/**
 	 * Activate an inactive company
@@ -228,6 +232,12 @@ public class CompanyServiceController implements CompanyService {
 		return new ApiCustomResponse(200, "OK", "Success", "Company Deactivated successifully");
 	}
 
+
+	private CompanyResponseDTO withBankAccounts(Company company) {
+		CompanyResponseDTO companyResponse = companyResponseDTOMapper(company);
+		companyResponse.setBankAccounts(companyBankAccounts.of(company));
+		return companyResponse;
+	}
 
 	/**
 	 * Maps company data to Company Response DTO

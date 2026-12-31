@@ -19,6 +19,7 @@ public class Object_ {
 	public static String USER = "USER-ALL CREATE READ UPDATE";
 	public static String ADMIN = "ADMIN-ACCESS";	
 	public static String ROLE = "ROLE-ALL CREATE READ UPDATE";
+	public static String COM = "COM-ALL"; // create, update, activate and deactivate companies and upload the logo; the profile has the bank accounts printed on invoices
 	
 	public static String RCPTN = "RCPTN-ACCESS";
 	public static String PKNG = "PKNG-ACCESS MODIFY ARCHIVE SENDOUT SENDIN TRIPS INSPECT REGISTER"; // SENDOUT/SENDIN: temporary trips out of the yard; TRIPS: trip report; INSPECT: inspect arriving vehicles; REGISTER: register and check them in
