@@ -3,6 +3,8 @@
  */
 package com.orbix.api.exceptions;
 
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -12,6 +14,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
  * @author GODFREY
  *
  */
+// Asked before GlobalExceptionHandler, whose catch-all would answer 500 and hide the reason from the user
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @ControllerAdvice
 public class ExceptionController {
 	//@ExceptionHandler(value = NotFoundException.class)
