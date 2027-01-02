@@ -69,7 +69,8 @@ export class MsgBoxService {
        * Client error http status codes
        */
       case 400:
-        message = 'Bad request!';
+        // The server says what is wrong with the entry
+        message = error['error']?.['message'] || 'Bad request!';
       break;
       case 401:
         message = 'Unauthorized. Wrong username and password';
