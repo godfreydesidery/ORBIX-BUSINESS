@@ -227,7 +227,7 @@ public class MaintenanceJobCardIssueServiceController implements MaintenanceJobC
 		maintenanceJobCardIssueResponseDTO.setStatus(maintenanceJobCardIssue.getStatus());
 		maintenanceJobCardIssueResponseDTO.setPrice(String.valueOf(maintenanceJobCardIssue.getPrice()));
 		maintenanceJobCardIssueResponseDTO.setNoOfDays(String.valueOf(maintenanceJobCardIssue.getNoOfDays()));
-		maintenanceJobCardIssueResponseDTO.setServiceSpecialist(maintenanceJobCardIssue.getServiceSpecialistUser().getNickname());
+		maintenanceJobCardIssueResponseDTO.setServiceSpecialist(maintenanceJobCardIssue.getServiceSpecialistUser() != null ? maintenanceJobCardIssue.getServiceSpecialistUser().getNickname() : "");
 
 		maintenanceJobCardIssueResponseDTO.setMaintenanceNo(maintenanceJobCardIssue.getMaintenanceJobCard().getMaintenance().getNo());
 		maintenanceJobCardIssueResponseDTO.setComments(maintenanceJobCardIssue.getComments());

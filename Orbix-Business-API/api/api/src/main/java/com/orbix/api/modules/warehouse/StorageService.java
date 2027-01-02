@@ -5,12 +5,17 @@ import java.util.List;
 
 import javax.servlet.http.HttpServletRequest;
 
+import com.orbix.api.api.vehicleandequipmentparking.MonthlyParkingStatusResponseDTO;
+import com.orbix.api.api.vehicleandequipmentparking.ParkingResponseDTO;
+import com.orbix.api.api.commons.PageResponseDTO;
+
 
 
 public interface StorageService {
 	List<StorageResponseDTO> getAllStorages(HttpServletRequest request);	
 	List<StorageResponseDTO> getAllPendingOrCheckedInStorages(HttpServletRequest request);
 	List<StorageResponseDTO> getAllPendingOrCheckedInStoragesByWarehouse(Long warehouseId, HttpServletRequest request);
+	List<StorageResponseDTO> getAllWithDiscounts(HttpServletRequest request);
 	List<StorageResponseDTO> getAllCheckedInStoragesByWarehouse(Long warehouseId, HttpServletRequest request);
 	List<StorageResponseDTO> getAllRecentCheckedOutStoragesByWarehouse(Long warehouseId, HttpServletRequest request);
 	List<StorageResponseDTO> getAllCleared(HttpServletRequest request);
@@ -29,4 +34,14 @@ public interface StorageService {
 	StorageBillReceivableResponseDTO createStorageBillReceivable(Long storageId, LocalDateTime startedAt, LocalDateTime endedAt, String billingType, double qty, double price, double discount, int autoBilling, HttpServletRequest request);
 
 	StorageCustomBillDetail showStorageCustomBillDetail(Long storageId, HttpServletRequest request);
+	
+	List<MonthlyStorageStatusResponseDTO> getMonthlyStats(int year, HttpServletRequest request);
+	
+	void removeGoods(Long storageId, double qty, String reason, HttpServletRequest request);
+
+	PageResponseDTO<StorageResponseDTO> getCheckedInStoragePage(int page, int size, String search, HttpServletRequest request);
+	PageResponseDTO<StorageResponseDTO> getWithDiscountsStoragePage(int page, int size, String search, HttpServletRequest request);
+	PageResponseDTO<StorageResponseDTO> getPendingOrCheckedInStoragePageByWarehouse(Long warehouseId, int page, int size, String search, HttpServletRequest request);
+	PageResponseDTO<StorageResponseDTO> getCheckedInStoragePageByWarehouse(Long warehouseId, int page, int size, String search, HttpServletRequest request);
+	PageResponseDTO<StorageResponseDTO> getRecentCheckedOutStoragePageByWarehouse(Long warehouseId, int page, int size, String search, HttpServletRequest request);
 }

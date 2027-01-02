@@ -1,5 +1,6 @@
 package com.orbix.api.modules.inventoryandprocurement;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -34,6 +35,7 @@ import lombok.RequiredArgsConstructor;
 public class ReportResource {
 	
 	private final ShopProductLogRepository shopProductLogRepository;
+	private final RestaurantProductLogRepository restaurantProductLogRepository;
 	private final LpoRepository lpoRepository;
 	private final GrnRepository grnRepository;
 	
@@ -59,6 +61,7 @@ public class ReportResource {
 //    }
 	
 	@PostMapping("/shop_stock_logs/get_stock_logs_report_by_dates")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<StockLogReportProjection>> getSalesListingReportByDates(
 			@RequestParam(name = "shop_id") Long shopId,
 	        @RequestBody DateRange dateRange,
@@ -70,6 +73,8 @@ public class ReportResource {
 	}
 	
 	@PostMapping("/lpos/get_lpo_report_by_dates")
+	@PreAuthorize("hasAnyAuthority('RPRT-PRCMT')")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<ILpoProjection>> getLpoReportByDates(
 	        @RequestBody DateRange dateRange,
 	        HttpServletRequest request) {
@@ -78,10 +83,25 @@ public class ReportResource {
 	}
 	
 	@PostMapping("/grns/get_grn_report_by_dates")
+	@PreAuthorize("hasAnyAuthority('RPRT-PRCMT')")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<IGrnProjection>> getGrnReportByDates(
 	        @RequestBody DateRange dateRange,
 	        HttpServletRequest request) {
 	    List<IGrnProjection> report = grnRepository.getGrnReportByApprovalDateRange(dateRange.getFrom().atStartOfDay(), dateRange.getTo().atTime(LocalTime.MAX));	    
+	    return ResponseEntity.ok(report);
+	}
+	
+	@PostMapping("/restaurant_stock_logs/get_stock_logs_report_by_dates")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<List<RestaurantStockLogReportProjection>> getRestaurantSalesListingReportByDates(
+			@RequestParam(name = "restaurant_id") Long restaurantId,
+			@RequestParam(name = "product_id") Long productId,
+	        @RequestBody DateRange dateRange,
+	        HttpServletRequest request) {
+
+	    List<RestaurantStockLogReportProjection> report = restaurantProductLogRepository.getStockLogReportByRestaurant(restaurantId, productId, dateRange.getFrom().atStartOfDay(), dateRange.getTo().atStartOfDay().plusDays(1));
+	    
 	    return ResponseEntity.ok(report);
 	}
 }

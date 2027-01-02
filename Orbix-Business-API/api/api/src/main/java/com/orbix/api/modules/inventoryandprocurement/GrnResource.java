@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import lombok.RequiredArgsConstructor;
+import com.orbix.api.api.commons.PageResponseDTO;
+import com.orbix.api.modules.audit.Audited;
 
 @RestController
 @RequestMapping("/orbix-business-api")
@@ -28,6 +30,7 @@ public class GrnResource {
 	private final GrnService grnService;
 	
 	@GetMapping("/grns/get_all_pending")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<GrnResponseDTO>>getAllPendingByShop(
 			@RequestParam(name = "shop_id") Long shopId,
 			HttpServletRequest request){
@@ -35,16 +38,39 @@ public class GrnResource {
 	}
 	
 	@GetMapping("/grns/get_all_visible_by_branch")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<GrnResponseDTO>>getAllVisibleByBranch(
 			HttpServletRequest request){
 		return ResponseEntity.ok().body(grnService.getAllVisibleGrnsByBranch(request));
 	}
 	
 	@GetMapping("/grns/get_all_visible_by_shop")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<GrnResponseDTO>>getAllVisibleByShop(
 			@RequestParam(name = "shop_id") Long shopId,
 			HttpServletRequest request){
 		return ResponseEntity.ok().body(grnService.getAllVisibleGrnsByShop(shopId, request));
+	}
+
+	@GetMapping("/grns/get_all_visible_by_branch_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<GrnResponseDTO>>getAllVisibleByBranchPage(
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(grnService.getVisibleGrnPageByBranch(page, size, search, request));
+	}
+
+	@GetMapping("/grns/get_all_visible_by_shop_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<GrnResponseDTO>>getAllVisibleByShopPage(
+			@RequestParam(name = "shop_id") Long shopId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(grnService.getVisibleGrnPageByShop(shopId, page, size, search, request));
 	}
 	
 	@GetMapping("/grns/get")
@@ -99,6 +125,7 @@ public class GrnResource {
 	}
 	
 	@PostMapping("/grns/approve")
+	@Audited(category = "PROCUREMENT", action = "GRN_APPROVED", entityType = "Grn", entityId = "grnId", summary = "Approved GRN {ref}", changeOf = Grn.class, changeId = "grnId")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public boolean approve(
 			@RequestParam(name = "grn_id") Long grnId,
@@ -107,6 +134,7 @@ public class GrnResource {
 	}
 	
 	@PostMapping("/grns/cancel")
+	@Audited(category = "PROCUREMENT", action = "GRN_CANCELLED", entityType = "Grn", entityId = "grnId", summary = "Cancelled GRN {ref}", changeOf = Grn.class, changeId = "grnId")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public boolean cancel(
 			@RequestParam(name = "grn_id") Long grnId,
@@ -115,6 +143,7 @@ public class GrnResource {
 	}
 	
 	@PostMapping("/grns/archive")
+	@Audited(category = "PROCUREMENT", action = "GRN_ARCHIVED", entityType = "Grn", entityId = "grnId", summary = "Archived GRN {ref}", changeOf = Grn.class, changeId = "grnId")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public boolean archive(
 			@RequestParam(name = "grn_id") Long grnId,

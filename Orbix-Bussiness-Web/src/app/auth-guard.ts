@@ -70,6 +70,13 @@ export class AuthGuard implements CanActivate {
                   )      
                   //if token request successiful, continue, if unsuccesiful, redirect to login with error
               }
+            // A page that needs a privilege (e.g. a report group, RPRT-*): opening it by its address is refused too
+            const privileges : string[] | undefined = route.data?.['privileges']
+            if (privileges && privileges.length > 0 && !this.authService.grant(privileges)) {
+                alert('You do not have access to this page. Ask an administrator to add ' + privileges.join(' or ') + ' to your role.')
+                this.router.navigate(['/app'])
+                return false
+            }
             return true;
         }
 

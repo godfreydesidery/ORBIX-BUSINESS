@@ -23,7 +23,19 @@ public interface BillReceivableService {
 			Long storageId,
 			HttpServletRequest request);
 	
+	List<BillReceivableResponseDTO> getAllByBondItem( 
+			Long bondItemId,
+			HttpServletRequest request);
+	
 	List<BillReceivableResponseDTO> getAllByMaintenance( 
 			Long maintenanceId,
+			HttpServletRequest request);
+	
+	List<BillReceivableResponseDTO> getAllByWeigh( 
+			Long weighId,
+			HttpServletRequest request);
+	
+	List<BillReceivableResponseDTO> getAllByMachine( 
+			Long machineId,
 			HttpServletRequest request);
 }

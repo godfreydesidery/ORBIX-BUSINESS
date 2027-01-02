@@ -1,4 +1,4 @@
-import { Component, ViewEncapsulation } from '@angular/core';
+import { Component, OnInit, ViewEncapsulation } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from 'src/app/auth.service';
@@ -16,13 +16,17 @@ import { MsgBoxService } from '@services/custom/msg-box.service';
   styleUrl: './login.component.scss',
   encapsulation: ViewEncapsulation.None,
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   public router: Router;
   public form: FormGroup;
   public username: FormControl;
   public password: FormControl;
 
   status : string = ''
+  companyName : string = ''
+  showPassword : boolean = false
+  rejected : boolean = false // the last login failed and nothing was typed since
+  currentYear : number = new Date().getFullYear()
 
    
 
@@ -42,23 +46,23 @@ export class LoginComponent {
     this.password = this.form.controls['password'] as FormControl;;
   }
 
-  public onSubmit(values: Object): void {
-    if (this.form.valid) {
-      console.log(values);
-      this.router.navigate(['pages/dashboard']);
-    }
+  // Shows the stored name at once, then the current one from the company profile
+  async ngOnInit(): Promise<void> {
+    this.companyName = this.auth.storedLoginCompanyName
+    this.companyName = await this.auth.loadLoginCompanyName()
   }
 
-
   async loginUser(){
+    if(this.status !== ''){
+      return // already logging in
+    }
+    if(this.form.invalid){
+      this.form.markAllAsTouched()
+      return
+    }
     localStorage.removeItem('user-name')
     localStorage.removeItem('system-date')
 
-    if(this.username.value == '' || this.password.value == ''){ 
-      this.msg.showErrorMessage3('Please fill in your username and password')
-      //this.msgBox.showErrorMessage3('Please fill in your username and password')
-      return
-    }
     this.status = 'Loading... Please wait.'
     await this.auth.loginUser(this.username.value, this.password.value)
       .pipe(first())
@@ -73,6 +77,7 @@ export class LoginComponent {
       )
       .catch(error => {
         this.status = ''
+        this.rejected = true
         localStorage.removeItem('current-user')
         this.msg.showErrorMessage(error, 'Invalid login')
         //this.msgBox.showErrorMessage(error, 'Invalid username and password')
@@ -82,8 +87,8 @@ export class LoginComponent {
   }
 
   resetFields(){
-    this.username.setValue('')
-    this.password.setValue('')
+    this.rejected = false
+    this.form.reset({ username: '', password: '' })
   }
 
 

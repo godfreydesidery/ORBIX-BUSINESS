@@ -15,6 +15,7 @@ import com.orbix.api.exceptions.InvalidEntryException;
 import com.orbix.api.exceptions.InvalidOperationException;
 import com.orbix.api.exceptions.NotFoundException;
 import com.orbix.api.exceptions.ResourceNotFoundException;
+import com.orbix.api.modules.identityandaccess.User;
 import com.orbix.api.modules.identityandaccess.UserService;
 
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class CompanyServiceController implements CompanyService {
 	private final UserService userService;
 	private final DayService dayService;
 	private final SystemProfileService systemProfileService;
+	private final CompanyBankAccounts companyBankAccounts;
 	
 	@Override
 	public List<CompanyResponseDTO> getAllCompanies(HttpServletRequest request) {		
@@ -53,7 +55,37 @@ public class CompanyServiceController implements CompanyService {
 		if(_company.isEmpty()) {
 			throw new NotFoundException("Company not found");
 		}		
-		return companyResponseDTOMapper(_company.get());	
+		return withBankAccounts(_company.get());	
+	}
+	
+	/**
+	 * The company profile printed on document and report headers: the company of the user's branch,
+	 * or the first active company when the user has no branch
+	 */
+	@Override
+	public CompanyResponseDTO getByUser(HttpServletRequest request) {
+		Company company = null;
+		User user = userService.getUser(request);
+		if(user != null && user.getBranch() != null) {
+			company = user.getBranch().getCompany();
+		}
+		if(company == null) {
+			List<Company> active = companyRepository.findByActiveTrueOrderByIdAsc();
+			company = active.isEmpty() ? null : active.get(0);
+		}
+		if(company == null) {
+			throw new NotFoundException("Company not found");
+		}
+		return companyResponseDTOMapper(company);
+	}
+	
+	/**
+	 * The company name shown on the login page: the brand name of the first active company, or empty if there is none
+	 */
+	@Override
+	public String getLoginCompanyName() {
+		List<String> names = companyRepository.findActiveBrandNames();
+		return names.isEmpty() ? "" : names.get(0);
 	}
 	
 	@Override
@@ -121,8 +153,10 @@ public class CompanyServiceController implements CompanyService {
 		/**Create  branch code*/
 		branch.setCode("BR/"+ branch.getId().toString());
 		branch = branchRepository.save(branch);
-		
-		return companyResponseDTOMapper(company);
+
+		companyBankAccounts.replace(company, companyRequest.getBankAccounts());
+
+		return withBankAccounts(company);
 	}
 	
 	
@@ -161,8 +195,9 @@ public class CompanyServiceController implements CompanyService {
 		company.setFax(companyRequest.getFax());
 		
 		company = companyRepository.save(company);
-		
-		return companyResponseDTOMapper(company);
+		companyBankAccounts.replace(company, companyRequest.getBankAccounts());
+
+		return withBankAccounts(company);
 	}
 	/**
 	 * Activate an inactive company
@@ -197,6 +232,12 @@ public class CompanyServiceController implements CompanyService {
 		return new ApiCustomResponse(200, "OK", "Success", "Company Deactivated successifully");
 	}
 
+
+	private CompanyResponseDTO withBankAccounts(Company company) {
+		CompanyResponseDTO companyResponse = companyResponseDTOMapper(company);
+		companyResponse.setBankAccounts(companyBankAccounts.of(company));
+		return companyResponse;
+	}
 
 	/**
 	 * Maps company data to Company Response DTO

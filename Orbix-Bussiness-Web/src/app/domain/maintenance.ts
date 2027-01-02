@@ -45,6 +45,8 @@ export interface IMaintenance {
 
     status: "PENDING"
 
+    source? : string // RECEPTION or WORKSHOP
+
     
 
     // Foreign keys

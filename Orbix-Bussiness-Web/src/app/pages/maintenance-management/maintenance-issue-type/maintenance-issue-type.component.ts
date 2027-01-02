@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgxPaginationModule } from 'ngx-pagination';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { AuthService } from 'src/app/auth.service';
 import { IMaintenanceIssueType } from 'src/app/domain/maintenance-issue-type';
@@ -16,7 +17,8 @@ const API_URL = environment.apiUrl;
   standalone: true,
   imports: [
     FormsModule,
-    CommonModule
+    CommonModule,
+    NgxPaginationModule
   ],
   templateUrl: './maintenance-issue-type.component.html',
   styleUrl: './maintenance-issue-type.component.scss'
@@ -32,6 +34,22 @@ export class MaintenanceIssueTypeComponent {
   
     /**Collections */
     maintenanceIssueTypes : IMaintenanceIssueType[] = []
+
+    /** Search and pages: the list is short, so it is filtered here, not on the server */
+    filterRecords : string = ''
+    page : number = 1
+    pageSize : number = 15
+
+    get filteredIssueTypes() : IMaintenanceIssueType[] {
+      const text = this.filterRecords.trim().toLowerCase()
+      if (!text) return this.maintenanceIssueTypes
+      return this.maintenanceIssueTypes.filter(t =>
+        [t.code, t.name, t.companyName, t.active].some(v => (v ?? '').toString().toLowerCase().includes(text)))
+    }
+
+    searchChanged() {
+      this.page = 1
+    }
   
     constructor(
       private http :HttpClient,

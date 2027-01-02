@@ -5,16 +5,27 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.transaction.Transactional;
 
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 
 import com.orbix.api.api.commons.PayStatus;
 import com.orbix.api.api.commons.WorkFlowStatus;
+import com.orbix.api.api.vehicleandequipmentparking.MonthlyParkingStatusResponseDTO;
+import com.orbix.api.api.vehicleandequipmentparking.Parking;
+import com.orbix.api.api.vehicleandequipmentparking.ParkingBillReceivable;
+import com.orbix.api.api.vehicleandequipmentparking.ParkingResponseDTO;
 import com.orbix.api.exceptions.InvalidEntryException;
 import com.orbix.api.exceptions.InvalidOperationException;
 import com.orbix.api.exceptions.NotFoundException;
@@ -30,6 +41,8 @@ import com.orbix.api.modules.finance.InvoiceReceivableDetail;
 import com.orbix.api.modules.finance.InvoiceReceivableDetailRepository;
 import com.orbix.api.modules.finance.InvoiceReceivableRepository;
 import com.orbix.api.modules.identityandaccess.UserService;
+import com.orbix.api.api.commons.PageRequests;
+import com.orbix.api.api.commons.PageResponseDTO;
 
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -59,17 +72,54 @@ public class StorageServiceController implements StorageService {
 	private final InvoiceReceivableRepository invoiceReceivableRepository;
 	private final InvoiceReceivableDetailRepository invoiceReceivableDetailRepository;
 	
+	private final RemovedGoodRepository removedGoodRepository;
+	
 		
 	
+
+	private static final int IN_CLAUSE_CHUNK_SIZE = 1000;
+
+	// Bills of all the given storages in a few batched queries, grouped by storage id (same id order as findAllByStorage)
+	private Map<Long, List<StorageBillReceivable>> getStorageBillReceivablesByStorage(List<Storage> storages) {
+		Map<Long, List<StorageBillReceivable>> storageBillReceivablesByStorage = new HashMap<>();
+		for(int i = 0; i < storages.size(); i += IN_CLAUSE_CHUNK_SIZE) {
+			List<Storage> chunk = storages.subList(i, Math.min(i + IN_CLAUSE_CHUNK_SIZE, storages.size()));
+			for(StorageBillReceivable storageBillReceivable : storageBillReceivableRepository.findAllByStorageIn(chunk)) {
+				storageBillReceivablesByStorage.computeIfAbsent(storageBillReceivable.getStorage().getId(), k -> new ArrayList<>()).add(storageBillReceivable);
+			}
+		}
+		return storageBillReceivablesByStorage;
+	}
+
+	// Cleared when every bill of the storage is PAID (a storage without bills is cleared)
+	private boolean isCleared(List<StorageBillReceivable> storageBillReceivables) {
+		boolean cleared = true;
+		if(!storageBillReceivables.isEmpty() && cleared == true) {
+			for(StorageBillReceivable storageBillReceivable : storageBillReceivables) {
+				if(!storageBillReceivable.getBillReceivable().getPayStatus().equals(PayStatus.PAID)) {
+					cleared = false;
+					break;
+				}
+			}
+		}
+		return cleared;
+	}
 
 	@Override
 	public List<StorageResponseDTO> getAllStorages(HttpServletRequest request) {
 		List<Storage> storages = storageRepository.findAll();
-		List<StorageResponseDTO> storageResponses = new ArrayList<>();
 
+		// The mapper lists the bills of checked out storages; load them for all such storages at once
+		List<Storage> checkedOutStorages = new ArrayList<>();
 		for(Storage storage : storages) {
-			storageResponses.add(storageResponseDTOMapper(storage));					
-		}		
+			if("CHECKED-OUT".equals(storage.getStatus())) checkedOutStorages.add(storage);
+		}
+		Map<Long, List<StorageBillReceivable>> storageBillReceivablesByStorage = getStorageBillReceivablesByStorage(checkedOutStorages);
+
+		List<StorageResponseDTO> storageResponses = new ArrayList<>();
+		for(Storage storage : storages) {
+			storageResponses.add(storageResponseDTOMapper(storage, storageBillReceivablesByStorage));
+		}
 		return storageResponses;
 	}
 	
@@ -127,6 +177,28 @@ public class StorageServiceController implements StorageService {
 	}
 	
 	@Override
+	public List<StorageResponseDTO> getAllWithDiscounts(HttpServletRequest request) {
+		
+		List<String> statuses = new ArrayList<>();
+		statuses.add("CHECKED-IN");
+		
+		// Load only the bills with a requested discount, instead of every bill of every checked-in storage
+		List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByDiscountStatusAndStorage_StatusIn("Requested", statuses);
+		Map<Long, Storage> storages = new LinkedHashMap<>();
+		for(StorageBillReceivable sbr : storageBillReceivables) {
+			if(sbr.getDiscountStatus() != null && sbr.getDiscountStatus().equals("Requested")) {
+				storages.putIfAbsent(sbr.getStorage().getId(), sbr.getStorage());
+			}
+		}
+
+		List<StorageResponseDTO> storageResponses = new ArrayList<>();
+		for(Storage storage : storages.values()) {
+			storageResponses.add(storageResponseDTOMapper(storage));
+		}
+		return storageResponses;
+	}
+	
+	@Override
 	public List<StorageResponseDTO> getAllRecentCheckedOutStoragesByWarehouse(Long warehouseId, HttpServletRequest request) {
 		
 		List<String> statuses = new ArrayList<>();
@@ -137,12 +209,13 @@ public class StorageServiceController implements StorageService {
 		
 		LocalDateTime yesterday = LocalDateTime.now().minusHours(24);
 		List<Storage> storages = storageRepository.findAllByWarehouseAndStatusInAndCheckedOutDateTimeAfter(warehouse, statuses, yesterday);
-		
+		Map<Long, List<StorageBillReceivable>> storageBillReceivablesByStorage = getStorageBillReceivablesByStorage(storages);
+
 		List<StorageResponseDTO> storageResponses = new ArrayList<>();
 
 		for(Storage storage : storages) {
-			storageResponses.add(storageResponseDTOMapper(storage));					
-		}		
+			storageResponses.add(storageResponseDTOMapper(storage, storageBillReceivablesByStorage));
+		}
 		return storageResponses;
 	}
 	
@@ -153,28 +226,17 @@ public class StorageServiceController implements StorageService {
 		statuses.add("CHECKED-IN");
 		
 		List<Storage> storages = storageRepository.findAllByStatusIn(statuses);
+		Map<Long, List<StorageBillReceivable>> storageBillReceivablesByStorage = getStorageBillReceivablesByStorage(storages);
 		List<StorageResponseDTO> storageResponses = new ArrayList<>();
 
 		for(Storage storage : storages) {
-			
-			boolean cleared = true;
-			
-			List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorage(storage);
-			if(!storageBillReceivables.isEmpty() && cleared == true) {
-				for(StorageBillReceivable storageBillReceivable : storageBillReceivables) {
-					if(!storageBillReceivable.getBillReceivable().getPayStatus().equals(PayStatus.PAID)) {
-						cleared = false;
-						break;
-					}
-				}
-			}
-			
-			if(cleared) storageResponses.add(storageResponseDTOMapper(storage));	
-							
-		}		
+			boolean cleared = isCleared(storageBillReceivablesByStorage.getOrDefault(storage.getId(), Collections.emptyList()));
+
+			if(cleared) storageResponses.add(storageResponseDTOMapper(storage, storageBillReceivablesByStorage));
+		}
 		return storageResponses;
 	}
-	
+
 	@Override
 	public List<StorageResponseDTO> getTodayCheckedOut(HttpServletRequest request) {
 		
@@ -188,28 +250,110 @@ public class StorageServiceController implements StorageService {
 		List<Storage> storages = storageRepository.findAllByStatusInAndCheckedOutDateTimeBetween(statuses, startOfToday, endOfYesterday);
 		
 		//List<Storage> storages = storageRepository.findAllByStatusInAndCheckedOutBetween(statuses, LocalDateTime.now().);
+		Map<Long, List<StorageBillReceivable>> storageBillReceivablesByStorage = getStorageBillReceivablesByStorage(storages);
 		List<StorageResponseDTO> storageResponses = new ArrayList<>();
 
 		for(Storage storage : storages) {
-			
-			boolean cleared = true;
-			
-			List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorage(storage);
-			if(!storageBillReceivables.isEmpty() && cleared == true) {
-				for(StorageBillReceivable storageBillReceivable : storageBillReceivables) {
-					if(!storageBillReceivable.getBillReceivable().getPayStatus().equals(PayStatus.PAID)) {
-						cleared = false;
-						break;
-					}
-				}
-			}
-			
-			if(cleared) storageResponses.add(storageResponseDTOMapper(storage));	
-							
-		}		
+			boolean cleared = isCleared(storageBillReceivablesByStorage.getOrDefault(storage.getId(), Collections.emptyList()));
+
+			if(cleared) storageResponses.add(storageResponseDTOMapper(storage, storageBillReceivablesByStorage));
+		}
 		return storageResponses;
 	}
 	
+	@Override
+	public PageResponseDTO<StorageResponseDTO> getCheckedInStoragePage(int page, int size, String search, HttpServletRequest request) {
+
+		List<String> statuses = new ArrayList<>();
+		statuses.add("CHECKED-IN");
+
+		// One page, newest first (the screen showed the full list reversed), searched on the shown columns
+		Page<Storage> storages = storageRepository.getPageByStatusIn(statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		List<StorageResponseDTO> storageResponses = new ArrayList<>();
+
+		for(Storage storage : storages) {
+			storageResponses.add(storageResponseDTOMapper(storage));
+		}
+		return new PageResponseDTO<>(storageResponses, storages.getTotalElements());
+	}
+
+	@Override
+	public PageResponseDTO<StorageResponseDTO> getWithDiscountsStoragePage(int page, int size, String search, HttpServletRequest request) {
+
+		List<String> statuses = new ArrayList<>();
+		statuses.add("CHECKED-IN");
+
+		// Checked-in storages with a requested discount; one page, newest first, searched on the shown columns
+		Page<Storage> storages = storageRepository.getPageByStatusInAndDiscountStatus(statuses, "Requested", PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		List<StorageResponseDTO> storageResponses = new ArrayList<>();
+
+		for(Storage storage : storages) {
+			storageResponses.add(storageResponseDTOMapper(storage));
+		}
+		return new PageResponseDTO<>(storageResponses, storages.getTotalElements());
+	}
+
+	@Override
+	public PageResponseDTO<StorageResponseDTO> getPendingOrCheckedInStoragePageByWarehouse(Long warehouseId, int page, int size, String search, HttpServletRequest request) {
+
+		List<String> statuses = new ArrayList<>();
+		statuses.add("PENDING");
+		statuses.add("CHECKED-IN");
+
+		Warehouse warehouse = warehouseRepository.findById(warehouseId)
+		        .orElseThrow(() -> new NotFoundException("Warehouse not found"));
+
+		// One page, newest first (the screen showed the full list reversed), searched on the shown columns
+		Page<Storage> storages = storageRepository.getPageByWarehouseAndStatusIn(warehouse, statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		List<StorageResponseDTO> storageResponses = new ArrayList<>();
+
+		for(Storage storage : storages) {
+			storageResponses.add(storageResponseDTOMapper(storage));
+		}
+		return new PageResponseDTO<>(storageResponses, storages.getTotalElements());
+	}
+
+	@Override
+	public PageResponseDTO<StorageResponseDTO> getCheckedInStoragePageByWarehouse(Long warehouseId, int page, int size, String search, HttpServletRequest request) {
+
+		List<String> statuses = new ArrayList<>();
+		statuses.add("CHECKED-IN");
+
+		Warehouse warehouse = warehouseRepository.findById(warehouseId)
+		        .orElseThrow(() -> new NotFoundException("Warehouse not found"));
+
+		// One page, newest first (the screen showed the full list reversed), searched on the shown columns
+		Page<Storage> storages = storageRepository.getPageByWarehouseAndStatusIn(warehouse, statuses, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		List<StorageResponseDTO> storageResponses = new ArrayList<>();
+
+		for(Storage storage : storages) {
+			storageResponses.add(storageResponseDTOMapper(storage));
+		}
+		return new PageResponseDTO<>(storageResponses, storages.getTotalElements());
+	}
+
+	@Override
+	public PageResponseDTO<StorageResponseDTO> getRecentCheckedOutStoragePageByWarehouse(Long warehouseId, int page, int size, String search, HttpServletRequest request) {
+
+		List<String> statuses = new ArrayList<>();
+		statuses.add("CHECKED-OUT");
+
+		Warehouse warehouse = warehouseRepository.findById(warehouseId)
+		        .orElseThrow(() -> new NotFoundException("Warehouse not found"));
+
+		// Same 24 hour window as the full list; one page, newest first, searched on the shown columns
+		LocalDateTime yesterday = LocalDateTime.now().minusHours(24);
+		Page<Storage> storages = storageRepository.getPageByWarehouseAndStatusInAndCheckedOutDateTimeAfter(warehouse, statuses, yesterday, PageRequests.searchPattern(search), PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+		Map<Long, List<StorageBillReceivable>> storageBillReceivablesByStorage = getStorageBillReceivablesByStorage(storages.getContent());
+
+		List<StorageResponseDTO> storageResponses = new ArrayList<>();
+
+		for(Storage storage : storages) {
+			storageResponses.add(storageResponseDTOMapper(storage, storageBillReceivablesByStorage));
+		}
+		return new PageResponseDTO<>(storageResponses, storages.getTotalElements());
+	}
+
 	@Override
 	public List<StorageResponseDTO> getAllCheckedInStorages(HttpServletRequest request) {
 		
@@ -241,7 +385,7 @@ public class StorageServiceController implements StorageService {
 			throw new NotFoundException("Storage not found");
 		}
 		
-		List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorage(storage_.get());
+		List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorageIn(Collections.singletonList(storage_.get()));
 		
 		List<StorageBillReceivableResponseDTO> storageBillReceivableResponses = new ArrayList<>();
 		
@@ -458,6 +602,11 @@ public class StorageServiceController implements StorageService {
 	}
 
 	private StorageResponseDTO storageResponseDTOMapper(Storage storage) {
+		return storageResponseDTOMapper(storage, null);
+	}
+
+	// Takes the bills from the preloaded map when given, otherwise queries them for this storage
+	private StorageResponseDTO storageResponseDTOMapper(Storage storage, Map<Long, List<StorageBillReceivable>> storageBillReceivablesByStorage) {
 		StorageResponseDTO storageResponse = new StorageResponseDTO();
 		
 		storageResponse.setId(String.valueOf(storage.getId()));
@@ -514,7 +663,9 @@ public class StorageServiceController implements StorageService {
 		if(storage.getStatus().equals("CHECKED-OUT")) {
 			List<ServiceBillItem> items = new ArrayList<>();
 		
-			List<StorageBillReceivable> pbs = storageBillReceivableRepository.findAllByStorage(storage);
+			List<StorageBillReceivable> pbs = storageBillReceivablesByStorage != null
+					? storageBillReceivablesByStorage.getOrDefault(storage.getId(), Collections.emptyList())
+					: storageBillReceivableRepository.findAllByStorageIn(Collections.singletonList(storage));
 			int sn = 1;
 			for(StorageBillReceivable pbr : pbs) {
 				ServiceBillItem sbi = new ServiceBillItem();
@@ -672,7 +823,7 @@ public class StorageServiceController implements StorageService {
 //		if(goodType_.isEmpty()) throw new NotFoundException("Vehicle or equipment type not found");
 		
 		
-		List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorage(storage_.get());
+		List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorageIn(Collections.singletonList(storage_.get()));
 		LocalDateTime lastDate = LocalDateTime.now().plusDays(1).toLocalDate().atStartOfDay();
 		LocalDateTime lastBillDate = LocalDateTime.now().toLocalDate().atStartOfDay();
 		double billedQty = 0;
@@ -683,7 +834,7 @@ public class StorageServiceController implements StorageService {
 			}
 			lastBillDate = storageBillReceivable.getEndedAt();
 		}
-		if(lastBillDate.isBefore(lastDate) && (!storage_.get().getBillingType().equals("FLAT-RATE"))) {
+		if(storage_.get().getCurrentQty() > 0 && (!storage_.get().getBillingType().equals("FLAT-RATE"))) {
 			throw new InvalidOperationException("Could not checkout. Some storage days have not been billed. Please generate and clear bills");
 		}
 		
@@ -749,7 +900,7 @@ public class StorageServiceController implements StorageService {
 			 */
 			if(storage.getStartBillingAt().isBefore(startedAt)) {
 				
-				List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findByStorage(storage);
+				List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorageIn(Collections.singletonList(storage));
 				// Now check for intersection
 				for(StorageBillReceivable storageBillReceivable : storageBillReceivables) {
 					if(startedAt.isAfter(storageBillReceivable.getStartedAt()) && startedAt.isBefore(storageBillReceivable.getEndedAt().plusDays(1))) {
@@ -857,7 +1008,7 @@ public class StorageServiceController implements StorageService {
 			noOfDays = 1;
 		}
 		
-		List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findByStorage(storage);
+		List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorageIn(Collections.singletonList(storage));
 		StorageCustomBillDetail storageCustomBillDetail = new StorageCustomBillDetail();
 		
 		storageCustomBillDetail.setTotalQty(storage.getInitialQty());
@@ -873,8 +1024,69 @@ public class StorageServiceController implements StorageService {
 		
 		storageCustomBillDetail.setBillingRate(storage.getBillingAmount());
 		storageCustomBillDetail.setNoOfDays(noOfDays);
+		storageCustomBillDetail.setBillingType(storage.getBillingType());
 		
 		return storageCustomBillDetail;
+	}
+	
+	@Override
+	public List<MonthlyStorageStatusResponseDTO> getMonthlyStats(int year, HttpServletRequest request) {
+		List<Object[]> rawStats = storageRepository.getMonthlyStats(year);
+		return rawStats.stream().map(row -> new MonthlyStorageStatusResponseDTO(((Number) row[0]).intValue(),
+				((Number) row[1]).longValue(), ((Number) row[2]).longValue())).collect(Collectors.toList());
+
+	}
+
+	@Override
+	public void removeGoods(Long storageId, double qty, String reason, HttpServletRequest request) {
+		Optional<Storage> storage_ = storageRepository.findById(storageId);
+		if(storage_.isEmpty()) throw new NotFoundException("Storage not found in database");
+		
+		if(!storage_.get().getStatus().equals("CHECKED-IN")) throw new NotFoundException("Can only archive goods from checked in storage");
+		
+			
+		Optional<Company> company_ = companyRepository.findById(userService.getUserCompany(request).getId());
+		if(company_.isEmpty()) throw new NotFoundException("Company not found");
+			
+		Optional<Branch> branch_ = branchRepository.findById(userService.getUserBranch(request).getId());
+		if(branch_.isEmpty()) throw new NotFoundException("Branch not found");
+			
+		List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorageIn(Collections.singletonList(storage_.get()));
+		double billedQty = 0;
+		for(StorageBillReceivable storageBillReceivable : storageBillReceivables) {
+			billedQty = billedQty + storageBillReceivable.getQty();
+			if(storageBillReceivable.getBillReceivable().getPayStatus().equals(PayStatus.UNPAID)) {
+				throw new InvalidOperationException("Can not archive, some generated bills  not cleared. Please clear the bills before archiving");
+			}
+		}
+		
+		if(qty > storage_.get().getCurrentQty()) {
+			throw new InvalidOperationException("Archive quantity should not be more than available quantity");
+		}
+		
+		if(qty <= 0) {
+			throw new InvalidOperationException("Archive quantity should be more than zero");
+		}
+		
+		if(reason.isBlank()) {
+			throw new InvalidOperationException("Reason is required");
+		}
+		
+		Storage storage = storage_.get();
+		
+		storage.setCurrentQty(storage.getCurrentQty() - qty);
+		
+		storage = storageRepository.save(storage);
+		
+		RemovedGood removedGood = new RemovedGood();
+		removedGood.setQty(qty);
+		removedGood.setReason(reason);
+		removedGood.setStorage(storage);
+		removedGood.setCreatedByUser(userService.getUser(request));
+		removedGood.setCreatedDateTime(dayService.getTimeStamp());
+		
+		removedGoodRepository.save(removedGood);
+		
 	}
 }
 
@@ -894,4 +1106,5 @@ class StorageCustomBillDetail{
 	double unbilledQty;
 	double billingRate;
 	double noOfDays;
+	String billingType;
 }

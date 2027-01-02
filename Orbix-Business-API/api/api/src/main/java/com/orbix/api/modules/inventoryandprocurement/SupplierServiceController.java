@@ -9,8 +9,13 @@ import java.util.stream.Collectors;
 import javax.servlet.http.HttpServletRequest;
 import javax.transaction.Transactional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import com.orbix.api.api.commons.PageRequests;
+import com.orbix.api.api.commons.PageResponseDTO;
 import com.orbix.api.api.commons.ApiCustomResponse;
 import com.orbix.api.exceptions.InvalidEntryException;
 import com.orbix.api.exceptions.InvalidOperationException;
@@ -42,13 +47,26 @@ public class SupplierServiceController implements SupplierService {
 
 	@Override
 	public List<SupplierResponseDTO> getAllSuppliers(HttpServletRequest request) {
-		List<Supplier> suppliers = supplierRepository.findAll();
+		List<Supplier> suppliers = supplierRepository.findAll(Sort.by("id")); // same order as the paged list
 		List<SupplierResponseDTO> supplierResponses = new ArrayList<>();
 
 		for(Supplier supplier : suppliers) {
 			supplierResponses.add(supplierResponseDTOMapper(supplier));					
 		}		
 		return supplierResponses;
+	}
+
+	@Override
+	public PageResponseDTO<SupplierResponseDTO> getSupplierPage(int page, int size, String search, HttpServletRequest request) {
+		// One page of the list, in the same order as the full list (by id), searched on the shown columns
+		PageRequest pageRequest = PageRequests.of(page, size, Sort.by("id"));
+		Page<Supplier> suppliers = supplierRepository.getPageBySearch(PageRequests.searchPattern(search), pageRequest);
+		List<SupplierResponseDTO> supplierResponses = new ArrayList<>();
+
+		for(Supplier supplier : suppliers) {
+			supplierResponses.add(supplierResponseDTOMapper(supplier));
+		}
+		return new PageResponseDTO<>(supplierResponses, suppliers.getTotalElements());
 	}
 	
 	@Override

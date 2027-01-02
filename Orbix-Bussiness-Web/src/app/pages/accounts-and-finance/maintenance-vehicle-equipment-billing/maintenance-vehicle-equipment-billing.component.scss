@@ -1,0 +1,49 @@
+
+/* The vehicle and its owner, at the top */
+.vehicle-panel { border: 1px solid #e3e7ec; border-radius: 10px; background: #fff; padding: 0 14px 4px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(35, 50, 74, .05); }
+.vehicle-panel-header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 -14px 12px; padding: 10px 14px; border-radius: 10px 10px 0 0;
+  background: linear-gradient(180deg, #f9fbfa, #f3f6f5); border-bottom: 1px solid #e8ecef; font-weight: 600; font-size: 15px; color: #23324a; }
+.vehicle-panel-header .fa { color: #1f7a4d; margin-right: 4px; }
+.vehicle-panel-no { color: #4a5560; font-weight: 600; }
+.vehicle-panel-date { margin-left: auto; font-size: 12px; font-weight: 400; color: #6c7a89; }
+.info-table th { width: 17%; white-space: nowrap; font-weight: 600; color: #6c7a89; background: #f8f9fb; font-size: 13px; }
+.info-table td { width: 33%; font-weight: 600; color: #23324a; font-size: 13px; word-break: break-word; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #c5ccd3; vertical-align: -2px; margin-right: 6px; }
+
+/* Toolbar */
+.page-toolbar { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 8px; }
+.page-title { font-size: 18px; font-weight: 600; color: #23324a; }
+.page-title .fa { color: #1f7a4d; margin-right: 6px; }
+
+/* Totals at a glance */
+.stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+.stat { border: 1px solid #e3e7ec; border-left: 4px solid #1f5fa8; border-radius: 8px; background: #fff; padding: 8px 14px; display: flex; flex-direction: column; box-shadow: 0 2px 6px rgba(35, 50, 74, .05); }
+.stat span { font-size: 12px; color: #6c7a89; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+.stat b { font-size: 20px; color: #23324a; }
+.stat.paid { border-left-color: #28a745; }
+.stat.due { border-left-color: #dc3545; }
+.stat.due b { color: #dc3545; }
+.stat.due.cleared { border-left-color: #28a745; }
+.stat.due.cleared b { color: #1f7a4d; }
+
+/* The two cards */
+.bill-card { border: 1px solid #e3e7ec; border-radius: 10px; background: #fff; padding: 0 14px 12px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(35, 50, 74, .05); }
+.bill-card-header { margin: 0 -14px 12px; padding: 10px 14px; border-radius: 10px 10px 0 0; background: linear-gradient(180deg, #f9fbfa, #f3f6f5); border-bottom: 1px solid #e8ecef; font-weight: 600; font-size: 15px; color: #23324a; }
+.bill-card-header .fa { color: #1f7a4d; margin-right: 6px; }
+.bill-table th { background: #f8f9fb; font-size: 13px; color: #4a5560; white-space: nowrap; }
+.bill-table td { font-size: 13px; vertical-align: middle; }
+.bill-table .num { text-align: right; white-space: nowrap; }
+.bill-table .total-row td { font-weight: 700; background: #fbfcfd; }
+.pay-pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 12px; padding: 1px 8px; }
+.pay-pill.pay-PAID { color: #1f7a4d; background: #eaf7ee; }
+.pay-pill.pay-PARTIAL { color: #8a5a00; background: #fff4dc; }
+.pay-pill.pay-UNPAID { color: #b02a37; background: #fdecee; }
+
+/* Payment method and buttons */
+.pay-method { display: flex; gap: 12px; flex-wrap: wrap; }
+.pay-method .form-group { flex: 1 1 180px; margin-bottom: 10px; }
+.pay-method label { font-weight: 600; font-size: 13px; color: #34404c; margin-bottom: 4px; }
+.pay-method .form-control { height: 38px; }
+.bill-actions { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; border-top: 1px solid #eef1f4; padding-top: 12px; }
+.bill-actions .btn { margin: 0; }
+@media (max-width: 576px) { .stat-row { grid-template-columns: 1fr; } }

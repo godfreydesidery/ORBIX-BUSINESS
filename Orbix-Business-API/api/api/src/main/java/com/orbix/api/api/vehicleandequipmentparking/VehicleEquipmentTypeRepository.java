@@ -11,6 +11,8 @@ public interface VehicleEquipmentTypeRepository extends JpaRepository<VehicleEqu
 
 	List<VehicleEquipmentType> findAllByCompanyAndActive(Company company, boolean b);
 
+	List<VehicleEquipmentType> findAllByCompany(Company company);
+
 	Optional<VehicleEquipmentType> findByNameAndCompany(String vehicleEquipmentTypeName, Company company);
 
 }

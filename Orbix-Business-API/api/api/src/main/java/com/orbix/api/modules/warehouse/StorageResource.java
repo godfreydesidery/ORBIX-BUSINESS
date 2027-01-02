@@ -19,6 +19,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.orbix.api.api.vehicleandequipmentparking.MonthlyParkingStatusResponseDTO;
+import com.orbix.api.api.vehicleandequipmentparking.ParkingResponseDTO;
+import com.orbix.api.api.commons.PageResponseDTO;
+import com.orbix.api.modules.audit.Audited;
+
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 
@@ -36,16 +41,25 @@ public class StorageResource {
 	private final StorageRepository storageRepository;
 	
 	@GetMapping("/storages")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<StorageResponseDTO>>getAll(HttpServletRequest request){
 		return ResponseEntity.ok().body(storageService.getAllStorages(request));
 	}
 	
 	@GetMapping("/storages/get_all_pending_or_checked_in")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<StorageResponseDTO>>getAllPendingAndCheckedIn(HttpServletRequest request){
 		return ResponseEntity.ok().body(storageService.getAllPendingOrCheckedInStorages(request));
 	}
 	
+	@GetMapping("/storages/get_all_with_discounts")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<List<StorageResponseDTO>>getAllWithDiscounts(HttpServletRequest request){
+		return ResponseEntity.ok().body(storageService.getAllWithDiscounts(request));
+	}
+	
 	@GetMapping("/storages/get_all_pending_or_checked_in_by_warehouse")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<StorageResponseDTO>>getAllPendingAndCheckedInByWarehouse(
 			@RequestParam(name = "warehouse_id") Long warehouseId,
 			HttpServletRequest request){
@@ -53,6 +67,7 @@ public class StorageResource {
 	}
 	
 	@GetMapping("/storages/get_all_checked_in_by_warehouse")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<StorageResponseDTO>>getAllCheckedInByWarehouse(
 			@RequestParam(name = "warehouse_id") Long warehouseId,
 			HttpServletRequest request){
@@ -60,6 +75,7 @@ public class StorageResource {
 	}
 	
 	@GetMapping("/storages/get_all_recent_checked_out_by_warehouse")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<StorageResponseDTO>>getAllRecentCheckedOutByWarehouse(
 			@RequestParam(name = "warehouse_id") Long warehouseId,
 			HttpServletRequest request){
@@ -67,16 +83,72 @@ public class StorageResource {
 	}
 	
 	@GetMapping("/storages/get_all_checked_in")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<StorageResponseDTO>>getAllCheckedIn(HttpServletRequest request){
 		return ResponseEntity.ok().body(storageService.getAllCheckedInStorages(request));
 	}
+
+	@GetMapping("/storages/get_all_checked_in_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<StorageResponseDTO>>getCheckedInPage(
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(storageService.getCheckedInStoragePage(page, size, search, request));
+	}
+
+	@GetMapping("/storages/get_all_with_discounts_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<StorageResponseDTO>>getWithDiscountsPage(
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(storageService.getWithDiscountsStoragePage(page, size, search, request));
+	}
+
+	@GetMapping("/storages/get_all_pending_or_checked_in_by_warehouse_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<StorageResponseDTO>>getPendingAndCheckedInByWarehousePage(
+			@RequestParam(name = "warehouse_id") Long warehouseId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(storageService.getPendingOrCheckedInStoragePageByWarehouse(warehouseId, page, size, search, request));
+	}
+
+	@GetMapping("/storages/get_all_checked_in_by_warehouse_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<StorageResponseDTO>>getCheckedInByWarehousePage(
+			@RequestParam(name = "warehouse_id") Long warehouseId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(storageService.getCheckedInStoragePageByWarehouse(warehouseId, page, size, search, request));
+	}
+
+	@GetMapping("/storages/get_all_recent_checked_out_by_warehouse_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<StorageResponseDTO>>getRecentCheckedOutByWarehousePage(
+			@RequestParam(name = "warehouse_id") Long warehouseId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(storageService.getRecentCheckedOutStoragePageByWarehouse(warehouseId, page, size, search, request));
+	}
 	
 	@GetMapping("/storages/get_all_cleared")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<StorageResponseDTO>>getAllCleared(HttpServletRequest request){
 		return ResponseEntity.ok().body(storageService.getAllCleared(request));
 	}
 	
 	@GetMapping("/storages/get_today_checked_out")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<StorageResponseDTO>>getTodayCheckedOut(HttpServletRequest request){
 		return ResponseEntity.ok().body(storageService.getTodayCheckedOut(request));
 	}
@@ -90,6 +162,7 @@ public class StorageResource {
 	}
 	
 	@GetMapping("/storages/get_storage_bill_receivables")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<StorageBillReceivableResponseDTO>>getStorageBillReceivables(
 			@RequestParam(name = "storage_id") Long id,
 			HttpServletRequest request){		
@@ -114,7 +187,20 @@ public class StorageResource {
 		return ResponseEntity.created(uri).body(storageService.updateStorage(storageRequest, request));
 	}
 	
+	@PostMapping("/storages/remove")
+	@Audited(category = "OPERATIONS", action = "GOODS_REMOVED", entityType = "Storage", entityId = "storageId", summary = "Removed {qty} from storage {ref}: {reason}", details = {"qty", "reason"}, changeOf = Storage.class, changeId = "storageId")
+	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
+	public void remove(
+			@RequestParam(name = "storage_id") Long storageId,
+			@RequestParam(name = "qty") double qty,
+			@RequestParam(name = "reason") String reason,
+			HttpServletRequest request){		
+		URI uri = URI.create(ServletUriComponentsBuilder.fromCurrentContextPath().path("/orbix-business-api/storages/remove").toUriString());
+		storageService.removeGoods(storageId, qty, reason, request);
+	}
+	
 	@PostMapping("/storages/check_in")
+	@Audited(category = "OPERATIONS", action = "CHECKED_IN", entityType = "Storage", entityRef = "result.no", summary = "Checked in storage {result.no} ({result.goodName})", details = {"result.goodName"})
 	public ResponseEntity<StorageResponseDTO>checkIn(
 			@RequestBody StorageRequestDTO storageRequest,
 			HttpServletRequest request){		
@@ -122,6 +208,7 @@ public class StorageResource {
 	}
 	
 	@PostMapping("/storages/check_out")
+	@Audited(category = "OPERATIONS", action = "CHECKED_OUT", entityType = "Storage", entityRef = "result.no", summary = "Checked out storage {result.no} ({result.goodName})", details = {"result.goodName"})
 	public ResponseEntity<StorageResponseDTO>checkOut(
 			@RequestBody StorageRequestDTO storageRequest,
 			HttpServletRequest request){		
@@ -139,8 +226,9 @@ public class StorageResource {
 		Optional<Storage> p = storageRepository.findById(id);
 		
 		try {
-			List<StorageBillReceivable> rcs = storageBillReceivableRepository.findAllByStorage(p.get());
-			model.setStringData((rcs.get(rcs.size() - 1).getEndedAt().minusDays(1)).toString());
+			// Only the last bill is needed
+			StorageBillReceivable lastStorageBillReceivable = storageBillReceivableRepository.findFirstByStorageOrderByIdDesc(p.get()).get();
+			model.setStringData((lastStorageBillReceivable.getEndedAt().minusDays(1)).toString());
 		}catch(Exception e) {
 			model.setStringData("");
 		}
@@ -149,6 +237,7 @@ public class StorageResource {
 	}
 	
 	@PostMapping("/storages/create_storage_bill_receivable")
+	@Audited(category = "FINANCE", action = "BILL_CREATED", entityType = "StorageBillReceivable", entityRef = "result.storageId", summary = "Created storage bill {result.id} for storage {result.storageId}: {result.qty} x {result.price}, discount {result.discount}", details = {"result.storageId", "result.qty", "result.price", "result.discount", "result.amount", "result.startedAt", "result.endedAt"})
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<StorageBillReceivableResponseDTO>createStorageBillReceivable(
 			@RequestBody StorageBillReceivableRequestDTO storageBillReceivableRequest,
@@ -166,6 +255,7 @@ public class StorageResource {
 	}
 	
 	@PostMapping("/storages/create_storage_custom_bill_receivable")
+	@Audited(category = "FINANCE", action = "BILL_CREATED", entityType = "StorageBillReceivable", entityRef = "result.storageId", summary = "Created custom storage bill {result.id} for storage {result.storageId}: {result.qty} x {result.price}, discount {result.discount}", details = {"result.storageId", "result.qty", "result.price", "result.discount", "result.amount", "result.startedAt", "result.endedAt"})
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<StorageBillReceivableResponseDTO>createStorageCustomBillReceivable(
 			@RequestBody StorageBillReceivableRequestDTO storageBillReceivableRequest,
@@ -191,6 +281,14 @@ public class StorageResource {
 		URI uri = URI.create(ServletUriComponentsBuilder.fromCurrentContextPath().path("/orbix-business-api/storages/create").toUriString());
 		
 		return ResponseEntity.created(uri).body(storageService.showStorageCustomBillDetail(storageId, request));
+	}
+	
+	@GetMapping("/storages/get_storage_summary")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<List<MonthlyStorageStatusResponseDTO>>getStorageSummary(
+			@RequestParam(name = "year") int year,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(storageService.getMonthlyStats(year, request));
 	}
 	
 	

@@ -14,7 +14,7 @@
                         <div class="form-group">
                             <select class="form-control" [(ngModel)]="selectedShopId" (change)="onShopChange($event)">
                                 <option value=''></option>
-                                <option *ngFor="let shop of availableShops" [value]="shop.id"
+                                <option *ngFor="let shop of availableShops; trackBy: trackById" [value]="shop.id"
                                     style="font-size: larger;">Shop name: <b>{{shop.name}}</b> Location:
                                     {{shop.locationName}}</option>
                             </select>
@@ -38,14 +38,14 @@
                             [routerLink]="'/app/mechandizing/shop-product-stock-status'"
                             [queryParams]="{ shop_id: selectedShopId }">Stock Status</button>
                         <!-- <button class="btn btn-success btn-round-custom" [routerLink]="'/app/mechandizing/shop-lpo'" [queryParams]="{ shop_id: selectedShopId }">LPO</button> -->
-                        <button class="btn btn-success btn-round-custom" (click)="getAllPendingOrders()"
+                        <button class="btn btn-success btn-round-custom" (click)="openLpoList()"
                             data-toggle="modal" data-target="#sales-order-list-modal">Local Purchase Orders</button>
-                        <button class="btn btn-success btn-round-custom" (click)="getAllPendingGrns()"
+                        <button class="btn btn-success btn-round-custom" (click)="openGrnList()"
                             data-toggle="modal" data-target="#grn-list-modal">Goods Received Notes</button>
                         <button class="btn btn-success btn-round-custom"
                             [routerLink]="'/app/mechandizing/import-product'"
                             [queryParams]="{ shop_id: selectedShopId }">Import Product</button>
-                            <button class="btn btn-success btn-round-custom"
+                        <button class="btn btn-success btn-round-custom"
                             [routerLink]="'/app/mechandizing/shop-product-stock-log'"
                             [queryParams]="{ shop_id: selectedShopId }">Stock Card</button>
                     </div>
@@ -59,7 +59,8 @@
                                         aria-label="Close">
                                         <span aria-hidden="true" style="color: black;">&times;</span>
                                     </button>
-                                    <strong style="color: black; font-size: larger;">{{underStock}} Items are under stocked! </strong> <br>
+                                    <strong style="color: black; font-size: larger;">{{underStock}} Items are under
+                                        stocked! </strong> <br>
                                     <span [routerLink]="'/app/mechandizing/shop-product-stock-status-under'"
                                         [queryParams]="{ shop_id: selectedShopId }"
                                         style="color: red; cursor: pointer; font-size: large;">
@@ -73,9 +74,9 @@
                                         aria-label="Close">
                                         <span aria-hidden="true" style="color: black;">&times;</span>
                                     </button>
-                                    <strong style="color: black; font-size: larger;">{{outofStock}} Items are out of stock! </strong> <br>
-                                    <span
-                                        [routerLink]="'/app/mechandizing/shop-product-stock-status-out'"
+                                    <strong style="color: black; font-size: larger;">{{outofStock}} Items are out of
+                                        stock! </strong> <br>
+                                    <span [routerLink]="'/app/mechandizing/shop-product-stock-status-out'"
                                         [queryParams]="{ shop_id: selectedShopId }"
                                         style="color: red; cursor: pointer; font-size: large;">
                                         Click Here to View</span>
@@ -106,7 +107,7 @@
                         <div class="col-sm-4"></div>
                         <div class="col-sm-4"></div>
                         <div class="col-sm-4">
-                            <input type="text" class="form-control pull-right" [(ngModel)]="filterLpoRecords"
+                            <input type="text" class="form-control pull-right" [(ngModel)]="filterLpoRecords" (ngModelChange)="searchListLpos()"
                                 placeholder="Search..." style="max-width: 8cm;">
                         </div>
                     </div>
@@ -125,7 +126,7 @@
                                 </thead>
                                 <tbody>
                                     <tr
-                                        *ngFor="let lpo of lpos | searchFilter : filterLpoRecords | paginate: { itemsPerPage: 10, currentPage: lpoPage }">
+                                        *ngFor="let lpo of $any(lpos) | paginate: { itemsPerPage: pageSizeLpos, currentPage: lpoPage, totalItems: totalLpos, id: 'lposPager' }; trackBy: trackById">
                                         <td>{{ lpo.no }}</td>
                                         <td>{{ lpo.supplierName }}</td>
                                         <td>{{ lpo.status }}</td>
@@ -140,7 +141,7 @@
                             <!-- Pagination Controls -->
                             <div class="row">
                                 <div class="col-sm-12 text-right">
-                                    <pagination-controls (pageChange)="lpoPage = $event"></pagination-controls>
+                                    <pagination-controls id="lposPager" (pageChange)="pageChangedLpos($event)"></pagination-controls>
                                 </div>
                             </div>
 
@@ -168,7 +169,7 @@
                         <div class="col-sm-4"></div>
                         <div class="col-sm-4"></div>
                         <div class="col-sm-4">
-                            <input type="text" class="form-control pull-right" [(ngModel)]="filterGrnRecords"
+                            <input type="text" class="form-control pull-right" [(ngModel)]="filterGrnRecords" (ngModelChange)="searchListGrns()"
                                 placeholder="Search..." style="max-width: 8cm;">
                         </div>
                     </div>
@@ -187,7 +188,7 @@
                                 </thead>
                                 <tbody>
                                     <tr
-                                        *ngFor="let grn of grns | searchFilter : filterGrnRecords | paginate: { itemsPerPage: 10, currentPage: grnPage }">
+                                        *ngFor="let grn of $any(grns) | paginate: { itemsPerPage: pageSizeGrns, currentPage: grnPage, totalItems: totalGrns, id: 'grnsPager' }; trackBy: trackById">
                                         <td>{{grn.no}}</td>
                                         <td>{{grn.supplierName}}</td>
                                         <td>{{grn.status}}</td>
@@ -198,7 +199,7 @@
                             </table>
                             <div class="row">
                                 <div class="col-sm-12" style="text-align: right;">
-                                    <pagination-controls (pageChange)="grnPage = $event"></pagination-controls>
+                                    <pagination-controls id="grnsPager" (pageChange)="pageChangedGrns($event)"></pagination-controls>
                                 </div>
                             </div>
                         </div>

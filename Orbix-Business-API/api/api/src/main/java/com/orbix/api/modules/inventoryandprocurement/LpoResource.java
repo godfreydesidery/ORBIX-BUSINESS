@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import lombok.RequiredArgsConstructor;
+import com.orbix.api.api.commons.PageResponseDTO;
+import com.orbix.api.modules.audit.Audited;
 
 @RestController
 @RequestMapping("/orbix-business-api")
@@ -28,6 +30,7 @@ public class LpoResource {
 	private final LpoService lpoService;
 	
 	@GetMapping("/lpos/get_all_pending")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<LpoResponseDTO>>getAllPendingByShop(
 			@RequestParam(name = "shop_id") Long shopId,
 			HttpServletRequest request){
@@ -35,16 +38,39 @@ public class LpoResource {
 	}
 	
 	@GetMapping("/lpos/get_all_visible_by_branch")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<LpoResponseDTO>>getAllVisibleByBranch(
 			HttpServletRequest request){
 		return ResponseEntity.ok().body(lpoService.getAllVisibleLposByBranch(request));
 	}
 	
 	@GetMapping("/lpos/get_all_visible_by_shop")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
 	public ResponseEntity<List<LpoResponseDTO>>getAllVisibleByShop(
 			@RequestParam(name = "shop_id") Long shopId,
 			HttpServletRequest request){
 		return ResponseEntity.ok().body(lpoService.getAllVisibleLposByShop(shopId, request));
+	}
+
+	@GetMapping("/lpos/get_all_visible_by_branch_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<LpoResponseDTO>>getAllVisibleByBranchPage(
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(lpoService.getVisibleLpoPageByBranch(page, size, search, request));
+	}
+
+	@GetMapping("/lpos/get_all_visible_by_shop_page")
+	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	public ResponseEntity<PageResponseDTO<LpoResponseDTO>>getAllVisibleByShopPage(
+			@RequestParam(name = "shop_id") Long shopId,
+			@RequestParam(name = "page") int page,
+			@RequestParam(name = "size") int size,
+			@RequestParam(name = "search", defaultValue = "") String search,
+			HttpServletRequest request){
+		return ResponseEntity.ok().body(lpoService.getVisibleLpoPageByShop(shopId, page, size, search, request));
 	}
 	
 	@GetMapping("/lpos/get")
@@ -81,6 +107,7 @@ public class LpoResource {
 	}
 	
 	@PostMapping("/lpos/approve")
+	@Audited(category = "PROCUREMENT", action = "LPO_APPROVED", entityType = "Lpo", entityId = "lpoId", summary = "Approved LPO {ref}", changeOf = Lpo.class, changeId = "lpoId")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public boolean approve(
 			@RequestParam(name = "lpo_id") Long lpoId,
@@ -89,6 +116,7 @@ public class LpoResource {
 	}
 	
 	@PostMapping("/lpos/cancel")
+	@Audited(category = "PROCUREMENT", action = "LPO_CANCELLED", entityType = "Lpo", entityId = "lpoId", summary = "Cancelled LPO {ref}", changeOf = Lpo.class, changeId = "lpoId")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public boolean cancel(
 			@RequestParam(name = "lpo_id") Long lpoId,
@@ -97,6 +125,7 @@ public class LpoResource {
 	}
 	
 	@PostMapping("/lpos/archive")
+	@Audited(category = "PROCUREMENT", action = "LPO_ARCHIVED", entityType = "Lpo", entityId = "lpoId", summary = "Archived LPO {ref}", changeOf = Lpo.class, changeId = "lpoId")
 	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public boolean archive(
 			@RequestParam(name = "lpo_id") Long lpoId,

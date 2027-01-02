@@ -57,6 +57,7 @@ String id;
 	String vehicleEquipmentCategory;
 
 	String status;
+	String source; // RECEPTION or WORKSHOP
     
     String vehicleEquipmentName;
 	String vehicleEquipmentColor;

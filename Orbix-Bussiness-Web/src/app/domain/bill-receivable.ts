@@ -23,6 +23,7 @@ export interface IParkingBillReceivable {
     price : number
 
     discount : number
+    discountStatus : string
 
     amount : number
 
@@ -67,10 +68,83 @@ export interface IStorageBillReceivable {
     price : number
 
     discount : number
+    discountStatus : string
 
     amount : number
 
     storageId : string
+    billReceivableId : string
+
+    payStatus : string
+
+    sn : number
+
+}
+
+export interface IWeighBillReceivable {
+    id : any
+    startedAt : Date
+    endedAt : Date
+    description : string
+    billingType : string
+    qty : number
+    noOfDays : number
+    price : number
+
+    discount : number
+    discountStatus : string
+
+    amount : number
+
+    storageId : string
+    billReceivableId : string
+
+    payStatus : string
+
+    sn : number
+
+}
+
+export interface IMachineServiceBillReceivable {
+    id : any
+    startedAt : Date
+    endedAt : Date
+    description : string
+    billingType : string
+    qty : number
+    noOfDays : number
+    price : number
+
+    discount : number
+    discountStatus : string
+
+    amount : number
+
+    storageId : string
+    billReceivableId : string
+
+    payStatus : string
+
+    sn : number
+
+}
+
+export interface IBondItemBillReceivable {
+    id : any
+    startedAt : Date
+    endedAt : Date
+    description : string
+    billingType : string
+    qty : number
+    noOfDays : number
+    price : number
+
+    discount : number
+    discountStatus : string
+
+    amount : number
+
+    bondItemId : string
     billReceivableId : string
 
     payStatus : string

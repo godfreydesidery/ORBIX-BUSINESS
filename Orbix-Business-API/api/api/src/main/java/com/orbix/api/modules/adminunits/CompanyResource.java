@@ -3,6 +3,7 @@ package com.orbix.api.modules.adminunits;
 import java.net.URI;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.transaction.Transactional;
@@ -19,6 +20,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.orbix.api.api.commons.ApiCustomResponse;
 import com.orbix.api.modules.identityandaccess.UserService;
+import com.orbix.api.modules.audit.Audited;
 
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -48,11 +50,27 @@ public class CompanyResource {
 	 * @param request
 	 * @return
 	 */
+	/**
+	 * The logged-in user's company profile, for document and report headers
+	 */
+	@GetMapping("/companies/get_by_user")
+	public ResponseEntity<CompanyResponseDTO>getByUser(HttpServletRequest request){
+		return ResponseEntity.ok().body(companyService.getByUser(request));
+	}
+
 	@GetMapping("/companies/get")
 	public ResponseEntity<CompanyResponseDTO>get(
 			Long id,
 			HttpServletRequest request){		
 		return ResponseEntity.ok().body(companyService.get(id, request));		
+	}
+	
+	/**
+	 * The company name for the login page. Called before anyone has signed in, so it returns the name and nothing else
+	 */
+	@GetMapping("/auth/company_name")
+	public ResponseEntity<Map<String, String>>getLoginCompanyName(){
+		return ResponseEntity.ok().body(Collections.singletonMap("name", companyService.getLoginCompanyName()));
 	}
 	/**
 	 * 
@@ -61,7 +79,8 @@ public class CompanyResource {
 	 * @return
 	 */
 	@PostMapping("/companies/create")
-	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
+	@Audited(category = "SETTINGS", action = "RECORD_CREATED", entityType = "Company", summary = "Created company {ref}", details = {"banks=result.bankAccounts.bankName", "accountNumbers=result.bankAccounts.accountNo"})
+	@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<CompanyResponseDTO>create(
 			@RequestBody CompanyRequestDTO companyRequest,
 			HttpServletRequest request){		
@@ -75,7 +94,8 @@ public class CompanyResource {
 	 * @return
 	 */
 	@PostMapping("/companies/update")
-	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
+	@Audited(category = "SETTINGS", action = "RECORD_UPDATED", entityType = "Company", summary = "Updated company {ref}", details = {"banks=result.bankAccounts.bankName", "accountNumbers=result.bankAccounts.accountNo"}, changeOf = Company.class, changeId = "companyRequest.id")
+	@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<CompanyResponseDTO>update(
 			@RequestBody CompanyRequestDTO companyRequest,
 			HttpServletRequest request){		
@@ -89,7 +109,8 @@ public class CompanyResource {
 	 * @return
 	 */
 	@PostMapping("/companies/activate")
-	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
+	@Audited(category = "SETTINGS", action = "RECORD_ACTIVATED", entityType = "Company", entityId = "companyRequest.id", summary = "Activated company {ref}", changeOf = Company.class, changeId = "companyRequest.id")
+	@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>activate(
 			@RequestBody CompanyRequestDTO companyRequest,
 			HttpServletRequest request){
@@ -104,7 +125,8 @@ public class CompanyResource {
 	 * @return
 	 */
 	@PostMapping("/companies/deactivate")
-	//@PreAuthorize("hasAnyAuthority('COM-ALL')")
+	@Audited(category = "SETTINGS", action = "RECORD_DEACTIVATED", entityType = "Company", entityId = "companyRequest.id", summary = "Deactivated company {ref}", changeOf = Company.class, changeId = "companyRequest.id")
+	@PreAuthorize("hasAnyAuthority('COM-ALL')")
 	public ResponseEntity<ApiCustomResponse>deactivate(
 			@RequestBody CompanyRequestDTO companyRequest,
 			HttpServletRequest request){

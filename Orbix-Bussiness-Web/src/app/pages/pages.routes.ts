@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { RECEPTION_ACCESS } from '@data/reception_access';
 import { PagesComponent } from './pages.component';
 import { UserComponent } from './identity-and-access/user/user.component';
 import { RoleComponent } from './identity-and-access/role/role.component';
@@ -12,6 +13,10 @@ import { SystemProfileComponent } from './system/system-profile/system-profile.c
 import { RoleAccessComponent } from './identity-and-access/role-access/role-access.component';
 import { AuthGuard } from '../auth-guard';
 import { ProductComponent } from './inventory/product/product.component';
+import { RestaurantComponent } from './administration-units/restaurant/restaurant.component';
+import { WorkshopComponent } from './administration-units/workshop/workshop.component';
+import { version } from 'moment';
+import { CurrencyConversionComponent } from './administration-units/currency-conversion/currency-conversion.component';
 
 export const routes: Routes = [
   {
@@ -48,13 +53,25 @@ export const routes: Routes = [
         data : { breadcrumb : 'Identity and Acces/Role Access'},
         canActivate : [AuthGuard]
       },
+      {
+        path : 'identity-and-access/audit-log',
+        loadComponent : () => import('./identity-and-access/audit-log/audit-log.component').then(c => c.AuditLogComponent),
+        data : { breadcrumb : 'Identity and Acces/Audit Log'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'identity-and-access/login-history',
+        loadComponent : () => import('./identity-and-access/audit-log/audit-log.component').then(c => c.AuditLogComponent),
+        data : { breadcrumb : 'Identity and Acces/Login History', loginHistory : true},
+        canActivate : [AuthGuard]
+      },
 
 
 // Refactor later
       {
         path : 'management/cashier-collections',
         loadComponent: () => import('./management/cashier-collection/cashier-collection.component').then(c => c.CashierCollectionComponent),
-        data : { breadcrumb : 'Management/Cash Collections'},
+        data : { privileges : ['RPRT-FINC'], breadcrumb : 'Management/Cash Collections'},
         canActivate : [AuthGuard]
       },
       
@@ -90,9 +107,27 @@ export const routes: Routes = [
         canActivate : [AuthGuard]
       },
       {
+        path : 'admin-unit/currency-conversion',
+        loadComponent : () => import('./administration-units/administration-units.routes').then(c => CurrencyConversionComponent),
+        data : { breadcrumb : 'Admin Unit/Currency Conversion'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'admin-unit/workshop',
+        loadComponent : () => import('./administration-units/administration-units.routes').then(c => WorkshopComponent),
+        data : { breadcrumb : 'Admin Unit/Workshop'},
+        canActivate : [AuthGuard]
+      },
+      {
         path : 'admin-unit/shop-till',
         loadComponent : () => import('./administration-units/administration-units.routes').then(c => ShopTillComponent),
         data : { breadcrumb : 'Admin Unit/Shop Till'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'admin-unit/restaurant',
+        loadComponent : () => import('./administration-units/administration-units.routes').then(c => RestaurantComponent),
+        data : { breadcrumb : 'Admin Unit/Restaurant'},
         canActivate : [AuthGuard]
       },
 
@@ -102,6 +137,19 @@ export const routes: Routes = [
         path : 'inventory/product',
         loadComponent: () => import('./inventory/product/product.component').then(c => c.ProductComponent),
         data : { breadcrumb : 'Product/Product'},
+        canActivate : [AuthGuard]
+      },
+
+      {
+        path : 'inventory/service',
+        loadComponent: () => import('./inventory/service/service.component').then(c => c.ServiceComponent),
+        data : { breadcrumb : 'Service/Service'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'inventory/dineable',
+        loadComponent: () => import('./inventory/dineable/dineable.component').then(c => c.DineableComponent),
+        data : { breadcrumb : 'Dineable/Dineable'},
         canActivate : [AuthGuard]
       },
       {
@@ -121,9 +169,34 @@ export const routes: Routes = [
       },
 
       {
+        path : 'mechandizing/select-restaurant',
+        loadComponent: () => import('./mechandizing/select-restaurant/select-restaurant.component').then(c => c.SelectRestaurantComponent),
+        data : { breadcrumb : 'Mechandizing/Select Restaurant'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'mechandizing/restaurant-dineable-stock-status',
+        loadComponent: () => import('./mechandizing/restaurant-dineable-stock-status/restaurant-dineable-stock-status.component').then(c => c.RestaurantDineableStockStatusComponent),
+        data : { breadcrumb : 'Mechandizing/Restaurant Dineable Stock Status'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'mechandizing/restaurant-dineable-product',
+        loadComponent: () => import('./mechandizing/restaurant-dineable-product/restaurant-dineable-product.component').then(c => c.RestaurantDineableProductComponent),
+        data : { breadcrumb : 'Mechandizing/Restaurant Dineable Product'},
+        canActivate : [AuthGuard]
+      },
+
+      {
         path : 'mechandizing/shop-product-stock-status',
         loadComponent: () => import('./mechandizing/shop-product-stock-status/shop-product-stock-status.component').then(c => c.ShopProductStockStatusComponent),
         data : { breadcrumb : 'Mechandizing/Shop Stock Status'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'mechandizing/restaurant-product-stock-status',
+        loadComponent: () => import('./mechandizing/restaurant-product-stock-status/restaurant-product-stock-status.component').then(c => c.RestaurantProductStockStatusComponent),
+        data : { breadcrumb : 'Mechandizing/Restaurant Stock Status'},
         canActivate : [AuthGuard]
       },
       {
@@ -147,6 +220,13 @@ export const routes: Routes = [
         canActivate : [AuthGuard]
       },
 
+      {
+        path : 'mechandizing/restaurant-product-stock-log',
+        loadComponent: () => import('./mechandizing/restaurant-product-stock-log/restaurant-product-stock-log.component').then(c => c.RestaurantProductStockLogComponent),
+        data : { breadcrumb : 'Mechandizing/Restaurant Stock Card'},
+        canActivate : [AuthGuard]
+      },
+
 
 
       {
@@ -156,9 +236,39 @@ export const routes: Routes = [
         canActivate : [AuthGuard]
       },
       {
+        path : 'mechandizing/import-restaurant-product',
+        loadComponent: () => import('./mechandizing/import-restaurant-product/import-restaurant-product.component').then(c => c.ImportRestaurantProductComponent),
+        data : { breadcrumb : 'Mechandizing/Import Restaurant Product'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'mechandizing/import-dineable',
+        loadComponent: () => import('./mechandizing/import-dineable/import-dineable.component').then(c => c.ImportDineableComponent),
+        data : { breadcrumb : 'Mechandizing/Import Dineable'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'mechandizing/restaurant-badge',
+        loadComponent: () => import('./mechandizing/restaurant-badge/restaurant-badge.component').then(c => c.RestaurantBadgeComponent),
+        data : { breadcrumb : 'Mechandizing/Restaurant Badge'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'mechandizing/restaurant-agent',
+        loadComponent: () => import('./mechandizing/restaurant-agent/restaurant-agent.component').then(c => c.RestaurantAgentComponent),
+        data : { breadcrumb : 'Mechandizing/Restaurant Agent'},
+        canActivate : [AuthGuard]
+      },
+      {
         path : 'mechandizing/shop-sales-order',
         loadComponent: () => import('./mechandizing/shop-sales-order/shop-sales-order.component').then(c => c.ShopSalesOrderComponent),
         data : { breadcrumb : 'Mechandizing/Sales Order'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'mechandizing/restaurant-sales-order',
+        loadComponent: () => import('./mechandizing/restaurant-sales-order/restaurant-sales-order.component').then(c => c.RestaurantSalesOrderComponent),
+        data : { breadcrumb : 'Mechandizing/Restaurant Sales Order'},
         canActivate : [AuthGuard]
       },
       {
@@ -176,13 +286,27 @@ export const routes: Routes = [
       {
         path : 'mechandizing/sales-listing-report',
         loadComponent: () => import('./mechandizing/reports/sales-listing-report/sales-listing-report.component').then(c => c.SalesListingReportComponent),
-        data : { breadcrumb : 'Mechandizing/Reports/Sales Listing Report'},
+        data : { privileges : ['RPRT-SALES'], breadcrumb : 'Mechandizing/Reports/Sales Listing Report'},
+        canActivate : [AuthGuard]
+      },
+
+      {
+        path : 'mechandizing/restaurant-sales-listing-report',
+        loadComponent: () => import('./mechandizing/reports/restaurant-sales-listing-report/restaurant-sales-listing-report.component').then(c => c.RestaurantSalesListingReportComponent),
+        data : { privileges : ['RPRT-SALES'], breadcrumb : 'Mechandizing/Reports/Sales Listing Report'},
         canActivate : [AuthGuard]
       },
       {
         path : 'mechandizing/fast-moving-products-report',
         loadComponent: () => import('./mechandizing/reports/fast-moving-products-report/fast-moving-products-report.component').then(c => c.FastMovingProductsReportComponent),
-        data : { breadcrumb : 'Mechandizing/Reports/Fast Moving Products Report'},
+        data : { privileges : ['RPRT-SALES'], breadcrumb : 'Mechandizing/Reports/Fast Moving Products Report'},
+        canActivate : [AuthGuard]
+      },
+
+      {
+        path : 'mechandizing/fast-moving-dineables-report',
+        loadComponent: () => import('./mechandizing/reports/fast-moving-dineables-report/fast-moving-dineables-report.component').then(c => c.FastMovingDineablesReportComponent),
+        data : { privileges : ['RPRT-SALES'], breadcrumb : 'Mechandizing/Reports/Fast Moving Meals Report'},
         canActivate : [AuthGuard]
       },
 
@@ -209,13 +333,13 @@ export const routes: Routes = [
       {
         path : 'parking-management/vehicle-register',
         loadComponent: () => import('./parking-management/vehicle-and-equipment-register/vehicle-and-equipment-register.component').then(c => c.VehicleEquipmentRegisterComponent),
-        data : { breadcrumb : 'Parking Management/Vehicle Register'},
+        data : { privileges : RECEPTION_ACCESS.vehicleRegister, breadcrumb : 'Reception/Vehicle Register'},
         canActivate : [AuthGuard]
       },
       {
         path : 'parking-management/parking',
         loadComponent: () => import('./parking-management/vehicle-register/vehicle-register.component').then(c => c.VehicleRegisterComponent),
-        data : { breadcrumb : 'Parking Management/Vehicle Register'},
+        data : { privileges : RECEPTION_ACCESS.parking, breadcrumb : 'Reception/Parking'},
         canActivate : [AuthGuard]
       },
       {
@@ -245,7 +369,50 @@ export const routes: Routes = [
       {
         path : 'parking-management/reports/parking-report',
         loadComponent: () => import('./parking-management/reports/parking-report/parking-report.component').then(c => c.ParkingReportComponent),
-        data : { breadcrumb : 'Parking Management/Reports/Parking Report'},
+        data : { privileges : ['RPRT-PKNG'], breadcrumb : 'Parking Management/Reports/Parking Report'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'parking-management/reports/vehicle-removed-report',
+        loadComponent: () => import('./parking-management/reports/vehicle-equipment-removed-report/vehicle-equipment-removed-report.component').then(c => c.VehicleEquipmentRemovedReportComponent),
+        // Reached from Reception › Archives (PKNG-ARCHIVE) and from the parking reports (RPRT-PKNG)
+        data : { privileges : ['RPRT-PKNG', ...RECEPTION_ACCESS.archives], breadcrumb : 'Parking Management/Reports/Vehicle Archived Report'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'maintenance-management/maintenance-history',
+        loadComponent: () => import('./maintenance-management/maintenance-history/maintenance-history-page.component').then(c => c.MaintenanceHistoryPageComponent),
+        data : { breadcrumb : 'Maintenance History'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'maintenance-management/cash-collections',
+        loadComponent: () => import('./maintenance-management/maintenance-cash-collection/maintenance-cash-collection.component').then(c => c.MaintenanceCashCollectionComponent),
+        data : { privileges : ['RPRT-MTNC'], breadcrumb : 'Maintenance/Maintenance Collection'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'maintenance-management/assessment-report',
+        loadComponent: () => import('./maintenance-management/assessment-report/assessment-report.component').then(c => c.AssessmentReportComponent),
+        data : { privileges : ['RPRT-MTNC'], breadcrumb : 'Maintenance/Assessment Report'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'maintenance-management/reception-maintenance',
+        loadComponent: () => import('./maintenance-management/reception-maintenance/reception-maintenance.component').then(c => c.ReceptionMaintenanceComponent),
+        data : { privileges : RECEPTION_ACCESS.maintenance, breadcrumb : 'Reception/Maintenance'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'parking-management/outside-yard',
+        loadComponent: () => import('./parking-management/outside-yard/outside-yard.component').then(c => c.OutsideYardComponent),
+        data : { privileges : RECEPTION_ACCESS.outsideYard, breadcrumb : 'Parking Management/Outside Yard'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'parking-management/reports/vehicle-trip-report',
+        loadComponent: () => import('./parking-management/reports/vehicle-trip-report/vehicle-trip-report.component').then(c => c.VehicleTripReportComponent),
+        data : { privileges : ['PKNG-TRIPS'], breadcrumb : 'Parking Management/Reports/Vehicle Trips Report'},
         canActivate : [AuthGuard]
       },
 
@@ -319,13 +486,94 @@ export const routes: Routes = [
       {
         path : 'storage-management/cash-collections',
         loadComponent: () => import('./storage-management/storage-cash-collection/storage-cash-collection.component').then(c => c.StorageCashCollectionComponent),
-        data : { breadcrumb : 'Warehouse/Cash Collections'},
+        data : { privileges : ['RPRT-FINC'], breadcrumb : 'Warehouse/Cash Collections'},
         canActivate : [AuthGuard]
       },
+      {
+        path : 'storage-management/storage-report',
+        loadComponent: () => import('./storage-management/reports/storage-report/storage-report.component').then(c => c.StorageReportComponent),
+        data : { privileges : ['RPRT-STORES'], breadcrumb : 'Warehouse/Reports/Storage Report'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'storage-management/goods-removed-report',
+        loadComponent: () => import('./storage-management/reports/goods-removed-report/goods-removed-report.component').then(c => c.GoodsRemovedReportComponent),
+        data : { privileges : ['RPRT-STORES'], breadcrumb : 'Warehouse/Reports/Goods Removed Report'},
+        canActivate : [AuthGuard]
+      },
+
+      /**Bond Management */
+      {
+        path : 'bond-management/bond-zone',
+        loadComponent: () => import('./bond-management/bond-zone/bond-zone.component').then(c => c.BondZoneComponent),
+        data : { breadcrumb : 'Bond Management/Bond Zone'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'bond-management/bond-item-type',
+        loadComponent: () => import('./bond-management/bond-item-type/bond-item-type.component').then(c => c.BondItemTypeComponent),
+        data : { breadcrumb : 'Bond Management/Vehicle Types'},
+        canActivate : [AuthGuard]
+      },
+
+      {
+        path : 'bond-management/select-bond-zone',
+        loadComponent: () => import('./bond-management/select-bond-zone/select-bond-zone.component').then(c => c.SelectBondZoneComponent),
+        data : { breadcrumb : 'Bond/Select Bond Zone'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'bond-management/bond-checkout-list',
+        loadComponent: () => import('./bond-management/bond-checkout-list/bond-checkout-list.component').then(c => c.BondCheckoutListComponent),
+        data : { breadcrumb : 'Bond/Checkout List'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'bond-management/cash-collections',
+        loadComponent: () => import('./bond-management/bond-cash-collection/bond-cash-collection.component').then(c => c.BondCashCollectionComponent),
+        data : { breadcrumb : 'Bond/Cash Collections'},
+        canActivate : [AuthGuard]
+      },
+      // {
+      //   path : 'storage-management/cash-collections',
+      //   loadComponent: () => import('./storage-management/storage-cash-collection/storage-cash-collection.component').then(c => c.StorageCashCollectionComponent),
+      //   data : { breadcrumb : 'Warehouse/Cash Collections'},
+      //   canActivate : [AuthGuard]
+      // },
+      // {
+      //   path : 'storage-management/storage-report',
+      //   loadComponent: () => import('./storage-management/reports/storage-report/storage-report.component').then(c => c.StorageReportComponent),
+      //   data : { breadcrumb : 'Warehouse/Reports/Storage Report'},
+      //   canActivate : [AuthGuard]
+      // },
+      // {
+      //   path : 'storage-management/goods-removed-report',
+      //   loadComponent: () => import('./storage-management/reports/goods-removed-report/goods-removed-report.component').then(c => c.GoodsRemovedReportComponent),
+      //   data : { breadcrumb : 'Warehouse/Reports/Goods Removed Report'},
+      //   canActivate : [AuthGuard]
+      // },
 
 
 
       /**End Storage Management */
+
+      /**Service Bay */
+
+      {
+        path : 'service-bay/select-workshop',
+        loadComponent: () => import('./service-bay/select-workshop/select-workshop.component').then(c => c.SelectWorkshopComponent),
+        data : { breadcrumb : 'Workshop/Select Workshop'},
+        canActivate : [AuthGuard]
+      },
+
+      {
+        path : 'workshop-management/cash-collections',
+        loadComponent: () => import('./service-bay/service-cash-collection/service-cash-collection.component').then(c => c.ServiceCashCollectionComponent),
+        data : { privileges : ['RPRT-FINC'], breadcrumb : 'Workshop Cash Collections'},
+        canActivate : [AuthGuard]
+      },
+
+      /** End of Service Bay */
 
 
       {
@@ -355,9 +603,33 @@ export const routes: Routes = [
         canActivate : [AuthGuard]
       },
       {
+        path : 'accounts-and-finance/parking-discounts',
+        loadComponent: () => import('./accounts-and-finance/parking-discounts/parking-discounts.component').then(c => c.ParkingDiscountsComponent),
+        data : { breadcrumb : 'Accounts & Finance | Parking Discounts'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'accounts-and-finance/discounts',
+        loadComponent: () => import('./accounts-and-finance/discounts/discounts.component').then(c => c.DiscountsComponent),
+        data : { breadcrumb : 'Accounts & Finance | Discounts'},
+        canActivate : [AuthGuard]
+      },
+      {
         path : 'accounts-and-finance/storage-billing',
         loadComponent: () => import('./accounts-and-finance/storage-billing/storage-billing.component').then(c => c.StorageBillingComponent),
         data : { breadcrumb : 'Accounts & Finance | Storage Billing'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'accounts-and-finance/storage-discounts',
+        loadComponent: () => import('./accounts-and-finance/storage-discounts/storage-discounts.component').then(c => c.StorageDiscountsComponent),
+        data : { breadcrumb : 'Accounts & Finance | Storage Discounts'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'accounts-and-finance/bond-discounts',
+        loadComponent: () => import('./accounts-and-finance/bond-discounts/bond-discounts.component').then(c => c.BondDiscountsComponent),
+        data : { breadcrumb : 'Accounts & Finance | Bond Discounts'},
         canActivate : [AuthGuard]
       },
       {
@@ -370,6 +642,18 @@ export const routes: Routes = [
         path : 'accounts-and-finance/good-billing',
         loadComponent: () => import('./accounts-and-finance/good-billing/good-billing.component').then(c => c.GoodBillingComponent),
         data : { breadcrumb : 'Accounts & Finance | Good Storage Billing'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'accounts-and-finance/bond-billing',
+        loadComponent: () => import('./accounts-and-finance/bond-billing/bond-billing.component').then(c => c.BondBillingComponent),
+        data : { breadcrumb : 'Accounts & Finance | Bond Billing'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'accounts-and-finance/bond-item-billing',
+        loadComponent: () => import('./accounts-and-finance/bond-item-billing/bond-item-billing.component').then(c => c.BondItemBillingComponent),
+        data : { breadcrumb : 'Accounts & Finance | Bond Item Billing'},
         canActivate : [AuthGuard]
       },
       {
@@ -388,6 +672,32 @@ export const routes: Routes = [
         path : 'accounts-and-finance/maintenance-vehicle-equipment-billing',
         loadComponent: () => import('./accounts-and-finance/maintenance-vehicle-equipment-billing/maintenance-vehicle-equipment-billing.component').then(c => c.MaintenanceVehicleEquipmentBillingComponent),
         data : { breadcrumb : 'Accounts & Finance | Maintenance Veh/Eq Billing'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'accounts-and-finance/weigh-billing',
+        loadComponent: () => import('./accounts-and-finance/weigh-billing/weigh-billing.component').then(c => c.WeighBillingComponent),
+        data : { breadcrumb : 'Accounts & Finance | Weigh Billing'},
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'accounts-and-finance/weight-billing',
+        loadComponent: () => import('./accounts-and-finance/weight-billing/weight-billing.component').then(c => c.WeightBillingComponent),
+        data : { breadcrumb : 'Accounts & Finance | Weight Billing'},
+        canActivate : [AuthGuard]
+      },
+
+      {
+        path : 'accounts-and-finance/service-bay-billing',
+        loadComponent: () => import('./accounts-and-finance/service-bay-billing/service-bay-billing.component').then(c => c.ServiceBayBillingComponent),
+        data : { breadcrumb : 'Accounts & Finance | Service Bay Billing'},
+        canActivate : [AuthGuard]
+      },
+
+      {
+        path : 'accounts-and-finance/machine-service-billing',
+        loadComponent: () => import('./accounts-and-finance/machine-service-billing/machine-service-billing.component').then(c => c.MachineServiceBillingComponent),
+        data : { breadcrumb : 'Accounts & Finance | Machine Service Billing'},
         canActivate : [AuthGuard]
       },
 
@@ -409,7 +719,7 @@ export const routes: Routes = [
       {
         path : 'management/vehicle-registration-report',
         loadComponent: () => import('./management/vehicle-registration-report/vehicle-registration-report.component').then(c => c.VehicleRegistrationReportComponent),
-        data : { breadcrumb : 'Management/Vehicle Registration Report'}, 
+        data : { privileges : ['RPRT-PKNG'], breadcrumb : 'Management/Vehicle Registration Report'}, 
         canActivate : [AuthGuard]
       },
 
@@ -463,21 +773,32 @@ export const routes: Routes = [
       {
         path : 'procurement/reports/lpo-report',
         loadComponent: () => import('./procurement/reports/lpo-report/lpo-report.component').then(c => c.LpoReportComponent),
-        data : { breadcrumb : 'Procurement/LPO Report'}, 
+        data : { privileges : ['RPRT-PRCMT'], breadcrumb : 'Procurement/LPO Report'}, 
         canActivate : [AuthGuard]
       },
       {
         path : 'procurement/reports/grn-report',
         loadComponent: () => import('./procurement/reports/grn-report/grn-report.component').then(c => c.GrnReportComponent),
-        data : { breadcrumb : 'Procurement/Grn Report'}, 
+        data : { privileges : ['RPRT-PRCMT'], breadcrumb : 'Procurement/Grn Report'}, 
         canActivate : [AuthGuard]
       },
       
 
       // End of Procurement
 
-
-
+      // Fleet operations
+      {
+        path : 'fleet-operations/weighbridge',
+        loadComponent: () => import('./fleet-operations/weighbridge/weighbridge.component').then(c => c.WeighbridgeComponent),
+        data : { breadcrumb : 'Fleet Operations/Weigh Bridge'}, 
+        canActivate : [AuthGuard]
+      },
+      {
+        path : 'fleet-management/cash-collections',
+        loadComponent: () => import('./fleet-operations/weigh-cash-collection/weigh-cash-collection.component').then(c => c.WeighCashCollectionComponent),
+        data : { privileges : ['RPRT-FINC'], breadcrumb : 'Weight/Cash Collections'},
+        canActivate : [AuthGuard]
+      },
       { 
         path: 'blank', 
         loadComponent: () => import('./blank/blank.component').then(c => c.BlankComponent),

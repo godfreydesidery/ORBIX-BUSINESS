@@ -11,9 +11,55 @@
                 <div class="row">
                     <div class="col-sm-12">
                         <button type="button" class="btn btn-outline-success btn-round-custom" (click)="clearVehicleEquipmentTypeData()" data-toggle="modal" data-target="#parkingZone-modal">New Type</button>
+                        <button type="button" class="btn btn-outline-success btn-round-custom" (click)="exportToExcel()" style="margin-left: 3px;"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                        <button type="button" class="btn btn-outline-success btn-round-custom" (click)="excelFile.click()" style="margin-left: 3px;"><i class="fa fa-upload"></i> Upload Excel</button>
+                        <input #excelFile type="file" accept=".xlsx,.xls" (change)="onExcelSelected($event)" style="display: none;">
                     <br><br>
                     </div>
                 </div>
+
+                @if (uploadResult) {
+                    <div class="card bottom-30" id="upload-preview">
+                        <div class="card-body">
+                            <h5>Check before uploading: {{uploadFileName}}</h5>
+                            <p>
+                                <b>{{uploadResult.created}}</b> new, <b>{{uploadResult.updated}}</b> to update, <b>{{uploadResult.unchanged}}</b> unchanged<span *ngIf="uploadResult.problems > 0" class="text-danger">, <b>{{uploadResult.problems}}</b> with a problem</span>.
+                                Types that are not in the file stay as they are.
+                            </p>
+                            <p *ngIf="uploadResult.problems > 0" class="text-danger">Nothing has been saved. Correct the rows marked Problem in the file, then upload it again.</p>
+                            @if (uploadResult.rows.length > 0) {
+                                <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Excel Row</th>
+                                                <th>Type Code</th>
+                                                <th>Type Name</th>
+                                                <th>Result</th>
+                                                <th>Details</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @for (r of uploadResult.rows; track r.rowNo) {
+                                                <tr [class.text-danger]="r.result === 'PROBLEM'">
+                                                    <td>{{r.rowNo}}</td>
+                                                    <td>{{r.code}}</td>
+                                                    <td>{{r.name}}</td>
+                                                    <td>{{r.result === 'NEW' ? 'New' : r.result === 'UPDATED' ? 'Update' : 'Problem'}}</td>
+                                                    <td>{{r.message}}</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            } @else {
+                                <p>The file is the same as the current list, so there is nothing to upload.</p>
+                            }
+                            <button *ngIf="uploadResult.problems === 0 && uploadResult.rows.length > 0" type="button" class="btn btn-primary btn-round-custom" [disabled]="uploading" (click)="upload()">Save Changes</button>
+                            <button type="button" class="btn btn-danger btn-round-custom" [disabled]="uploading" (click)="cancelUpload()" style="margin-left: 3px;">{{uploadResult.problems === 0 && uploadResult.rows.length > 0 ? 'Cancel' : 'Close'}}</button>
+                        </div>
+                    </div>
+                }
 
                 <div class="table-responsive">
                     <table class="table">

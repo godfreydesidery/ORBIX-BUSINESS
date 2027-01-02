@@ -31,6 +31,7 @@ export class PagesComponent implements OnInit {
   userName : string = ''
 
   public isMenuCollapsed: boolean = false;
+  currentYear = new Date().getFullYear();
 
   @ViewChild(NavbarComponent) childComponent!: NavbarComponent;
 

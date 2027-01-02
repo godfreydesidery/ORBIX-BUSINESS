@@ -4,9 +4,11 @@ import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { AuthService } from 'src/app/auth.service';
-import { ICompany } from 'src/app/domain/company';
+import { ICompany, ICompanyBankAccount } from 'src/app/domain/company';
 import { Byte } from 'src/custom-packages/util';
 import { environment } from 'src/environments/environment';
+import { isPrintableLogoFile, logoDataUrl } from 'src/app/common/utils/logo';
+import { DataService } from '@services/custom/data.service';
 
 const API_URL = environment.apiUrl;
 
@@ -48,6 +50,7 @@ export class CompanyComponent {
   email : string = ''
   website : string = ''
   fax : string = ''
+  bankAccounts : ICompanyBankAccount[] = []
 
   /**Collections */
   companies : ICompany[] = []
@@ -55,7 +58,8 @@ export class CompanyComponent {
   constructor(
     private http :HttpClient,
     private auth : AuthService,
-    private msg : MsgBoxService
+    private msg : MsgBoxService,
+    private data : DataService
   ) {}
 
   ngOnInit(){
@@ -130,6 +134,7 @@ export class CompanyComponent {
       email: this.email,
       website: this.website,
       fax: this.fax,
+      bankAccounts: this.bankAccounts.filter(a => !this.isBlank(a)),
 
       sn : 0
     }
@@ -268,6 +273,7 @@ export class CompanyComponent {
     this.email = data!.email
     this.website = data!.website
     this.fax = data!.fax
+    this.bankAccounts = data!.bankAccounts ?? []
 
     this.getLogo()
   }
@@ -295,6 +301,29 @@ export class CompanyComponent {
     this.email = ''
     this.website = ''
     this.fax = ''
+    this.bankAccounts = []
+  }
+
+  addBankAccount(){
+    this.bankAccounts.push({ bankName : '', accountNo : '', accountName : '' })
+  }
+
+  removeBankAccount(index : number){
+    this.bankAccounts.splice(index, 1)
+  }
+
+  private isBlank(account : ICompanyBankAccount) : boolean {
+    return !account.bankName?.trim() && !account.accountNo?.trim() && !account.accountName?.trim()
+  }
+
+  /** Creating, changing, activating and deactivating a company, and its logo, need COM-ALL; the server checks it too */
+  get canManage() : boolean {
+    return this.auth.grant(['COM-ALL'])
+  }
+
+  /** Each account needs its bank and its number; a row left empty is not saved */
+  get bankAccountsComplete() : boolean {
+    return this.bankAccounts.every(a => this.isBlank(a) || (!!a.bankName?.trim() && !!a.accountNo?.trim()))
   }
 
 
@@ -310,9 +339,19 @@ imageName: any;
 public onFileChanged(event : any) {
   //Select File
   this.selectedFile = event.target.files[0];
+  // The printed documents can show only PNG and JPEG
+  if (this.selectedFile && !isPrintableLogoFile(this.selectedFile)) {
+    this.msg.showErrorMessage3('Choose a PNG or JPEG image for the logo')
+    event.target.value = ''
+    this.logo = null as any
+  }
 }
 //Gets called when the user clicks on submit to upload the image
 onUpload() {   
+  if (!isPrintableLogoFile(this.selectedFile)) {
+    this.msg.showErrorMessage3('Choose a PNG or JPEG image for the logo')
+    return
+  }
   let options = {
     headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
   }
@@ -328,6 +367,8 @@ onUpload() {
       
       //this.getCompanyProfile()
       this.msg.showSuccessMessage('Upload successiful')
+      // Printed documents pick up the new logo at once
+      this.data.cachedLogoToken = ''
       this.getLogo()
     },
     error =>{
@@ -339,15 +380,14 @@ onUpload() {
   async getLogo() {
   //Make a call to Sprinf Boot to get the Image Bytes.
   //this.spinner.show()
-  await this.http.get(API_URL+'/company_profile/get_logo')
+  await this.http.get(API_URL+'/company_profile/get_logo', { headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token) })
   //.pipe(finalize(() => this.spinner.hide()))
   .toPromise()
     .then(
       res => {
         this.retrieveResponse = res
         this.base64Data = this.retrieveResponse.logo
-        this.retrievedImage = 'data:image/png;base64,'+this.base64Data
-        console.log(this.retrievedImage)
+        this.retrievedImage = logoDataUrl(this.base64Data) || null
       }
     )
     .catch(error => {

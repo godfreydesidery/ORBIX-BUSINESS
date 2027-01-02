@@ -1,12 +1,13 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http'
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http'
 import { Injectable } from '@angular/core'
 import * as moment from "moment"
-import { BehaviorSubject, Observable } from 'rxjs'
+import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs'
 import { map } from 'rxjs/operators'
 import { JwtHelperService } from '@auth0/angular-jwt'
 import { DatePipe } from '@angular/common'
 import { environment } from '../environments/environment';
 import { IUser } from './domain/user'
+import { SKIP_LOADER } from '@services/loader.interceptor'
 
 const API_URL = environment.apiUrl;
 
@@ -58,6 +59,27 @@ export class AuthService {
     return this.currentUserSubject.value
   }
 
+  // The company name for the login page, as last received from the server. Kept after sign-out, unlike 'company-name'
+  public get storedLoginCompanyName(): string {
+    return localStorage.getItem('login-company-name') || ''
+  }
+
+  // Reads the name from the company profile and stores it for the next visit.
+  // If the server can't be reached, the stored name is kept
+  async loadLoginCompanyName(): Promise<string> {
+    try {
+      const res = await firstValueFrom(this.http.get<{ name : string }>(API_URL+'/auth/company_name', {
+        context: new HttpContext().set(SKIP_LOADER, true)
+      }))
+      if(res?.name){
+        localStorage.setItem('login-company-name', res.name)
+      }
+    } catch (error) {
+      console.log(error)
+    }
+    return this.storedLoginCompanyName
+  }
+
   loginUser(username : string, password : string){
     let user = new URLSearchParams()
     user.set('username', username)
@@ -68,10 +90,25 @@ export class AuthService {
     localStorage.removeItem('selected-shop-code')
     localStorage.removeItem('selected-shop-name')
 
+    // Remove restaurants
+    localStorage.removeItem('selected-restaurant-id')
+    localStorage.removeItem('selected-restaurant-code')
+    localStorage.removeItem('selected-restaurant-name')
+
     // Remove warehouses
     localStorage.removeItem('selected-warehouse-id')
     localStorage.removeItem('selected-warehouse-code')
     localStorage.removeItem('selected-warehouse-name')
+
+    // Remove warehouses
+    localStorage.removeItem('selected-bond-zone-id')
+    localStorage.removeItem('selected-bond-zone-code')
+    localStorage.removeItem('selected-bond-zone-name')
+
+    // Remove workshops
+    localStorage.removeItem('selected-workshop-id')
+    localStorage.removeItem('selected-workshop-code')
+    localStorage.removeItem('selected-workshop-name')
 
     //remove pharmacy data
     localStorage.removeItem('selected-pharmacy-id')
@@ -118,6 +155,24 @@ export class AuthService {
       return
     }
 
+  }
+
+  // Tells the server about the sign-out, for the audit log. Fire and forget: it never holds up or blocks the sign-out
+  recordLogout(){
+    try {
+      let currentUser : {
+        access_token : string
+      } = JSON.parse(localStorage.getItem('current-user')!)
+      if(!currentUser || !currentUser.access_token){
+        return
+      }
+      let options = {
+        headers: new HttpHeaders().set('Authorization', 'Bearer '+currentUser.access_token)
+      }
+      this.http.post(API_URL+'/logout', {}, options).subscribe({ error: () => {} })
+    } catch (e) {
+      // Recording must never stop the sign-out
+    }
   }
 
   logout() {
@@ -197,6 +252,18 @@ export class AuthService {
     localStorage.removeItem('branch-name')
   }
 
+  private cachedAccessToken : string = ''
+  private cachedDecodedToken : { privileges : string[] } | null = null
+
+  // The token is decoded only when it changes, instead of on every privilege check
+  private decodeTokenPrivileges(accessToken : string) : { privileges : string[] } | null {
+    if(this.cachedDecodedToken === null || this.cachedAccessToken !== accessToken){
+      this.cachedDecodedToken = this.helper.decodeToken(accessToken)
+      this.cachedAccessToken = accessToken
+    }
+    return this.cachedDecodedToken
+  }
+
   public checkPrivilege(priv : string) : boolean{
     /**
      * Return true if a user has a certain privilege
@@ -209,7 +276,7 @@ export class AuthService {
     } = JSON.parse(localStorage.getItem('current-user')!)
     var privs : {
       privileges : string[]
-    } = this.helper.decodeToken(currentUser.access_token)! 
+    } = this.decodeTokenPrivileges(currentUser.access_token)!
 
     for(let i = 0; i < privs.privileges.length; i++){
       if(privs.privileges[i] === priv){

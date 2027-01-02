@@ -155,6 +155,8 @@ public class MaintenanceJobCardIssueBillReceivableServiceController implements M
 		maintenanceJobCardIssueBillReceivableResponseDTO.setDiscount(String.valueOf(maintenanceJobCardIssueBillReceivable.getDiscount()));
 		maintenanceJobCardIssueBillReceivableResponseDTO.setAmount(String.valueOf(maintenanceJobCardIssueBillReceivable.getBillReceivable().getAmount()));
 		
+		maintenanceJobCardIssueBillReceivableResponseDTO.setCost(String.valueOf(maintenanceJobCardIssueBillReceivable.getMaintenanceJobCardIssue().getPrice()));
+		maintenanceJobCardIssueBillReceivableResponseDTO.setCurrencyCode(maintenanceJobCardIssueBillReceivable.getMaintenanceJobCardIssue().getCurrencyCode());
 		return maintenanceJobCardIssueBillReceivableResponseDTO;
 		
 	}

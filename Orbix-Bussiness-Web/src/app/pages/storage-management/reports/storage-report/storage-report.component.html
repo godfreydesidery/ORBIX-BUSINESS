@@ -1,0 +1,87 @@
+<div class="row bottom-30">
+    <div class="col">
+        <div widget class="card">
+            <div class="card-header">
+                <span>Storage Report</span>
+            </div>
+            <div class="card-body widget-body">
+
+                <div class="rpt-filters">
+                    <div class="form-group">
+                        <label>From</label>
+                        <input type="date" class="form-control" [(ngModel)]="from">
+                    </div>
+                    <div class="form-group">
+                        <label>To</label>
+                        <input type="date" class="form-control" [(ngModel)]="to">
+                    </div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select class="form-control" [(ngModel)]="status">
+                            <option>--All--</option>
+                            <option>Checked In</option>
+                            <option>Checked Out</option>
+                        </select>
+                    </div>
+                    <div class="rpt-actions">
+                        <button class="btn-rpt btn-rpt-pdf" (click)="printStorageReport()"><i class="fa fa-file-pdf-o"></i> Print Report</button>
+                        <button class="btn-rpt btn-rpt-excel" (click)="exportToExcel()"><i class="fa fa-file-excel-o"></i> Export Excel</button>
+                        <button class="btn-rpt btn-rpt-run" (click)="getRegistationByDate(from, to)" [disabled]="loading"><i class="fa" [ngClass]="loading ? 'fa-spinner fa-spin' : 'fa-refresh'"></i> Run Report</button>
+                    </div>
+                </div>
+
+                <div class="rpt-summary" *ngIf="storageReports.length > 0">
+                    <div class="rpt-stat"><span>Checked In</span><b>{{ countStatus('Checked In') }}</b></div>
+                    <div class="rpt-stat"><span>Checked Out</span><b>{{ countStatus('Checked Out') }}</b></div>
+                    <div class="rpt-stat rpt-stat-accent"><span>{{ status === '--All--' ? 'All goods' : status }}</span><b>{{ storageReports.length }} {{ storageReports.length === 1 ? 'record' : 'records' }}</b></div>
+                </div>
+
+                <div class="rpt-table-wrap" *ngIf="storageReports.length > 0">
+                    <table class="rpt-table">
+                        <thead>
+                            <tr>
+                                <th>SN</th>
+                                <th>Good No</th>
+                                <th>Good Name</th>
+                                <th>Owner Name</th>
+                                <th>Phone</th>
+                                <th class="num">Initial Qty</th>
+                                <th>Billing Type</th>
+                                <th>Status</th>
+                                <th>Checked In</th>
+                                <th>Time</th>
+                                <th>Checked Out</th>
+                                <th>Time</th>
+                                <th>Checked In By</th>
+                                <th>Checked Out By</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let r of storageReports; trackBy: trackById">
+                                <td class="muted">{{r.sn}}</td>
+                                <td>{{r.no}}</td>
+                                <td>{{r.goodName}}</td>
+                                <td>{{r.ownerFirstName}} {{r.ownerLastName}}</td>
+                                <td>{{r.ownerPhoneNo}}</td>
+                                <td class="num">{{r.initialQty}}</td>
+                                <td>{{r.billingType}}</td>
+                                <td>{{r.status}}</td>
+                                <td class="text-nowrap">{{r.checkedInAt | date}}</td>
+                                <td class="text-nowrap muted">{{r.checkedInAt | time}}</td>
+                                <td class="text-nowrap">{{r.checkedOutAt | date}}</td>
+                                <td class="text-nowrap muted">{{r.checkedOutAt | time}}</td>
+                                <td>{{r.checkedInBy}}</td>
+                                <td>{{r.checkedOutBy}}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="rpt-empty" *ngIf="!loading && storageReports.length == 0">
+                    <i class="fa fa-archive"></i>
+                    No goods in storage for this period
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>

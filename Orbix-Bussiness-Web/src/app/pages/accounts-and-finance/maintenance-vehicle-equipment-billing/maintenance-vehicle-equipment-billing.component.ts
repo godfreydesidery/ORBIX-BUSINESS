@@ -8,16 +8,22 @@ import { AuthService } from 'src/app/auth.service';
 import { SearchFilterPipe } from 'src/app/custom-pipes/search-filter';
 import { environment } from 'src/environments/environment';
 
-import * as pdfMake from 'pdfmake/build/pdfmake';
+// pdfmake and its fonts are loaded globally (angular.json scripts); use that instance instead of bundling a second copy
+declare var pdfMake: any;
 import { PosReceiptPrinterService } from '@services/custom/pos-receipt-printer.service';
 import { ReceiptItem } from 'src/app/domain/receipt-item';
 import { MsgBoxService } from '@services/custom/msg-box.service';
 import { DataService } from '@services/custom/data.service';
 import { IMaintenanceJobCardIssueBillReceivable } from 'src/app/domain/maintenance-job-card-issue-bill-receivable';
 import { IBillReceivable } from 'src/app/domain/bill-receivable';
+import { costText } from 'src/app/common/utils/currency-totals';
 import { IMaintenance, IServiceBillItem } from 'src/app/domain/maintenance';
+import { IMaintenanceInvoice } from 'src/app/domain/maintenance-record';
+import { printMaintenanceInvoice } from 'src/app/common/utils/maintenance-invoice';
+import { colourLabel, colourSwatch } from 'src/app/common/utils/vehicle-colours';
+import { ICustomer } from 'src/app/domain/customer';
+import { trackById } from 'src/app/common/utils/track-by-id';
 
-var pdfFonts = require('pdfmake/build/vfs_fonts.js'); 
 
 const API_URL = environment.apiUrl;
 @Component({
@@ -34,9 +40,14 @@ const API_URL = environment.apiUrl;
   styleUrl: './maintenance-vehicle-equipment-billing.component.scss'
 })
 export class MaintenanceVehicleEquipmentBillingComponent {
+  trackById = trackById
 // Maintenance attributes
   maintenanceId : any = null
   maintenanceNo : string = ''
+  // The vehicle and its owner, shown at the top so the cashier knows whose bill it is
+  vehicle : IMaintenance | null = null
+  colourLabel = colourLabel
+  colourSwatch = colourSwatch
   maintenanceJobCardIssueBillReceivableId : any = null
   maintenanceJobCardIssueBillReceivableDescription : string = ''
   maintenanceJobCardIssueBillReceivableStartingDate : Date | null
@@ -128,6 +139,10 @@ export class MaintenanceVehicleEquipmentBillingComponent {
       this.maintenanceId = params['maintenance_id'] 
     })
     this.getMaintenanceJobCardIssueBillReceivables(this.maintenanceId)
+    // The owner's details go on the receipt and the invoice
+    this.get(this.maintenanceId)
+    // The unpaid bills, so Make Payment and Generate Invoice are ready at once
+    this.refreshBillReceivables()
     //this.getMaintenanceServiceBillReceivables(this.maintenanceId)
   }
 
@@ -398,13 +413,16 @@ export class MaintenanceVehicleEquipmentBillingComponent {
     }
     this.billReceivables = [] 
     this.totalBillReceivable = 0
+    this.totalPaid = 0
 
     await this.http.get<IBillReceivable[]>(API_URL+'/bill_receivables/get_all_by_maintenance?maintenance_id=' + maintenanceId, options)
     .toPromise()
     .then(
       data => {
         data?.forEach(element => {
-          if(element.payStatus == 'UNPAID'){ 
+          this.totalPaid = this.totalPaid + (+element.paid || 0)
+          // A part-paid bill stays here until its due is cleared
+          if(element.payStatus == 'UNPAID' || element.payStatus == 'PARTIAL'){ 
             this.billReceivables.push(element)
             this.totalBillReceivable = this.totalBillReceivable + (+element.due)
           }          
@@ -414,6 +432,7 @@ export class MaintenanceVehicleEquipmentBillingComponent {
           element.sn = sn
           sn = sn + 1
         })
+        this.amountReceived = Math.round(this.totalBillReceivable * 100) / 100
         console.log(data)
       }
     )
@@ -425,6 +444,32 @@ export class MaintenanceVehicleEquipmentBillingComponent {
 
     this.refreshAmounts()
 
+  }
+
+  // Refresh: the vehicle, what was billed and what is still due
+  refreshAll() {
+    this.getMaintenanceJobCardIssueBillReceivables(this.maintenanceId)
+    this.refreshBillReceivables()
+    this.get(this.maintenanceId)
+  }
+
+  costText = costText
+
+  get itemsTotal() : number {
+    return this.maintenanceJobCardIssueBillReceivables.reduce((sum, p) => sum + (+p.price || 0), 0)
+  }
+
+  // Everything received on the job's bills, part payments included
+  totalPaid : number = 0
+  get itemsPaid() : number {
+    return this.totalPaid
+  }
+
+  // 'NONE' is what the forms store when no ID was given
+  get ownerId() : string {
+    const type = (this.vehicle?.ownerIdType ?? '').trim()
+    const no = (this.vehicle?.ownerIdNo ?? '').trim()
+    return [type === 'NONE' ? '' : type, no === 'NONE' ? '' : no].join(' ').trim()
   }
 
   refresh(){
@@ -464,11 +509,53 @@ export class MaintenanceVehicleEquipmentBillingComponent {
 
   payCode = 'CASH'
   payRefNo = ''
+  // What the customer pays now: the whole due, or a part of it (maintenance bills may be paid in parts)
+  amountReceived : number = 0
+
+  get partialPayment() : boolean {
+    return this.round2(+this.amountReceived) < this.round2(this.totalBillReceivable)
+  }
+
+  get balanceAfterPayment() : number {
+    return Math.max(0, this.round2(this.totalBillReceivable - (+this.amountReceived || 0)))
+  }
+
+  private round2(value : number) : number {
+    return Math.round((+value || 0) * 100) / 100
+  }
+
+  // The amount goes to the bills in their order: each is cleared before the next is started
+  private allocatePayment(amount : number) : IBillReceivable[] {
+    const paying : IBillReceivable[] = []
+    let left = this.round2(amount)
+    for (const bill of this.billReceivables) {
+      if (left <= 0) break
+      const part = Math.min(left, this.round2(bill.due))
+      if (part <= 0) continue
+      paying.push({ ...bill, amount: part })
+      left = this.round2(left - part)
+    }
+    return paying
+  }
+
   async confirmBillsPayment(){
 
     this.toPrintReceipt = false
 
-    if(await this.msg.showConfirmMessageDialog('Confirm', 'Are you sure you want to confirm this payment?', 'question', 'Yes', 'No') == false){
+    const amount = this.round2(+this.amountReceived)
+    if (!(amount > 0)) {
+      this.msg.showErrorMessage3('Enter the amount received')
+      return
+    }
+    if (amount > this.round2(this.totalBillReceivable)) {
+      this.msg.showErrorMessage3('The amount received is more than the total due of ' + this.totalBillReceivable.toLocaleString('en-US', { minimumFractionDigits: 2 }))
+      return
+    }
+    const fmt = (v : number) => v.toLocaleString('en-US', { minimumFractionDigits: 2 })
+    const question = this.partialPayment
+      ? 'Receive a part payment of ' + fmt(amount) + ' (' + this.payCode + ') and print the receipt? A balance of ' + fmt(this.balanceAfterPayment) + ' will remain, and the vehicle can leave only when it is paid.'
+      : 'Receive ' + fmt(amount) + ' (' + this.payCode + ') and print the receipt?'
+    if(await this.msg.showConfirmMessageDialog('Make Payment', question, 'question', 'Yes', 'No') == false){
       return
     }
     
@@ -476,11 +563,16 @@ export class MaintenanceVehicleEquipmentBillingComponent {
       headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
     }
 
-    this.receiptData = this.billReceivables
+    const paying = this.allocatePayment(amount)
+    // The receipt shows what was paid now on each bill, and what is left of a bill paid in part
+    this.receiptData = paying.map(b => {
+      const left = this.round2(b.due - b.amount)
+      return { ...b, summary: left > 0 ? b.summary + ' (part paid, balance ' + fmt(left) + ')' : b.summary }
+    })
 
 
     //this.spinner.show()
-    await this.http.post<IBillReceivable>(API_URL+'/bill_receivables/confirm_bills_payment?total_amount='+this.totalBillReceivable + '&pay_code=' + this.payCode + '&pay_ref_no=' + this.payRefNo, this.billReceivables, options)
+    await this.http.post<IBillReceivable>(API_URL+'/bill_receivables/confirm_bills_payment?total_amount='+amount + '&pay_code=' + this.payCode + '&pay_ref_no=' + encodeURIComponent(this.payRefNo), paying, options)
     //.pipe(finalize(() => this.spinner.hide()))
     .toPromise()
     .then(
@@ -488,6 +580,7 @@ export class MaintenanceVehicleEquipmentBillingComponent {
         console.log(data)
         //this.msgBox.showSuccessMessage('Payment successiful')
         this.msg.showSuccessMessage('Payment successiful')
+        this.toPrintReceipt = true
         this.printReceipt()
 
         this.getMaintenanceJobCardIssueBillReceivables(this.maintenanceId)
@@ -589,8 +682,29 @@ export class MaintenanceVehicleEquipmentBillingComponent {
       items.push(item)
     })
 
-    this.printer.print(items, 'NA', 0)
+    var customer: ICustomer = {
+          name: this.ownerFirstName + ' ' + this.ownerLastName,
+          address: this.ownerAddress,
+          phone: this.ownerPhoneNo
+        }
+
+    this.printer.print(items, 'NA', 0, customer)
     this.toPrintReceipt = false
+  }
+
+  // Generate Invoice: an A4 portrait invoice of the job's bills, with the company header, before or after payment.
+  // Nothing is stored and the vehicle still leaves only once the bills are paid.
+  generatingInvoice = false
+  async generateInvoice() {
+    let options = {
+      headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
+    }
+    this.generatingInvoice = true
+    await this.http.get<IMaintenanceInvoice>(API_URL + '/maintenances/invoice?id=' + this.maintenanceId, options)
+      .toPromise()
+      .then(data => printMaintenanceInvoice(data!))
+      .catch(error => this.msg.showErrorMessage(error, 'Could not generate the invoice'))
+    this.generatingInvoice = false
   }
 
   refreshMaintenanceAmounts(){
@@ -756,30 +870,6 @@ export class MaintenanceVehicleEquipmentBillingComponent {
 
    lastBillingDate : string = ''
 
-  async getLastBillingDate(maintenanceId : any){
-    // this.lastBillingDate = ''
-    let options = {
-      headers: new HttpHeaders().set('Authorization', 'Bearer '+this.auth.user.access_token)
-    }
-
-    await this.http.get<IModel>(API_URL+'/maintenances/get_last_maintenance_bill_date?id=' + maintenanceId, options)
-      .toPromise()
-      .then(
-        data => {
-          console.log(data)
-          // this.lastBillingDate = data!.stringData
-          this.lastBillingDate = data!.stringData
-        }
-      )
-      .catch(
-        error => {
-          console.log(error)
-          // this.lastBillingDate = ''
-          // this.msg.showErrorMessage(error, 'Error')
-          this.lastBillingDate = ''
-        }
-      )
-  }
 
   async get(id : any){
 
@@ -801,6 +891,7 @@ export class MaintenanceVehicleEquipmentBillingComponent {
   ///////////////////////////////////////
   showMaintenanceData(data : IMaintenance){
 
+    this.vehicle = data ?? null
     this.maintenanceId = data?.id
     this.maintenanceNo = data?.no
 
@@ -863,7 +954,7 @@ export class MaintenanceVehicleEquipmentBillingComponent {
   printGatePassRcpt = async (billItems : IServiceBillItem[], receiptNo :string, cash : number) => {
 
     await this.get(this.maintenanceId)
-    await this.getLastBillingDate(this.maintenanceId)
+    this.lastBillingDate = new Date().toLocaleDateString('en-GB')
 
     var companyName = localStorage.getItem('company-name')!
 
@@ -876,6 +967,7 @@ export class MaintenanceVehicleEquipmentBillingComponent {
 
     // var address : any = await this.data.getReceiptHeader(receiptNo)
     var address : any = await this.data.getBranchReceiptHeaderWithNoTinAndVrn(receiptNo)
+
    
     var receipt = [
       [

@@ -6,7 +6,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.transaction.Transactional;
@@ -17,14 +19,12 @@ import com.orbix.api.api.commons.PayStatus;
 import com.orbix.api.exceptions.InvalidEntryException;
 import com.orbix.api.exceptions.InvalidOperationException;
 import com.orbix.api.exceptions.NotFoundException;
-import com.orbix.api.modules.adminunits.BranchRepository;
-import com.orbix.api.modules.adminunits.CompanyRepository;
 import com.orbix.api.modules.adminunits.DayService;
-import com.orbix.api.modules.adminunits.SystemProfileRepository;
 import com.orbix.api.modules.finance.BillReceivable;
 import com.orbix.api.modules.finance.BillReceivableRepository;
 import com.orbix.api.modules.identityandaccess.UserService;
 
+import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -47,7 +47,8 @@ public class StorageBillReceivableServiceController implements StorageBillReceiv
 		Storage storage = storageRepository.findById(storageId)
                 .orElseThrow(() -> new NotFoundException("Storage with ID " + storageId + " not found."));
 		
-		List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorage(storage);
+		// Bills are loaded together with their bill receivable instead of one extra query per bill
+		List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorageIn(Collections.singletonList(storage));
 		
 		List<StorageBillReceivableResponseDTO> storageBillReceivableResponses = new ArrayList<>();
 		for(StorageBillReceivable storageBillReceivable : storageBillReceivables) {
@@ -77,7 +78,7 @@ public class StorageBillReceivableServiceController implements StorageBillReceiv
 		
 		// Check if is first bill
 		
-		List<StorageBillReceivable> rcvs = storageBillReceivableRepository.findAllByStorage(storage);
+		Optional<StorageBillReceivable> lastStorageBillReceivable_ = storageBillReceivableRepository.findFirstByStorageOrderByIdDesc(storage);
 		
 		LocalDateTime fromDate = null;
 		LocalDateTime toDate = null;
@@ -89,7 +90,7 @@ public class StorageBillReceivableServiceController implements StorageBillReceiv
 			toDate = LocalDateTime.parse(dateString, formatter).plusDays(1).toLocalDate().atStartOfDay();
 		}
 		
-		if(rcvs.isEmpty()) {			
+		if(lastStorageBillReceivable_.isEmpty()) {			
 			// Check for first billing date		
 			fromDate = storage.getStartBillingAt().toLocalDate().atStartOfDay();
 			
@@ -103,7 +104,7 @@ public class StorageBillReceivableServiceController implements StorageBillReceiv
 			
 		}else {
 			// Take the last bill
-			fromDate = rcvs.get(rcvs.size() - 1).getEndedAt().plusDays(1).toLocalDate().atStartOfDay();
+			fromDate = lastStorageBillReceivable_.get().getEndedAt().plusDays(1).toLocalDate().atStartOfDay();
 			
 			if(toDate == null) toDate = LocalDateTime.now().plusDays(1).toLocalDate().atStartOfDay();
 			
@@ -211,7 +212,7 @@ public class StorageBillReceivableServiceController implements StorageBillReceiv
 			noOfDays = 1;
 		}
 				
-		List<StorageBillReceivable> rcvs = storageBillReceivableRepository.findAllByStorage(storage);
+		List<StorageBillReceivable> rcvs = storageBillReceivableRepository.findAllByStorageIn(Collections.singletonList(storage));
 		
 		double billedQty = 0;
 		
@@ -255,7 +256,7 @@ public class StorageBillReceivableServiceController implements StorageBillReceiv
 		billReceivable.setCreatedDateTime(dayService.getTimeStamp());
 		
 		billReceivable.setPayStatus(PayStatus.UNPAID);
-		billReceivable.setSummary("Storage bill for storage#: " + storage.getNo());
+		billReceivable.setSummary(storage.getNo() + " " + storage.getGoodName());
 		
 		billReceivable = billReceivableRepository.save(billReceivable);
 		billReceivable.setNo("BR" + billReceivable.getId().toString());
@@ -264,7 +265,7 @@ public class StorageBillReceivableServiceController implements StorageBillReceiv
 		StorageBillReceivable storageBillReceivable = new StorageBillReceivable();
 		
 		LocalDate today = LocalDate.now();
-		storageBillReceivable.setStartedAt(today.atStartOfDay());
+		storageBillReceivable.setStartedAt(storage.getStartBillingAt());
 		storageBillReceivable.setEndedAt(today.atTime(23, 59, 59));
 		
 		storageBillReceivable.setPrice(storage.getBillingAmount());
@@ -277,6 +278,96 @@ public class StorageBillReceivableServiceController implements StorageBillReceiv
 		storageBillReceivable = storageBillReceivableRepository.save(storageBillReceivable);
 
 		return storageBillReceivableDTOMapper(storageBillReceivable);
+	}
+	
+	@Override
+	public BillViewResponseDTO getBillView(Long storageId, HttpServletRequest request) {
+		// TODO Auto-generated method stub
+		Optional<Storage> storage_ = storageRepository.findById(storageId);
+		
+		if(storage_.isEmpty()) {
+			throw new NotFoundException("Storage not found");
+		}
+		
+		BillViewResponseDTO billResponse = new BillViewResponseDTO();
+		billResponse.setBillPaid("0");
+		billResponse.setBillGenerated("0");
+		billResponse.setBillUngenerated("0");
+		billResponse.setBillUnpaid("0");
+		
+		double totalPaid = 0;
+		double totalGenerated = 0;
+		double totalUngenerated = 0;
+		
+		// One load (bill receivables fetched with it), shared with getUngeneratedBill
+		List<StorageBillReceivable> storageBillReceivables = storageBillReceivableRepository.findAllByStorageIn(Collections.singletonList(storage_.get()));
+		for(StorageBillReceivable storageBillReceivable : storageBillReceivables) {
+			if(storageBillReceivable.getBillReceivable().getPayStatus().toString().equals("PAID")) {
+				totalPaid = totalPaid + storageBillReceivable.getBillReceivable().getAmount();
+			}else if(storageBillReceivable.getBillReceivable().getPayStatus().toString().equals("UNPAID")){
+				totalGenerated = totalGenerated + storageBillReceivable.getBillReceivable().getAmount();
+			}
+		}
+
+		totalUngenerated = this.getUngeneratedBill(storage_.get(), storageBillReceivables);
+		
+		
+		billResponse.setBillPaid(String.valueOf(totalPaid));
+		billResponse.setBillGenerated(String.valueOf(totalGenerated));
+		billResponse.setBillUngenerated(String.valueOf(totalUngenerated));
+		billResponse.setBillUnpaid(String.valueOf(totalGenerated + totalUngenerated));
+		
+		
+		return billResponse;
+	}
+	
+	private double getUngeneratedBill(Storage storage, List<StorageBillReceivable> rcvs) {
+
+		double bill = 0;
+
+		LocalDateTime fromDate = null;
+		LocalDateTime toDate = null;
+		double qty = 0;
+		
+		try {
+			if(rcvs.isEmpty()) {			
+				// Check for first billing date	// also check issue with timezone, this is temporary solution	
+				fromDate = storage.getStartBillingAt().toLocalDate().atStartOfDay();
+				
+				if(toDate == null) toDate = (LocalDateTime.now().plusHours(3)).plusDays(1).toLocalDate().atStartOfDay();	
+				
+				if(!toDate.isAfter(fromDate)) throw new InvalidOperationException("Current date is before bill starting date");
+				
+				long dayCount = ChronoUnit.DAYS.between(fromDate, toDate);
+				
+				qty = dayCount;
+				
+			}else {
+				// Take the last bill
+				fromDate = rcvs.get(rcvs.size() - 1).getEndedAt().plusDays(1).toLocalDate().atStartOfDay();
+				
+				if(toDate == null) toDate = (LocalDateTime.now().plusHours(3)).plusDays(1).toLocalDate().atStartOfDay();
+				
+				if(!toDate.isAfter(fromDate)) throw new InvalidOperationException("Current date is invalid" + toDate.toString() + fromDate.toString());
+				
+				long dayCount = ChronoUnit.DAYS.between(fromDate, toDate) + 1;
+				
+				qty = dayCount;
+				
+			}
+			
+			if(qty > 1) qty = qty - 1;
+			
+			bill = qty * storage.getBillingAmount() * storage.getCurrentQty();
+			if(storage.getBillingType().equals("FLAT-RATE")) {
+				bill = storage.getCurrentQty() * storage.getBillingAmount();
+			}
+			
+		}catch(Exception e) {
+			// Do nothing
+		}
+		
+		return bill;
 	}
 	
 	private StorageBillReceivableResponseDTO storageBillReceivableDTOMapper(StorageBillReceivable storageBillReceivable) {
@@ -292,7 +383,11 @@ public class StorageBillReceivableServiceController implements StorageBillReceiv
 		storageBillReceivableResponseDTO.setEndedAt(String.valueOf(storageBillReceivable.getEndedAt()));
 		storageBillReceivableResponseDTO.setPayStatus(storageBillReceivable.getBillReceivable().getPayStatus().toString());
 		storageBillReceivableResponseDTO.setStorageId(String.valueOf(storageBillReceivable.getStorage().getId()));
+		storageBillReceivableResponseDTO.setBillingType(storageBillReceivable.getStorage().getBillingType());
 		storageBillReceivableResponseDTO.setDiscount(String.valueOf(storageBillReceivable.getDiscount()));
+		storageBillReceivableResponseDTO.setDiscountStatus(
+				storageBillReceivable.getDiscountStatus() != null ? storageBillReceivable.getDiscountStatus() : ""
+			);
 		storageBillReceivableResponseDTO.setAmount(String.valueOf(storageBillReceivable.getBillReceivable().getAmount()));
 		
 		return storageBillReceivableResponseDTO;
@@ -309,4 +404,12 @@ public class StorageBillReceivableServiceController implements StorageBillReceiv
 		
 		return valid;		
 	}
+}
+
+@Data
+class BillViewResponseDTO {
+	String billPaid;
+	String billGenerated;
+	String billUngenerated;
+	String billUnpaid;
 }

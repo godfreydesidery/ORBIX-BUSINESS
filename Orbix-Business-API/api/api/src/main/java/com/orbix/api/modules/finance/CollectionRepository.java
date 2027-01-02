@@ -322,6 +322,30 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 		    @Param("startDate") LocalDateTime startDate,
 		    @Param("endDate") LocalDateTime endDate
 		);
+	
+	@Query(
+		    value = "SELECT " +
+		            "brc.amount AS amount, " +  
+		            "ps.name AS productName, " + 
+		            "c.pay_code AS payCode, " +
+		            "c.collection_date_time AS dateTime, " +
+		            "pbr.qty AS qty, " +
+		            "pbr.discount AS discount, " +
+		            "u.nickname AS cashierName " +
+		            "FROM bill_receivable_collections brc " +
+		            "JOIN collections c ON brc.collection_id = c.id " +
+		            "JOIN users u ON c.collected_by_user_id = u.id " +
+		            "JOIN bill_receivables br ON brc.bill_receivable_id = br.id " +
+		            "JOIN restaurant_sale_detail_bill_receivables pbr ON pbr.bill_receivable_id = br.id " +
+		            "JOIN restaurant_sale_details p ON p.id = pbr.restaurant_sale_detail_id " +
+		            "JOIN dineables ps ON p.dineable_id = ps.id " +
+		            "WHERE c.collection_date_time BETWEEN :startDate AND :endDate", 
+		    nativeQuery = true
+		)
+		List<IRestaurantSalesCollection> findRestaurantSalesCollectionsBetweenDates(
+		    @Param("startDate") LocalDateTime startDate,
+		    @Param("endDate") LocalDateTime endDate
+		);
 
 	@Query(
 		    value = "SELECT " +
@@ -353,11 +377,46 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 	
 	@Query(
 		    value = "SELECT " +
+		            "brc.amount AS amount, " +  
+		            "c.pay_code AS payCode, " +
+		            "c.collection_date_time AS dateTime, " +
+		            "brc.reason AS reason, " +
+		            "p.bond_item_name AS bondItemName, " +
+		            "p.chasis_no AS chasisNo, " +
+		            "p.owner_first_name AS ownerFirstName, " +
+		            "p.owner_last_name AS ownerLastName, " +
+		            "p.owner_phone_no AS ownerPhoneNo, " +
+		            "p.created_date_time AS createdDateTime, " +
+		            "pbr.qty AS days, " +
+		            "pbr.discount AS discount, " +
+		            "u.nickname AS cashierName, " +
+		            "bz.id AS bondZoneId, " +              
+		            "bz.name AS bondZoneName " +          
+		            "FROM bill_receivable_collections brc " +
+		            "JOIN collections c ON brc.collection_id = c.id " +
+		            "JOIN users u ON c.collected_by_user_id = u.id " +
+		            "JOIN bill_receivables br ON brc.bill_receivable_id = br.id " +
+		            "JOIN bond_item_bill_receivables pbr ON pbr.bill_receivable_id = br.id " +
+		            "JOIN bond_items p ON p.id = pbr.bond_item_id " +
+		            "JOIN bond_zones bz ON p.bond_zone_id = bz.id " +   
+		            "WHERE c.collection_date_time BETWEEN :startDate AND :endDate AND (:bond_zone_id IS NULL OR bz.id = :bond_zone_id)",
+		    nativeQuery = true
+		)
+		List<IBondItemCollection> findBondItemCollectionsBetweenDates_(
+		    @Param("startDate") LocalDateTime startDate,
+		    @Param("endDate") LocalDateTime endDate,
+		    @Param("bond_zone_id") Long bondZoneId
+		);
+	
+	@Query(
+		    value = "SELECT " +
 		            "bill_receivable_collections.amount AS amount, " +  
 		            "collections.pay_code AS payCode, " +
 		            "collections.collection_date_time AS dateTime, " +
 		            "bill_receivable_collections.reason AS reason, " +
 		            "maintenance_job_card_issues.name AS issueName, " +
+		            "maintenance_job_card_issues.price AS cost, " +
+		            "COALESCE(maintenance_job_card_issues.currency_code, 'TZS') AS currencyCode, " +
 		            "maintenances.vehicle_equipment_category AS vehicleEquipmentCategory, " +
 		            "maintenances.vehicle_equipment_name AS vehicleEquipmentName, " +
 		            "maintenances.owner_first_name AS ownerFirstName, " +
@@ -365,6 +424,7 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 		            "maintenances.card_no AS cardNo, " +
 		            "maintenances.owner_phone_no AS ownerPhoneNo, " +
 		            "maintenances.chasis_no AS chasisNo, " +
+		            "maintenances.registration_no AS registrationNo, " +
 		            "maintenances.created_date_time AS createdDateTime, " +
 		            "maintenance_job_card_issue_bill_receivables.qty AS days, " +
 		            "maintenance_job_card_issue_bill_receivables.discount AS discount, " +
@@ -384,6 +444,111 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 		    @Param("startDate") LocalDateTime startDate,
 		    @Param("endDate") LocalDateTime endDate
 		);
+	
+	@Query(
+		    value = "SELECT " +
+		            "brc.amount AS amount, " +  
+		            "c.pay_code AS payCode, " +
+		            "c.collection_date_time AS dateTime, " +
+		            "brc.reason AS reason, " +
+		            "p.reg_no AS regNo, " +
+		            "p.owner_first_name AS ownerFirstName, " +
+		            "p.owner_last_name AS ownerLastName, " +
+		            "p.owner_phone_no AS ownerPhoneNo, " +
+		            "p.created_date_time AS createdDateTime, " +
+		            "pbr.discount AS discount, " +
+		            "NULLIF(pbr.weight_one, 0) AS weightOne, " +
+		            "NULLIF(pbr.weight_two, 0) AS weightTwo, " +
+		            "NULLIF(pbr.weight_three, 0) AS weightThree, " +
+		            "NULLIF(pbr.weight_four, 0) AS weightFour, " +
+		            "u.nickname AS cashierName " +
+		            "FROM bill_receivable_collections brc " +
+		            "JOIN collections c ON brc.collection_id = c.id " +
+		            "JOIN users u ON c.collected_by_user_id = u.id " +
+		            "JOIN bill_receivables br ON brc.bill_receivable_id = br.id " +
+		            "JOIN weigh_bill_receivables pbr ON pbr.bill_receivable_id = br.id " +
+		            "JOIN weighs p ON p.id = pbr.weigh_id " +
+		            "WHERE c.collection_date_time BETWEEN :startDate AND :endDate" +
+		            " AND (:nickname IS NULL OR :nickname = '' OR u.nickname = :nickname)",
+		    nativeQuery = true
+		)
+		List<IWeighCollection> findWeighCollectionsBetweenDates(
+		    @Param("startDate") LocalDateTime startDate,
+		    @Param("endDate") LocalDateTime endDate,
+		    @Param("nickname") String nickname
+		);
+	
+	@Query(
+		    value = "SELECT " +
+		            "brc.amount AS amount, " +  
+		            "c.pay_code AS payCode, " +
+		            "c.collection_date_time AS dateTime, " +
+		            "brc.reason AS reason, " +
+		            "p.reg_no AS regNo, " +
+		            "p.owner_name AS ownerName, " +
+		            "p.name AS machineName, " +
+		            "p.owner_phone_no AS ownerPhoneNo, " +
+		            "s.name AS serviceName, " +
+		            "p.created_date_time AS createdDateTime, " +
+		            "u.nickname AS cashierName " +
+		            "FROM bill_receivable_collections brc " +
+		            "JOIN collections c ON brc.collection_id = c.id " +
+		            "JOIN users u ON c.collected_by_user_id = u.id " +
+		            "JOIN bill_receivables br ON brc.bill_receivable_id = br.id " +
+		            "JOIN machine_service_bill_receivables pbr ON pbr.bill_receivable_id = br.id " +
+		            "JOIN machine_services ms ON pbr.machine_service_id = ms.id " +
+		            "JOIN machines p ON p.id = ms.machine_id " +
+		            "JOIN services s ON s.id = ms.service_id " +
+		            "WHERE c.collection_date_time BETWEEN :startDate AND :endDate" +
+		            " AND (:nickname IS NULL OR :nickname = '' OR u.nickname = :nickname)",
+		    nativeQuery = true
+		)
+		List<IWorkshopCollection> findWorkshopCollectionsBetweenDates(
+		    @Param("startDate") LocalDateTime startDate,
+		    @Param("endDate") LocalDateTime endDate,
+		    @Param("nickname") String nickname
+		);
+	
+	@Query(value = "SELECT " +
+	        "p.chasis_no AS chasisNo, " +
+	        "p.owner_first_name AS ownerFirstName, " +
+	        "p.owner_last_name AS ownerLastName, " +
+	        "p.owner_phone_no AS ownerPhoneNo, " +
+	        "DATE(p.checked_in_date_time) AS checkedInDate, " +
+	        "TIME(p.checked_in_date_time) AS checkedInTime, " +
+	        "DATE(p.checked_out_date_time) AS checkedOutDate, " +
+	        "TIME(p.checked_out_date_time) AS checkedOutTime, " +
+	        "p.checked_in_date_time AS checkedInDateTime, " +
+	        "p.checked_out_date_time AS checkedOutDateTime, " +
+	        "vt.name AS bondItemName, " +
+	        "br.qty * 30 AS days, " +
+	        "pbr.discount AS discount, " +
+	        "z.name AS bondZoneName, " +
+	        "brc.amount AS amount, " +
+	        "c.pay_code AS payCode, " +
+	        "c.collection_date_time AS dateTime, " +
+	        "u.nickname AS cashierName, " +
+	        "ua.nickname AS discountApprovedBy, " +
+	        "pbr.discount_approved_date_time AS discountApprovedDateTime, " +
+	        "DATE(pbr.discount_approved_date_time) AS discountApprovedDate, " +
+	        "TIME(pbr.discount_approved_date_time) AS discountApprovedTime " +
+	        "FROM bill_receivable_collections brc " +
+	        "JOIN bill_receivables br ON brc.bill_receivable_id = br.id " +
+	        "JOIN collections c ON brc.collection_id = c.id " +
+	        "JOIN users u ON c.collected_by_user_id = u.id " +
+	        "JOIN bond_item_bill_receivables pbr ON pbr.bill_receivable_id = br.id " +
+	        "JOIN bond_items p ON pbr.bond_item_id = p.id " +
+	        "JOIN bond_zones z ON p.bond_zone_id = z.id " +
+	        "JOIN bond_item_types vt ON p.bond_item_type_id = vt.id " +
+	        "LEFT JOIN users ua ON pbr.discount_approved_by_user_id = ua.id " +
+	        "WHERE (:bondZoneId IS NULL OR p.bond_zone_id = :bondZoneId) " +
+	        "AND c.collection_date_time BETWEEN :startDate AND :endDate",
+	        nativeQuery = true)
+	List<IBondItemCollection> findBondItemCollectionsBetweenDates(
+	        @Param("startDate") LocalDateTime startDate,
+	        @Param("endDate") LocalDateTime endDate,
+	        @Param("bondZoneId") Long bondZoneId
+	);
 
 }
 
@@ -442,6 +607,17 @@ interface ISalesCollection {
     String getCashierName();
 }
 
+interface IRestaurantSalesCollection {
+	String getProductName();
+    String getAmount();
+    String getPayCode();
+    String getDateTime();
+    String getCreatedDateTime();
+    double getQty();
+    double getDiscount();
+    String getCashierName();
+}
+
 interface IStorageCollection {
     String getAmount();
     String getPayCode();
@@ -457,8 +633,32 @@ interface IStorageCollection {
     String getCashierName();
 }
 
+interface IBondItemCollection {
+    double getAmount();
+    String getPayCode();
+    String getDateTime();
+    String getReason();
+    String getBondItemName();
+    String getChasisNo();
+    String getOwnerFirstName();
+    String getOwnerLastName();
+    String getOwnerPhoneNo();
+    String getCreatedDateTime();
+    String getCheckedInDate();
+    String getCheckedOutDate();
+    Double getDays();
+    double getDiscount();
+    String getDiscountApprovedBy();
+    String getCashierName();
+    Long getBondZoneId();
+    String getBondZoneName();
+}
+
 interface IMaintenanceCollection {
 	String getIssueName();
+	String getCost(); // as entered on the job card, in currencyCode; the amounts are in TZS
+	String getCurrencyCode();
+    String getRegistrationNo();
     String getAmount();
     String getPayCode();
     String getDateTime();
@@ -474,6 +674,43 @@ interface IMaintenanceCollection {
     double getDays();
     double getDiscount();
     String getCashierName();
+}
+
+interface IWeighCollection {
+    String getAmount();
+    String getPayCode();
+    String getDateTime();
+    String getReason();
+    String getRegNo();
+    String getOwnerFirstName();
+    String getOwnerLastName();
+    String getOwnerPhoneNo();
+    String getCreatedDateTime();
+    double getDiscount();
+    String getCashierName();
+    String getWeightOne();
+    String getWeightTwo();
+    String getWeightThree();
+    String getWeightFour();
+}
+
+interface IWorkshopCollection {
+	String getSn();
+    String getAmount();
+    String getPayCode();
+    String getDateTime();
+    String getReason();
+    String getRegNo();
+    String getOwnerName();
+    String getMachineName();
+    String getServiceName();
+    String getOwnerPhoneNo();
+    String getCreatedDateTime();
+    String getCashierName();
+    String getWeightOne();
+    String getWeightTwo();
+    String getWeightThree();
+    String getWeightFour();
 }
 
 

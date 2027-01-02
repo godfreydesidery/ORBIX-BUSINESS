@@ -14,4 +14,6 @@ public interface VehicleEquipmentTypeService {
 	VehicleEquipmentTypeResponseDTO updateVehicleEquipmentType(VehicleEquipmentTypeRequestDTO vehicleEquipmentTypeRequest, HttpServletRequest request);
 	ApiCustomResponse activateVehicleEquipmentType(VehicleEquipmentTypeRequestDTO vehicleEquipmentTypeRequest, HttpServletRequest request);
 	ApiCustomResponse deactivateVehicleEquipmentType(VehicleEquipmentTypeRequestDTO vehicleEquipmentTypeRequest, HttpServletRequest request);
+	VehicleEquipmentTypeUploadResultDTO checkUpload(List<VehicleEquipmentTypeUploadRowDTO> rows, HttpServletRequest request);
+	VehicleEquipmentTypeUploadResultDTO upload(List<VehicleEquipmentTypeUploadRowDTO> rows, HttpServletRequest request);
 }
