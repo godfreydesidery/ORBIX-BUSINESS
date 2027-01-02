@@ -41,7 +41,7 @@
                                 <td>
                                     <div class="with-icon">
                                         <span class="vehicle-icon"><i class="fa fa-car"></i></span>
-                                        <div>
+                                        <div class="cell-line">
                                             <div class="cell-title">{{ maintenance.vehicleEquipmentTypeName || '—' }}</div>
                                             <div class="sub" *ngIf="maintenance.vehicleEquipmentColor"><span class="swatch swatch-sm" [style.background]="colourSwatch(maintenance.vehicleEquipmentColor)"></span>{{ colourLabel(maintenance.vehicleEquipmentColor) }}</div>
                                         </div>
@@ -50,8 +50,10 @@
                                 <td><span class="plate" *ngIf="maintenance.registrationNo; else noPlate">{{ maintenance.registrationNo }}</span><ng-template #noPlate>—</ng-template></td>
                                 <td class="chassis">{{ maintenance.chasisNo || '—' }}</td>
                                 <td>
-                                    <div class="cell-title">{{ maintenance.ownerFirstName }} {{ maintenance.ownerMiddleName }} {{ maintenance.ownerLastName }}</div>
-                                    <div class="sub" *ngIf="maintenance.ownerCompanyName">{{ maintenance.ownerCompanyName }}</div>
+                                    <div class="cell-line">
+                                        <div class="cell-title">{{ maintenance.ownerFirstName }} {{ maintenance.ownerMiddleName }} {{ maintenance.ownerLastName }}</div>
+                                        <div class="sub" *ngIf="maintenance.ownerCompanyName">{{ maintenance.ownerCompanyName }}</div>
+                                    </div>
                                 </td>
                                 <td class="phone">{{ (maintenance.ownerPhoneNo && maintenance.ownerPhoneNo !== '0') ? maintenance.ownerPhoneNo : '—' }}</td>
                                 <td><span class="source-pill" [class.reception]="maintenance.source === 'RECEPTION'">{{ maintenance.source === 'RECEPTION' ? 'Reception' : 'Workshop' }}</span></td>
